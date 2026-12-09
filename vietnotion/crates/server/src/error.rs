@@ -23,6 +23,10 @@ impl From<sqlx::Error> for ApiError {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
+        // Từ chối kèm lý do: giữ nguyên lời giải thích cho người dùng thay vì một câu chung.
+        if let Self::Rejected(reason) = self {
+            return (StatusCode::UNPROCESSABLE_ENTITY, reason).into_response();
+        }
         match self {
             Self::Unavailable => (
                 StatusCode::SERVICE_UNAVAILABLE,
@@ -33,6 +37,7 @@ impl IntoResponse for ApiError {
             Self::NotFound => (StatusCode::NOT_FOUND, "Không tìm thấy"),
             Self::InvalidInput => (StatusCode::BAD_REQUEST, "Dữ liệu không hợp lệ"),
             Self::Database(_) => (StatusCode::INTERNAL_SERVER_ERROR, "Lỗi cơ sở dữ liệu"),
+            Self::Rejected(_) => unreachable!("đã xử lý ở trên"),
         }
         .into_response()
     }

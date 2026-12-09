@@ -5,6 +5,7 @@
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
+use axum::async_trait;
 use url::{Host, Url};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -100,17 +101,37 @@ pub fn check_url(raw: &str) -> Result<Url, Blocked> {
     }
 }
 
+/// Phân giải tên miền. Tách thành một đặc tả riêng để bài kiểm diễn lại được cảnh "tên miền
+/// công khai trỏ vào mạng nội bộ" mà không phụ thuộc vào máy chủ tên miền thật.
+#[async_trait]
+pub trait Resolver: Send + Sync {
+    async fn lookup(&self, host: &str, port: u16) -> Result<Vec<SocketAddr>, String>;
+}
+
+/// Bản mặc định: hỏi hệ điều hành.
+pub struct SystemResolver;
+
+#[async_trait]
+impl Resolver for SystemResolver {
+    async fn lookup(&self, host: &str, port: u16) -> Result<Vec<SocketAddr>, String> {
+        tokio::net::lookup_host((host, port))
+            .await
+            .map(|addresses| addresses.collect())
+            .map_err(|error| error.to_string())
+    }
+}
+
 /// Phân giải tên miền rồi từ chối nếu **bất kỳ** địa chỉ nào thuộc dải nội bộ, nên một tên miền
 /// công khai trỏ vào mạng nội bộ bị chặn trước khi có yêu cầu nào được gửi.
-pub async fn resolve(url: &Url) -> Result<SocketAddr, Blocked> {
+pub async fn resolve(resolver: &dyn Resolver, url: &Url) -> Result<SocketAddr, Blocked> {
     let host = url.host_str().ok_or(Blocked::MissingHost)?.to_string();
     let port = url
         .port_or_known_default()
         .ok_or(Blocked::Scheme(url.scheme().to_string()))?;
-    let addresses: Vec<SocketAddr> = tokio::net::lookup_host((host.as_str(), port))
+    let addresses = resolver
+        .lookup(&host, port)
         .await
-        .map_err(|_| Blocked::Unresolvable(host.clone()))?
-        .collect();
+        .map_err(|_| Blocked::Unresolvable(host.clone()))?;
     if let Some(private) = addresses.iter().find(|addr| !is_public(addr.ip())) {
         return Err(Blocked::PrivateAddress(private.ip()));
     }
@@ -168,5 +189,27 @@ mod tests {
             check_url("http://[::1]:8080/"),
             Err(Blocked::PrivateAddress(_))
         ));
+    }
+
+    /// Những cách viết vòng vo của cùng một địa chỉ nội bộ phải bị chặn *vì là địa chỉ nội bộ*,
+    /// chứ không phải tình cờ vì phân tích địa chỉ thất bại.
+    #[test]
+    fn roundabout_spellings_of_a_private_address_are_still_recognised_as_private() {
+        for (raw, expected) in [
+            ("http://2130706433/", "127.0.0.1"),
+            ("http://0177.0.0.1/", "127.0.0.1"),
+            ("http://0x7f.1/", "127.0.0.1"),
+            ("http://[::ffff:169.254.169.254]/", "::ffff:169.254.169.254"),
+            ("http://[::ffff:a00:1]/", "::ffff:10.0.0.1"),
+            ("http://[64:ff9b::a9fe:a9fe]/", "64:ff9b::a9fe:a9fe"),
+            ("http://[0:0:0:0:0:0:0:1]/", "::1"),
+        ] {
+            match check_url(raw) {
+                Err(Blocked::PrivateAddress(ip)) => {
+                    assert_eq!(ip.to_string(), expected, "{raw}")
+                }
+                other => panic!("{raw} phải bị chặn vì là địa chỉ nội bộ, nhận {other:?}"),
+            }
+        }
     }
 }

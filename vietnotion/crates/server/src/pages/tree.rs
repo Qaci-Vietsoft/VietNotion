@@ -34,7 +34,7 @@ pub(crate) async fn depth(db: &mut PgConnection, page: i64) -> Result<i64, ApiEr
             UNION
             SELECT p.id, p.parent_id, up.depth + 1 FROM up JOIN pages p ON p.id = up.parent_id
          )
-         SELECT coalesce(max(depth), 0) FROM up",
+         SELECT coalesce(max(depth), 0)::bigint FROM up",
     )
     .bind(page)
     .fetch_one(db)

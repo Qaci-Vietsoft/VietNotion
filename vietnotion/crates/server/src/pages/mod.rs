@@ -31,7 +31,8 @@ pub mod ssrf;
 mod templates;
 mod tree;
 
-pub use embeds::{FetchError, FetchedPage, HttpFetcher, UrlFetcher};
+pub use embeds::{FetchError, FetchedPage, UnconfiguredFetcher, UrlFetcher};
+pub use ssrf::{Resolver, SystemResolver};
 
 /// Giới hạn kích thước tệp được công bố trước cho người dùng (25 MiB).
 pub const MAX_ATTACHMENT_BYTES: usize = 26_214_400;
@@ -107,7 +108,6 @@ pub(crate) enum Trash {
 pub(crate) struct PageRow {
     pub id: i64,
     pub workspace: i64,
-    pub parent: Option<i64>,
     pub title: String,
     pub is_template: bool,
     #[allow(dead_code)]
@@ -140,24 +140,23 @@ impl Ctx {
     ) -> Result<PageRow, ApiError> {
         let user = self.user;
         let role = authorize(self.db(), page, user, minimum).await?;
-        let row: (i64, Option<i64>, String, bool, bool) = sqlx::query_as(
-            "SELECT workspace_id, parent_id, title, deleted_at IS NOT NULL, is_template
+        let row: (i64, String, bool, bool) = sqlx::query_as(
+            "SELECT workspace_id, title, deleted_at IS NOT NULL, is_template
              FROM pages WHERE id = $1",
         )
         .bind(page)
         .fetch_optional(self.db())
         .await?
         .ok_or(ApiError::NotFound)?;
-        let deleted = row.3;
+        let deleted = row.2;
         if (trash == Trash::Live) == deleted {
             return Err(ApiError::NotFound);
         }
         Ok(PageRow {
             id: page,
             workspace: row.0,
-            parent: row.1,
-            title: row.2,
-            is_template: row.4,
+            title: row.1,
+            is_template: row.3,
             role,
         })
     }

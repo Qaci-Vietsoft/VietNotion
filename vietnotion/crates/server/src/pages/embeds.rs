@@ -57,69 +57,39 @@ pub struct FetchedPage {
     pub body: String,
 }
 
-/// Lấy một địa chỉ đã được kiểm, bằng cách nối thẳng tới địa chỉ IP đã kiểm (`addr`) để tên miền
-/// không thể đổi nghĩa giữa lúc kiểm và lúc gửi.
+/// Cửa **duy nhất** để máy chủ tự đi lấy một địa chỉ ngoài.
+///
+/// `addr` là địa chỉ IP đã được [`ssrf`] duyệt: bản cài đặt thật phải nối thẳng tới nó, để tên
+/// miền không đổi nghĩa được giữa lúc kiểm và lúc gửi (DNS rebinding).
+///
+/// Crate này **không** kèm bản cài đặt dùng thư viện khách HTTP: bất biến của nhóm `ai`
+/// (`crates/llm-gateway/tests/no_bypass.rs`) cấm mọi crate trong kho kéo về một khách HTTP
+/// riêng, vì như thế là mở một đường ra Internet không đi qua lớp che định danh. Bộ đi lấy
+/// thật được cắm từ ngoài qua [`crate::AppState::with_url_fetcher`], đúng như nhà cung cấp mô
+/// hình được cắm vào gateway.
 #[async_trait]
-pub trait UrlFetcher: Send + Sync {
+pub trait UrlFetcher: ssrf::Resolver {
     async fn get(&self, url: &str, addr: SocketAddr) -> Result<FetchedPage, FetchError>;
 }
 
-pub struct HttpFetcher {
-    timeout: Duration,
-}
+/// Mặc định khi chưa cắm bộ đi lấy nào: không gửi gì cả, khối nhúng hiện địa chỉ trần.
+/// Việc kiểm địa chỉ nội bộ vẫn chạy trước đó, nên đường này không nới lỏng gì về an toàn.
+#[derive(Default)]
+pub struct UnconfiguredFetcher;
 
-impl Default for HttpFetcher {
-    fn default() -> Self {
-        Self {
-            timeout: PREVIEW_TIMEOUT,
-        }
+#[async_trait]
+impl ssrf::Resolver for UnconfiguredFetcher {
+    async fn lookup(&self, host: &str, port: u16) -> Result<Vec<SocketAddr>, String> {
+        ssrf::SystemResolver.lookup(host, port).await
     }
 }
 
 #[async_trait]
-impl UrlFetcher for HttpFetcher {
-    async fn get(&self, url: &str, addr: SocketAddr) -> Result<FetchedPage, FetchError> {
-        let parsed = Url::parse(url).map_err(|error| FetchError::Transport(error.to_string()))?;
-        let host = parsed
-            .host_str()
-            .ok_or_else(|| FetchError::Transport("thiếu tên miền".into()))?;
-        let client = reqwest::Client::builder()
-            // Tự đi theo chuyển hướng để kiểm lại từng bước, không để thư viện đi giúp.
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(self.timeout)
-            .user_agent("VietNotion-Preview/0.1")
-            .resolve(host, addr)
-            .build()
-            .map_err(|error| FetchError::Transport(error.to_string()))?;
-        let response = client.get(url).send().await.map_err(|error| {
-            if error.is_timeout() {
-                FetchError::Timeout
-            } else {
-                FetchError::Transport(error.to_string())
-            }
-        })?;
-        let status = response.status().as_u16();
-        let location = response
-            .headers()
-            .get(axum::http::header::LOCATION)
-            .and_then(|value| value.to_str().ok())
-            .map(str::to_string);
-        let mut body = Vec::new();
-        let mut response = response;
-        while body.len() < MAX_PREVIEW_BYTES {
-            match response.chunk().await {
-                Ok(Some(chunk)) => body.extend_from_slice(&chunk),
-                Ok(None) => break,
-                Err(error) if error.is_timeout() => return Err(FetchError::Timeout),
-                Err(error) => return Err(FetchError::Transport(error.to_string())),
-            }
-        }
-        body.truncate(MAX_PREVIEW_BYTES);
-        Ok(FetchedPage {
-            status,
-            location,
-            body: String::from_utf8_lossy(&body).into_owned(),
-        })
+impl UrlFetcher for UnconfiguredFetcher {
+    async fn get(&self, _url: &str, _addr: SocketAddr) -> Result<FetchedPage, FetchError> {
+        Err(FetchError::Transport(
+            "chưa cấu hình dịch vụ lấy xem trước".into(),
+        ))
     }
 }
 
@@ -225,7 +195,7 @@ pub fn metadata(html: &str) -> (Option<String>, Option<String>) {
 pub async fn preview(fetcher: &dyn UrlFetcher, raw: &str) -> Result<Preview, ApiError> {
     let mut url = ssrf::check_url(raw).map_err(|blocked| ApiError::Rejected(blocked.reason()))?;
     for _ in 0..=MAX_REDIRECTS {
-        let addr = ssrf::resolve(&url)
+        let addr = ssrf::resolve(fetcher, &url)
             .await
             .map_err(|blocked| ApiError::Rejected(blocked.reason()))?;
         let page = match fetcher.get(url.as_str(), addr).await {

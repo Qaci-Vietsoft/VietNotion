@@ -167,12 +167,10 @@ pub(crate) fn normalize(
                 }
             }
         }
-        "image" => {
-            if props.get("attachment").and_then(Value::as_str).is_none() {
-                return Err(ApiError::Rejected(
-                    "Khối ảnh cần tham chiếu tới tệp trong kho tệp".into(),
-                ));
-            }
+        "image" if props.get("attachment").and_then(Value::as_str).is_none() => {
+            return Err(ApiError::Rejected(
+                "Khối ảnh cần tham chiếu tới tệp trong kho tệp".into(),
+            ))
         }
         _ => {}
     }

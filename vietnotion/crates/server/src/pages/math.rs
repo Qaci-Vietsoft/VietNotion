@@ -44,10 +44,8 @@ pub fn validate(latex: &str) -> Result<(), String> {
                     }
                 }
                 "left" => braces.push('('),
-                "right" => {
-                    if braces.pop() != Some('(') {
-                        return Err("\\right không có \\left tương ứng".into());
-                    }
+                "right" if braces.pop() != Some('(') => {
+                    return Err("\\right không có \\left tương ứng".into())
                 }
                 _ => {}
             }
@@ -55,10 +53,8 @@ pub fn validate(latex: &str) -> Result<(), String> {
         }
         match current {
             '{' => braces.push('{'),
-            '}' => {
-                if braces.pop() != Some('{') {
-                    return Err("Dấu } không có { tương ứng".into());
-                }
+            '}' if braces.pop() != Some('{') => {
+                return Err("Dấu } không có { tương ứng".into())
             }
             _ => {}
         }

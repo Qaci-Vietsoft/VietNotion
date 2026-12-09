@@ -1,3 +1,5 @@
+pub mod pages;
+
 use std::future::Future;
 
 use sqlx::{postgres::PgPoolOptions, PgPool};

@@ -87,7 +87,7 @@ pub(crate) async fn export(
             SELECT p.id, p.title, t.depth + 1 FROM pages p JOIN tree t ON p.parent_id = t.id
             WHERE p.deleted_at IS NULL AND effective_role(p.id, $2) IS NOT NULL
          )
-         SELECT id, title, depth FROM tree ORDER BY depth, id",
+         SELECT id, title, depth::bigint FROM tree ORDER BY depth, id",
     )
     .bind(page.id)
     .bind(user)
