@@ -4,6 +4,7 @@ pub mod auth;
 mod data;
 mod error;
 pub mod permissions;
+mod search_data;
 pub mod writing;
 pub use error::ApiError;
 
@@ -25,6 +26,8 @@ pub struct AppState {
     auth: Option<Arc<dyn auth::AuthProvider>>,
     /// Cửa duy nhất tới mô hình ngôn ngữ. Không cấu hình thì các đường AI trả 503.
     ai: Option<Arc<llm_gateway::Gateway>>,
+    /// Chỉ mục từ khóa đang nằm trong bộ nhớ, một chỉ mục cho mỗi không gian.
+    search: Arc<search_data::retrieval::SearchIndexes>,
 }
 
 impl AppState {
@@ -33,7 +36,15 @@ impl AppState {
             db,
             auth: None,
             ai: None,
+            search: Arc::new(search_data::retrieval::SearchIndexes::default()),
         }
+    }
+
+    /// Đổi khoảng làm mới chỉ mục tìm kiếm. Bài kiểm dùng `Duration::ZERO` để diễn lại cảnh
+    /// "một phút sau" mà không phải chờ thật.
+    pub fn with_search_refresh(mut self, interval: Duration) -> Self {
+        self.search = Arc::new(search_data::retrieval::SearchIndexes::new(interval));
+        self
     }
 
     /// Cắm cửa gọi mô hình ngôn ngữ. Mọi văn bản đi qua cửa này đều được che định danh.
@@ -85,6 +96,7 @@ pub fn app(state: AppState) -> Router {
         .route("/api/auth/logout", post(auth::logout))
         .merge(data::router())
         .merge(writing::router())
+        .merge(search_data::router())
         .fallback_service(ServeDir::new(STATIC_DIR))
         .with_state(state)
 }

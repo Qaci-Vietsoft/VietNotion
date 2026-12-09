@@ -403,6 +403,7 @@ mod tests {
                     .route("/api/auth/logout", post(auth::logout))
                     .merge(data::router())
                     .merge(writing::router())
+                    .merge(search_data::router())
                     .fallback_service(ServeDir::new(STATIC_DIR))
                     .with_state(state)"#
             ),
