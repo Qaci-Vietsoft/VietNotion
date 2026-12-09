@@ -97,7 +97,11 @@ fn search_data_vietnamese_search__cum_lien_nhau_xep_tren_cum_rai_rac() {
 #[test]
 fn search_data_vietnamese_search__cum_ba_am_tiet() {
     let source = InMemoryPageSource::new(vec![
-        page(1, "Tổng quan", "Báo cáo về trí tuệ nhân tạo trong giáo dục."),
+        page(
+            1,
+            "Tổng quan",
+            "Báo cáo về trí tuệ nhân tạo trong giáo dục.",
+        ),
         page(2, "Vật liệu", "Sợi nhân tạo dùng trong may mặc."),
     ]);
     let index = KeywordIndex::build(&source);

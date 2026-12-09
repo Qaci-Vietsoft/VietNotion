@@ -30,6 +30,8 @@ tower-http = { version = "0.5", features = ["fs"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
+base64 = "0.22"
 http-body-util = "0.1"
 tower = { version = "0.4", features = ["util"] }
 ttf-parser = "0.25"
+zip = { version = "2", default-features = false, features = ["deflate"] }

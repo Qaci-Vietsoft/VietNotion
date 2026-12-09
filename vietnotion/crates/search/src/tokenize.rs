@@ -23,10 +23,6 @@ fn split_segments(text: &str) -> Vec<Vec<String>> {
         .collect()
 }
 
-fn flatten(segments: Vec<Vec<String>>) -> Vec<String> {
-    segments.into_iter().flatten().collect()
-}
-
 /// Đoạn âm tiết ở trường giữ dấu: dựng NFC rồi chữ thường, không bỏ dấu.
 pub fn accented_segments(text: &str) -> Vec<Vec<String>> {
     split_segments(&vn_text::to_nfc(text).to_lowercase())
@@ -42,16 +38,6 @@ pub fn folded_segments(text: &str) -> Vec<Vec<String>> {
     split_segments(&vn_text::fold_diacritics(text))
 }
 
-/// Âm tiết ở trường giữ dấu, bỏ ranh giới đoạn.
-pub fn accented_terms(text: &str) -> Vec<String> {
-    flatten(accented_segments(text))
-}
-
-/// Âm tiết ở trường bỏ dấu, bỏ ranh giới đoạn.
-pub fn folded_terms(text: &str) -> Vec<String> {
-    flatten(folded_segments(text))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -59,14 +45,14 @@ mod tests {
     #[test]
     fn splits_accented_text_on_word_boundaries() {
         assert_eq!(
-            accented_terms("Hà Nội, Việt Nam!"),
-            vec!["hà", "nội", "việt", "nam"]
+            accented_segments("Hà Nội, Việt Nam!"),
+            vec![vec!["hà", "nội"], vec!["việt", "nam"]]
         );
     }
 
     #[test]
     fn folds_before_splitting() {
-        assert_eq!(folded_terms("Đà Nẵng"), vec!["da", "nang"]);
+        assert_eq!(folded_segments("Đà Nẵng"), vec![vec!["da", "nang"]]);
     }
 
     #[test]

@@ -37,6 +37,17 @@ struct IndexedPage {
 /// Tần số xuất hiện của từng khóa trong một tài liệu.
 type Postings = HashMap<String, f64>;
 
+/// Cách lấy một trong bốn trường khóa của trang.
+type Field = fn(&IndexedPage) -> &Postings;
+
+/// Một trường khi chấm điểm: khóa truy vấn của trường, cách lấy trường đó ra khỏi trang, và
+/// trọng số của trường trong tổng điểm.
+struct ScoredField<'a> {
+    query_terms: &'a [String],
+    field: Field,
+    weight: f64,
+}
+
 fn count(terms: &[String]) -> Postings {
     let mut postings = Postings::new();
     for term in terms {
@@ -153,7 +164,7 @@ impl Stats {
 }
 
 /// `df` của từng khóa trong một trường, tính trên tập trang đã lọc quyền.
-fn document_frequencies(pages: &[&IndexedPage], field: fn(&IndexedPage) -> &Postings) -> Postings {
+fn document_frequencies(pages: &[&IndexedPage], field: Field) -> Postings {
     let mut frequencies = Postings::new();
     for page in pages {
         for term in field(page).keys() {
@@ -205,23 +216,31 @@ impl KeywordIndex {
             .collect();
         let stats = Stats::of(&visible);
 
-        let fields: [(&[String], fn(&IndexedPage) -> &Postings, f64); 4] = [
-            (&query.folded, |page| &page.folded, 1.0),
-            (&query.accented, |page| &page.accented, ACCENT_WEIGHT),
-            (
-                &query.folded_bigrams,
-                |page| &page.folded_bigrams,
-                PHRASE_WEIGHT,
-            ),
-            (
-                &query.accented_bigrams,
-                |page| &page.accented_bigrams,
-                PHRASE_WEIGHT * ACCENT_WEIGHT,
-            ),
+        let fields: [ScoredField<'_>; 4] = [
+            ScoredField {
+                query_terms: &query.folded,
+                field: |page| &page.folded,
+                weight: 1.0,
+            },
+            ScoredField {
+                query_terms: &query.accented,
+                field: |page| &page.accented,
+                weight: ACCENT_WEIGHT,
+            },
+            ScoredField {
+                query_terms: &query.folded_bigrams,
+                field: |page| &page.folded_bigrams,
+                weight: PHRASE_WEIGHT,
+            },
+            ScoredField {
+                query_terms: &query.accented_bigrams,
+                field: |page| &page.accented_bigrams,
+                weight: PHRASE_WEIGHT * ACCENT_WEIGHT,
+            },
         ];
         let frequencies: Vec<Postings> = fields
             .iter()
-            .map(|(_, field, _)| document_frequencies(&visible, *field))
+            .map(|scored| document_frequencies(&visible, scored.field))
             .collect();
 
         let mut hits: Vec<SearchHit> = visible
@@ -231,9 +250,9 @@ impl KeywordIndex {
                 // Trường bỏ dấu quyết định một trang có khớp hay không; các trường còn lại
                 // chỉ nâng điểm, không tự mình đưa thêm trang vào kết quả.
                 let mut matched = false;
-                for (index, (terms, field, weight)) in fields.iter().enumerate() {
-                    let postings = field(page);
-                    for term in terms.iter() {
+                for (index, scored) in fields.iter().enumerate() {
+                    let postings = (scored.field)(page);
+                    for term in scored.query_terms.iter() {
                         let Some(&term_frequency) = postings.get(term) else {
                             continue;
                         };
@@ -241,7 +260,7 @@ impl KeywordIndex {
                             matched = true;
                         }
                         let document_frequency = frequencies[index][term];
-                        score += weight
+                        score += scored.weight
                             * stats.idf(document_frequency)
                             * bm25_term_frequency(term_frequency, page.length, &stats);
                     }
@@ -301,15 +320,21 @@ mod tests {
     #[test]
     fn empty_query_returns_nothing() {
         let source = InMemoryPageSource::new(vec![document(1, "Hà Nội")]);
-        assert!(KeywordIndex::build(&source).search("  ", &AllowAll, 10).is_empty());
+        assert!(
+            KeywordIndex::build(&source)
+                .search("  ", &AllowAll, 10)
+                .is_empty()
+        );
     }
 
     #[test]
     fn a_page_matching_only_the_accented_field_is_never_invented_as_a_hit() {
         // Không có trang nào khớp trường bỏ dấu thì kết quả rỗng, dù trường khác có khớp.
         let source = InMemoryPageSource::new(vec![document(1, "ngân sách")]);
-        assert!(KeywordIndex::build(&source)
-            .search("doanh thu", &AllowAll, 10)
-            .is_empty());
+        assert!(
+            KeywordIndex::build(&source)
+                .search("doanh thu", &AllowAll, 10)
+                .is_empty()
+        );
     }
 }
