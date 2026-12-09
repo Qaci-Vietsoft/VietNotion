@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/server", "crates/vn-text", "crates/pii-shield", "crates/search"]
+members = ["crates/server", "crates/vn-text", "crates/pii-shield", "crates/llm-gateway", "crates/search"]
 
 [workspace.package]
 edition = "2021"

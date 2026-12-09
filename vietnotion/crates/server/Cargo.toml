@@ -16,6 +16,8 @@ path = "src/bin/migrate.rs"
 anyhow = "1"
 axum = "0.7"
 dotenvy = "0.15"
+llm-gateway = { path = "../llm-gateway" }
+pii-shield = { path = "../pii-shield" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sqlx = { version = "0.8", features = ["runtime-tokio", "tls-rustls", "postgres", "migrate"] }

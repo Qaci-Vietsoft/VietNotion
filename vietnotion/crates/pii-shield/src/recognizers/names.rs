@@ -59,10 +59,10 @@ fn word_sets() -> &'static WordSets {
     })
 }
 
-struct WordToken {
-    range: Range<usize>,
-    folded: String,
-    starts_upper: bool,
+pub(crate) struct WordToken {
+    pub(crate) range: Range<usize>,
+    pub(crate) folded: String,
+    pub(crate) starts_upper: bool,
 }
 
 fn is_word_continuation(ch: char) -> bool {
@@ -73,7 +73,7 @@ fn is_word_continuation(ch: char) -> bool {
         )
 }
 
-fn tokenize_words(original: &str) -> Vec<WordToken> {
+pub(crate) fn tokenize_words(original: &str) -> Vec<WordToken> {
     let mut tokens = Vec::new();
     let mut start: Option<usize> = None;
 
@@ -112,9 +112,28 @@ fn tokenize_words(original: &str) -> Vec<WordToken> {
 }
 
 /// Khoảng phân tách giữa hai từ trong một tên người chỉ được phép là khoảng trắng ngang.
-fn is_plain_space_between(original: &str, a: &Range<usize>, b: &Range<usize>) -> bool {
+pub(crate) fn is_plain_space_between(
+    original: &str,
+    a: &Range<usize>,
+    b: &Range<usize>,
+) -> bool {
     let gap = &original[a.end..b.start];
     !gap.is_empty() && gap.chars().all(|c| c == ' ' || c == '\t')
+}
+
+/// Từ này có nằm trong danh sách họ phổ biến không (dạng đã gấp dấu).
+pub(crate) fn is_surname(folded: &str) -> bool {
+    word_sets().surnames.contains(folded)
+}
+
+/// Từ này có nằm trong danh sách tên đệm phổ biến không (dạng đã gấp dấu).
+pub(crate) fn is_middle_name(folded: &str) -> bool {
+    word_sets().middle_names.contains(folded)
+}
+
+/// Từ này có nằm trong danh sách tên gọi phổ biến không (dạng đã gấp dấu).
+pub(crate) fn is_given_name(folded: &str) -> bool {
+    word_sets().given_names.contains(folded)
 }
 
 /// Bộ nhận dạng tên người cơ sở dựa trên danh sách họ, tên đệm và tên gọi Việt Nam.

@@ -3,7 +3,7 @@ use crate::matched::{overlaps_any, Match};
 use crate::patterns::{find_plate, find_structured};
 use crate::recognizers::{find_email, find_names};
 use crate::session::ShieldSession;
-use crate::uncertain::{NoopUncertainRecognizer, UncertainRecognizer};
+use crate::uncertain::{LocalSpanModel, UncertainRecognizer};
 use std::ops::Range;
 
 /// Lớp che định danh cá nhân nhiều tầng theo đúng thứ tự thiết kế:
@@ -25,10 +25,10 @@ impl Default for PiiShield {
 }
 
 impl PiiShield {
-    /// Khởi tạo lớp che với lớp nhận dạng không chắc chắn mặc định (bản rỗng).
+    /// Khởi tạo lớp che với mô hình nhỏ chạy tại chỗ cho các đoạn không chắc chắn.
     pub fn new() -> Self {
         Self {
-            uncertain: Box::new(NoopUncertainRecognizer),
+            uncertain: Box::new(LocalSpanModel),
         }
     }
 

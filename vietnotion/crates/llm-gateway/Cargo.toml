@@ -1,0 +1,17 @@
+[package]
+name = "llm-gateway"
+version = "0.1.0"
+edition.workspace = true
+description = "Cửa duy nhất để gọi mô hình ngôn ngữ: mọi văn bản bắt buộc đi qua lớp che định danh."
+publish = false
+
+[dependencies]
+async-trait = "0.1"
+pii-shield = { path = "../pii-shield" }
+tokio = { version = "1", features = ["time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
+
+[lints.clippy]
+all = "warn"
