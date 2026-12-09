@@ -152,6 +152,15 @@ pub fn fold(text: &str) -> String {
     normalize(text).text().to_string()
 }
 
+/// Chỉ bỏ dấu, `đ` thành `d`, chữ thường — **không** thay số đọc bằng chữ thành chữ số.
+///
+/// PII Shield cần bước thay số đọc bằng chữ để bắt số căn cước viết bằng chữ, nhưng chỉ mục
+/// tìm kiếm thì không: với [`fold`], "Việt Nam" thành "viet 5" và "năm học" thành "5 hoc",
+/// làm các từ thường gặp lẫn vào nhau. Vì vậy tầng tìm kiếm dùng hàm này.
+pub fn fold_diacritics(text: &str) -> String {
+    text.chars().filter_map(fold_char).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
