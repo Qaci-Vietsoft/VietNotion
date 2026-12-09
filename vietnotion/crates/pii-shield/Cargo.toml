@@ -1,0 +1,17 @@
+[package]
+name = "pii-shield"
+version = "0.1.0"
+edition = "2024"
+description = "Lớp che định danh cá nhân trước khi gửi văn bản cho mô hình ngôn ngữ."
+publish = false
+
+[dependencies]
+vn-text = { path = "../vn-text" }
+regex = "1"
+
+[lints.clippy]
+all = "warn"
+
+[[bin]]
+name = "pii-shield-report"
+path = "src/bin/report.rs"

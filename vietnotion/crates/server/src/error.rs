@@ -1,0 +1,37 @@
+use axum::{
+    http::StatusCode,
+    response::{IntoResponse, Response},
+};
+
+#[derive(Debug)]
+pub enum ApiError {
+    Unavailable,
+    Unauthorized,
+    Forbidden,
+    NotFound,
+    InvalidInput,
+    Database(sqlx::Error),
+}
+
+impl From<sqlx::Error> for ApiError {
+    fn from(error: sqlx::Error) -> Self {
+        Self::Database(error)
+    }
+}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        match self {
+            Self::Unavailable => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "Dịch vụ chưa được cấu hình",
+            ),
+            Self::Unauthorized => (StatusCode::UNAUTHORIZED, "Cần đăng nhập"),
+            Self::Forbidden => (StatusCode::FORBIDDEN, "Không đủ quyền"),
+            Self::NotFound => (StatusCode::NOT_FOUND, "Không tìm thấy"),
+            Self::InvalidInput => (StatusCode::BAD_REQUEST, "Dữ liệu không hợp lệ"),
+            Self::Database(_) => (StatusCode::INTERNAL_SERVER_ERROR, "Lỗi cơ sở dữ liệu"),
+        }
+        .into_response()
+    }
+}

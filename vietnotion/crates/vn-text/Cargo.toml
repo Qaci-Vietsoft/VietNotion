@@ -1,0 +1,12 @@
+[package]
+name = "vn-text"
+version = "0.1.0"
+edition = "2024"
+description = "Chuẩn hóa văn bản tiếng Việt dùng chung, giữ ánh xạ vị trí về văn bản gốc."
+publish = false
+
+[dependencies]
+unicode-normalization = "0.1"
+
+[lints.clippy]
+all = "warn"

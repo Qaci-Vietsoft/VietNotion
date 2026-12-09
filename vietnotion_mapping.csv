@@ -1,0 +1,26 @@
+Khu vực,Tính năng ở Microsoft / Google,VietNotion,Mã,Đợt,PIC
+Cấu trúc,OneNote: Notebook › Section › Page; Loop: Workspace › Page,Trang lồng nhau không giới hạn; không gian nhóm,M,MVP,AnhPT140
+Soạn,"Loop: gõ / để chèn; Docs: @ building blocks, Markdown",Soạn theo khối; lệnh /; kéo thả khối; phím tắt Markdown,M,MVP,AnhPT140
+Home (OneNote),"Font, danh sách, Tags (To Do, Important, Question), Find tags",Định dạng; khối việc cần làm; callout; toggle,M,MVP,AnhPT140
+Insert (OneNote),"Table, File, Picture, Link, Audio, Video, Equation, Symbol, Meeting details",Bảng đơn; tệp; ảnh; link; nhúng nội dung ngoài chỉ tải khi bấm. Meeting details lấy từ VietCalendar: Beta,M,MVP,AnhPT140
+Insert,"Equation, ink to math",Render công thức toán (LaTeX),M,MVP,AnhPT140
+Insert,(không có sẵn),Code block có tô màu cú pháp,M,MVP,AnhPT140
+Insert,(không có sẵn),"Sơ đồ bằng chữ: Mermaid, PlantUML. Mermaid là thư viện JavaScript: cần chọn cách vẽ trong app; PlantUML cần Java và có nhiều bản license, phải chọn bản phù hợp ⚖️",M,Beta,AnhPT140
+Insert,"Audio recording, Transcribe",Ghi âm trong trang và gỡ băng thành chữ,M,GA,AnhPT140
+Draw (OneNote),"Bút, highlighter, ink to text, ink to shape",Khung riêng cho chữ viết tay,M,GA,AnhPT140
+Cơ sở dữ liệu,"Loop: Table, Task list, Voting table, Progress tracker; Docs: Table templates; Lists","Bảng có kiểu cột; xem dạng bảng, Kanban (MVP); lịch, thư viện, dòng thời gian (Beta); lọc, sắp theo thứ tự tiếng Việt, nhóm",M,MVP/Beta,AnhPT140
+Cơ sở dữ liệu,"Quan hệ, rollup, công thức (Notion; Microsoft Lists)","Quan hệ giữa bảng, cột tổng hợp, công thức",M,Beta,AnhPT140
+Cơ sở dữ liệu,Power Automate; Google: AppSheet,"Tự động hóa: đổi trạng thái thì giao việc, gửi thông báo",M,Beta,AnhPT140
+Liên kết,OneNote: link tới page/paragraph; Loop components dùng chung giữa các app,"Liên kết giữa trang, liên kết ngược; nhúng khối VietNotion vào VietMail: GA",M,MVP; GA,AnhPT140
+Mẫu,"Loop, OneNote templates","Mẫu trang; mẫu sinh viên (ghi chép môn học, đồ án nhóm, kế hoạch học kỳ, biên bản họp)",M,MVP,AnhPT140
+View (OneNote),"Immersive reader, Page color, Rule lines, Full page",Chế độ đọc,M,Beta,AnhPT140
+Share,"OneNote, Loop: Share, cùng sửa, quyền","Cùng sửa thời gian thực (L3), con trỏ người khác; quyền theo trang (xem, bình luận, sửa, quản lý) kế thừa từ trang cha. Cần máy chủ ngay từ MVP",M,MVP,AnhPT140
+Share,"Comments, @mention","Bình luận, nhắc tên, thông báo",M,MVP,AnhPT140
+Share,"Google Sites, Publish to web","Xuất bản trang ra web công khai, kiểm tra PII trước",M,Beta,AnhPT140
+History,"Page versions (OneNote), Version history (Loop)","Lịch sử phiên bản, khôi phục trang",M,MVP,AnhPT140
+Search,Search all notebooks; OneNote tìm cả chữ trong ảnh,"Tìm toàn văn không dấu (BM25 + bigram âm tiết); vector, đồ thị: Beta; tìm chữ trong ảnh: GA",M,MVP,AnhPT140
+Import / Export,"OneNote: export PDF, docx; Docs: download","Nhập Notion, Word, Markdown, CSV; xuất PDF, Markdown, HTML, toàn bộ không gian",M,MVP,AnhPT140
+Offline,OneNote desktop chạy offline,"Dữ liệu nằm trên máy, đồng bộ khi có mạng",M,MVP,AnhPT140
+Web clipper,OneNote Web Clipper,Lưu trang web từ VietBrowser vào VietNotion,M,GA,AnhPT140
+Copilot,"Copilot (OneNote, Loop), Gemini","Viết, tóm tắt, dịch: MVP; hỏi đáp toàn không gian có dẫn nguồn: Beta; tự điền cột: Beta",M,MVP/Beta,AnhPT140
+Developer,Microsoft Graph API; Google Docs API,"API, webhook: Beta; cổng MCP",M,Beta,AnhPT140

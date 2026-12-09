@@ -1,0 +1,433 @@
+use axum::{
+    body::Bytes,
+    extract::{Path, Query, State},
+    http::HeaderMap,
+    routing::{on, MethodFilter},
+    Json, Router,
+};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use sqlx::{PgConnection, PgPool};
+
+use crate::{
+    permissions::{authorize, remove_member, PageRole},
+    ApiError, AppState,
+};
+
+#[derive(Clone, Copy)]
+enum PageOperation {
+    Read,
+    Blocks,
+    EditBlock,
+    Comments,
+    AddComment,
+    Grant,
+    Revoke,
+    Export,
+    Backlinks,
+}
+
+impl PageOperation {
+    fn required_role(self) -> PageRole {
+        match self {
+            Self::Read | Self::Blocks | Self::Comments | Self::Export | Self::Backlinks => {
+                PageRole::Viewer
+            }
+            Self::AddComment => PageRole::Commenter,
+            Self::EditBlock => PageRole::Editor,
+            Self::Grant | Self::Revoke => PageRole::Owner,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Operation {
+    Page(PageOperation),
+    Search,
+    Ask,
+    RemoveMember,
+}
+
+struct DataRoute {
+    method: MethodFilter,
+    path: &'static str,
+    operation: Operation,
+}
+
+const fn page(method: MethodFilter, path: &'static str, operation: PageOperation) -> DataRoute {
+    DataRoute {
+        method,
+        path,
+        operation: Operation::Page(operation),
+    }
+}
+
+const DATA_ROUTES: &[DataRoute] = &[
+    page(MethodFilter::GET, "/api/pages/:page", PageOperation::Read),
+    page(
+        MethodFilter::GET,
+        "/api/pages/:page/blocks",
+        PageOperation::Blocks,
+    ),
+    page(
+        MethodFilter::PATCH,
+        "/api/pages/:page/blocks/:block",
+        PageOperation::EditBlock,
+    ),
+    page(
+        MethodFilter::GET,
+        "/api/pages/:page/comments",
+        PageOperation::Comments,
+    ),
+    page(
+        MethodFilter::POST,
+        "/api/pages/:page/comments",
+        PageOperation::AddComment,
+    ),
+    page(
+        MethodFilter::PUT,
+        "/api/pages/:page/permissions/:user",
+        PageOperation::Grant,
+    ),
+    page(
+        MethodFilter::DELETE,
+        "/api/pages/:page/permissions/:user",
+        PageOperation::Revoke,
+    ),
+    page(
+        MethodFilter::GET,
+        "/api/pages/:page/export",
+        PageOperation::Export,
+    ),
+    page(
+        MethodFilter::GET,
+        "/api/pages/:page/backlinks",
+        PageOperation::Backlinks,
+    ),
+    DataRoute {
+        method: MethodFilter::GET,
+        path: "/api/search",
+        operation: Operation::Search,
+    },
+    DataRoute {
+        method: MethodFilter::GET,
+        path: "/api/ask",
+        operation: Operation::Ask,
+    },
+    DataRoute {
+        method: MethodFilter::DELETE,
+        path: "/api/workspaces/:workspace/members/:user",
+        operation: Operation::RemoveMember,
+    },
+];
+
+pub(crate) fn router() -> Router<AppState> {
+    DATA_ROUTES.iter().fold(Router::new(), |router, route| {
+        let operation = route.operation;
+        router.route(
+            route.path,
+            on(route.method, move |state, headers, path, query, body| {
+                dispatch(operation, state, headers, path, query, body)
+            }),
+        )
+    })
+}
+
+#[derive(Deserialize)]
+struct Ids {
+    page: Option<i64>,
+    block: Option<i64>,
+    user: Option<i64>,
+    workspace: Option<i64>,
+}
+
+#[derive(Deserialize)]
+struct SearchQuery {
+    q: Option<String>,
+}
+
+async fn dispatch(
+    operation: Operation,
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(ids): Path<Ids>,
+    Query(query): Query<SearchQuery>,
+    body: Bytes,
+) -> Result<Json<Value>, ApiError> {
+    let user = state.user(&headers).await?;
+    let pool: &PgPool = state.db.as_ref().ok_or(ApiError::Unavailable)?;
+    let mut tx = pool.begin().await?;
+    // Cùng ảnh chụp dữ liệu cho quyền và nội dung, kể cả khi quyền đổi đồng thời.
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
+        .execute(&mut *tx)
+        .await?;
+    let data = match operation {
+        Operation::Page(operation) => {
+            let id = ids.page.ok_or(ApiError::NotFound)?;
+            let mut page =
+                AuthorizedPage::open(&mut tx, id, user, operation.required_role()).await?;
+            page.run(operation, ids, &body).await?
+        }
+        Operation::Search | Operation::Ask => {
+            let matches = retrieve(&mut tx, user, query.q.as_deref().unwrap_or_default()).await?;
+            if matches!(operation, Operation::Ask) {
+                json!({"answer": matches.first().and_then(|page| page["excerpt"].as_str()).unwrap_or("Không tìm thấy"), "sources": matches})
+            } else {
+                json!({"count": matches.len(), "results": matches})
+            }
+        }
+        Operation::RemoveMember => {
+            let workspace = ids.workspace.ok_or(ApiError::NotFound)?;
+            let departing = ids.user.ok_or(ApiError::NotFound)?;
+            remove_member(&mut tx, workspace, user, departing).await?;
+            Value::Null
+        }
+    };
+    tx.commit().await?;
+    Ok(Json(data))
+}
+
+struct AuthorizedPage<'a> {
+    db: &'a mut PgConnection,
+    id: i64,
+    user: i64,
+    role: PageRole,
+}
+
+#[derive(Deserialize)]
+struct Content {
+    content: String,
+}
+
+impl<'a> AuthorizedPage<'a> {
+    async fn open(
+        db: &'a mut PgConnection,
+        id: i64,
+        user: i64,
+        minimum: PageRole,
+    ) -> Result<Self, ApiError> {
+        let role = authorize(db, id, user, minimum).await?;
+        Ok(Self { db, id, user, role })
+    }
+
+    async fn run(
+        &mut self,
+        operation: PageOperation,
+        ids: Ids,
+        body: &[u8],
+    ) -> Result<Value, ApiError> {
+        let db = &mut *self.db;
+        let page = self.id;
+        let result = match operation {
+            PageOperation::Read => sqlx::query_scalar(
+                "SELECT jsonb_build_object('id',id,'title',title,'role',$2::text) FROM pages WHERE id=$1",
+            ).bind(page).bind(self.role.as_str()).fetch_one(db).await?,
+            PageOperation::Blocks => json!(sqlx::query_scalar::<_, Value>(
+                "SELECT jsonb_build_object('id',id,'content',content) FROM page_blocks WHERE page_id=$1 ORDER BY id",
+            ).bind(page).fetch_all(db).await?),
+            PageOperation::EditBlock => {
+                let input: Content = decode(body)?;
+                sqlx::query_scalar(
+                    "UPDATE page_blocks SET content=$3 WHERE page_id=$1 AND id=$2
+                     RETURNING jsonb_build_object('id',id,'content',content)",
+                ).bind(page).bind(ids.block).bind(input.content).fetch_optional(db).await?
+                    .ok_or(ApiError::NotFound)?
+            }
+            PageOperation::Comments => json!(sqlx::query_scalar::<_, Value>(
+                "SELECT jsonb_build_object('id',id,'author_id',author_id,'content',content)
+                 FROM page_comments WHERE page_id=$1 ORDER BY id",
+            ).bind(page).fetch_all(db).await?),
+            PageOperation::AddComment => {
+                let input: Content = decode(body)?;
+                sqlx::query_scalar(
+                    "INSERT INTO page_comments(page_id, author_id, content) VALUES($1,$2,$3)
+                     RETURNING jsonb_build_object('id',id,'author_id',author_id,'content',content)",
+                ).bind(page).bind(self.user).bind(input.content).fetch_one(db).await?
+            }
+            PageOperation::Grant => {
+                let target = ids.user.ok_or(ApiError::NotFound)?;
+                let role: PageRole = decode(body)?;
+                self.change_grant(target, Some(role)).await?;
+                Value::Null
+            }
+            PageOperation::Revoke => {
+                let target = ids.user.ok_or(ApiError::NotFound)?;
+                self.change_grant(target, None).await?;
+                Value::Null
+            }
+            PageOperation::Export => self.export().await?,
+            PageOperation::Backlinks => json!(sqlx::query_scalar::<_, Value>(
+                "SELECT jsonb_build_object('id',p.id,'title',p.title)
+                 FROM page_links l JOIN pages p ON p.id=l.source_id
+                 WHERE l.target_id=$1 AND effective_role(p.id,$2) IS NOT NULL ORDER BY p.id",
+            ).bind(page).bind(self.user).fetch_all(db).await?),
+        };
+        Ok(result)
+    }
+
+    async fn change_grant(&mut self, target: i64, role: Option<PageRole>) -> Result<(), ApiError> {
+        if target == self.user {
+            return Err(ApiError::InvalidInput);
+        }
+        if let Some(role) = role {
+            let updated = sqlx::query(
+                "INSERT INTO page_permissions (page_id, user_id, role)
+                 SELECT p.id, m.user_id, $3::page_role FROM pages p
+                 JOIN workspace_members m ON m.workspace_id=p.workspace_id AND m.user_id=$2
+                 WHERE p.id=$1
+                 ON CONFLICT (page_id,user_id) DO UPDATE SET role=EXCLUDED.role",
+            )
+            .bind(self.id)
+            .bind(target)
+            .bind(role.as_str())
+            .execute(&mut *self.db)
+            .await?;
+            if updated.rows_affected() == 0 {
+                return Err(ApiError::NotFound);
+            }
+        } else {
+            sqlx::query("DELETE FROM page_permissions WHERE page_id=$1 AND user_id=$2")
+                .bind(self.id)
+                .bind(target)
+                .execute(&mut *self.db)
+                .await?;
+        }
+        Ok(())
+    }
+
+    async fn export(&mut self) -> Result<Value, ApiError> {
+        let pages = sqlx::query_scalar::<_, Value>(
+            "WITH RECURSIVE visible AS (
+                SELECT id, NULL::bigint AS parent_id, title FROM pages WHERE id=$1
+                UNION
+                SELECT p.id, p.parent_id, p.title FROM pages p JOIN visible v ON p.parent_id=v.id
+                WHERE effective_role(p.id,$2) IS NOT NULL
+            )
+            SELECT jsonb_build_object('id',v.id,'parent_id',v.parent_id,'title',v.title,'blocks',
+                ARRAY(SELECT b.content FROM page_blocks b WHERE b.page_id=v.id ORDER BY b.id))
+            FROM visible v ORDER BY v.id",
+        )
+        .bind(self.id)
+        .bind(self.user)
+        .fetch_all(&mut *self.db)
+        .await?;
+        Ok(json!({"pages": pages}))
+    }
+}
+
+fn decode<T: serde::de::DeserializeOwned>(body: &[u8]) -> Result<T, ApiError> {
+    serde_json::from_slice(body).map_err(|_| ApiError::InvalidInput)
+}
+
+async fn retrieve(db: &mut PgConnection, user: i64, query: &str) -> Result<Vec<Value>, ApiError> {
+    // Tìm kiếm và hỏi đáp dùng cùng tập trang đã lọc quyền trước khi so khớp.
+    Ok(sqlx::query_scalar(
+        "WITH visible AS MATERIALIZED (
+            SELECT p.id, p.title FROM pages p
+            JOIN workspace_members m ON m.workspace_id=p.workspace_id AND m.user_id=$1
+            WHERE effective_role(p.id,$1) IS NOT NULL
+        )
+        SELECT jsonb_build_object('id',v.id,'title',v.title,'excerpt',COALESCE(match.content,v.title))
+        FROM visible v
+        LEFT JOIN LATERAL (
+            SELECT b.content FROM page_blocks b WHERE b.page_id=v.id
+            AND strpos(lower(b.content),lower($2)) > 0 ORDER BY b.id LIMIT 1
+        ) match ON true
+        WHERE strpos(lower(v.title),lower($2)) > 0 OR match.content IS NOT NULL
+        ORDER BY v.id",
+    ).bind(user).bind(query).fetch_all(db).await?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{
+        body::Body,
+        http::{Method, Request, StatusCode},
+    };
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn each_registered_data_route_requires_an_authenticated_request() {
+        let app = crate::app(AppState::new(None));
+        for route in DATA_ROUTES {
+            let method = match route.method {
+                MethodFilter::GET => Method::GET,
+                MethodFilter::PATCH => Method::PATCH,
+                MethodFilter::POST => Method::POST,
+                MethodFilter::PUT => Method::PUT,
+                MethodFilter::DELETE => Method::DELETE,
+                _ => panic!("Chưa kiểm phương thức cho {}", route.path),
+            };
+            let uri = route
+                .path
+                .split('/')
+                .map(|part| if part.starts_with(':') { "1" } else { part })
+                .collect::<Vec<_>>()
+                .join("/");
+            let request = Request::builder()
+                .method(method)
+                .uri(uri)
+                .body(Body::empty())
+                .unwrap();
+            let response = app.clone().oneshot(request).await.unwrap();
+            assert_eq!(
+                response.status(),
+                StatusCode::SERVICE_UNAVAILABLE,
+                "{}",
+                route.path
+            );
+        }
+    }
+
+    #[test]
+    fn app_registers_data_routes_only_through_the_shared_dispatcher() {
+        // So khớp cấu trúc đăng ký để phát hiện route, router lồng hoặc fallback mới đi tắt.
+        let source = include_str!("lib.rs");
+        let app_builder = source
+            .split_once("pub fn app(")
+            .unwrap()
+            .1
+            .split_once("\n}")
+            .unwrap()
+            .0;
+        let compact = |code: &str| code.split_whitespace().collect::<String>();
+        assert_eq!(
+            compact(app_builder),
+            compact(
+                r#"state: AppState) -> Router {
+                Router::new()
+                    .route("/api/health", get(health))
+                    .route("/api/auth/login", post(auth::login))
+                    .route("/api/auth/me", get(auth::current))
+                    .route("/api/auth/logout", post(auth::logout))
+                    .merge(data::router())
+                    .fallback_service(ServeDir::new(STATIC_DIR))
+                    .with_state(state)"#
+            ),
+        );
+        let source = include_str!("data.rs");
+        let router_builder = source
+            .split_once("pub(crate) fn router()")
+            .unwrap()
+            .1
+            .split_once("\n}")
+            .unwrap()
+            .0;
+        assert_eq!(
+            compact(router_builder),
+            compact(
+                "-> Router<AppState> {
+                    DATA_ROUTES.iter().fold(Router::new(), |router, route| {
+                        let operation = route.operation;
+                        router.route(
+                            route.path,
+                            on(route.method, move |state, headers, path, query, body| {
+                                dispatch(operation, state, headers, path, query, body)
+                            }),
+                        )
+                    })"
+            )
+        );
+    }
+}

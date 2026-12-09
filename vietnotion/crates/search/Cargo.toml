@@ -1,0 +1,12 @@
+[package]
+name = "search"
+version = "0.1.0"
+edition = "2024"
+description = "Chỉ mục khớp từ khóa tiếng Việt (bỏ dấu và giữ dấu), tầng truy xuất dùng chung cho tìm kiếm và hỏi đáp."
+publish = false
+
+[dependencies]
+vn-text = { path = "../vn-text" }
+
+[lints.clippy]
+all = "warn"

@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-and-verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: vietnotion
+          POSTGRES_PASSWORD: vietnotion
+          POSTGRES_DB: vietnotion
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vietnotion"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://vietnotion:vietnotion@127.0.0.1:5432/vietnotion
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cài Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cài uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vietnotion
+
+      - name: Kiểm tra bộ soát phủ (pytest)
+        run: uv run --quiet --with pytest pytest -q tools/scenario-coverage/test_check.py
+
+      - name: Xác minh Functional + System + Red-Team baseline
+        run: uv run --quiet tools/verify/verify.py --ci --allow-missing 248
