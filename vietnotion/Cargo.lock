@@ -2145,6 +2145,7 @@ dependencies = [
  "tower 0.4.13",
  "tower-http",
  "ttf-parser 0.25.1",
+ "url",
  "zip",
 ]
 

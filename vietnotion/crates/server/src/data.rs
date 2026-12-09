@@ -404,6 +404,7 @@ mod tests {
                     .merge(data::router())
                     .merge(writing::router())
                     .merge(search_data::router())
+                    .merge(pages::router())
                     .fallback_service(ServeDir::new(STATIC_DIR))
                     .with_state(state)"#
             ),

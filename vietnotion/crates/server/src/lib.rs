@@ -3,6 +3,7 @@ use std::{sync::Arc, time::Duration};
 pub mod auth;
 mod data;
 mod error;
+pub mod pages;
 pub mod permissions;
 mod search_data;
 pub mod writing;
@@ -28,6 +29,9 @@ pub struct AppState {
     ai: Option<Arc<llm_gateway::Gateway>>,
     /// Chỉ mục từ khóa đang nằm trong bộ nhớ, một chỉ mục cho mỗi không gian.
     search: Arc<search_data::retrieval::SearchIndexes>,
+    /// Cửa duy nhất để máy chủ tự đi lấy một địa chỉ ngoài (xem trước liên kết nhúng).
+    /// Bài kiểm thay bằng một bản giả để không chạm tới mạng thật.
+    fetcher: Arc<dyn pages::UrlFetcher>,
 }
 
 impl AppState {
@@ -37,7 +41,22 @@ impl AppState {
             auth: None,
             ai: None,
             search: Arc::new(search_data::retrieval::SearchIndexes::default()),
+            fetcher: Arc::new(pages::UnconfiguredFetcher),
         }
+    }
+
+    /// Thay bộ đi lấy địa chỉ ngoài (bài kiểm dùng bản giả, không ra mạng thật).
+    pub fn with_url_fetcher(mut self, fetcher: Arc<dyn pages::UrlFetcher>) -> Self {
+        self.fetcher = fetcher;
+        self
+    }
+
+    pub(crate) fn url_fetcher(&self) -> Result<Arc<dyn pages::UrlFetcher>, ApiError> {
+        Ok(self.fetcher.clone())
+    }
+
+    pub(crate) fn pool(&self) -> Result<&PgPool, ApiError> {
+        self.db.as_ref().ok_or(ApiError::Unavailable)
     }
 
     /// Đổi khoảng làm mới chỉ mục tìm kiếm. Bài kiểm dùng `Duration::ZERO` để diễn lại cảnh
@@ -97,6 +116,7 @@ pub fn app(state: AppState) -> Router {
         .merge(data::router())
         .merge(writing::router())
         .merge(search_data::router())
+        .merge(pages::router())
         .fallback_service(ServeDir::new(STATIC_DIR))
         .with_state(state)
 }

@@ -30,7 +30,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 VIETNOTION_DIR = REPO_ROOT / "vietnotion"
-DEFAULT_ALLOW_MISSING = 196
+DEFAULT_ALLOW_MISSING = 167
 MAX_P95_LATENCY_US = 5000.0
 
 
