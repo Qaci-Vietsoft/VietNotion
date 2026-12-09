@@ -1,0 +1,13 @@
+*/results/raw/
+*/refs/.verify_cache.json
+__pycache__/
+.ipynb_checkpoints/
+*/paper/build/
+.venv/
+.cache/
+.kaggle/
+.claude/
+.antigravity
+
+# local secrets (never commit)
+.env

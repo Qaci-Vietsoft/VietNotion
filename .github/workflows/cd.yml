@@ -1,0 +1,63 @@
+name: CD (Staging & Pre-Production Gate)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      red_team_approved:
+        description: "Đã hoàn tất và đạt 0 lỗi Nghiêm trọng/Cao ở đợt Red-Teaming tiền production?"
+        required: true
+        type: boolean
+        default: false
+
+jobs:
+  release-gate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: vietnotion
+          POSTGRES_PASSWORD: vietnotion
+          POSTGRES_DB: vietnotion
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vietnotion"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://vietnotion:vietnotion@127.0.0.1:5432/vietnotion
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cài Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cài uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vietnotion
+
+      - name: Cổng xác minh tiền phát hành
+        run: uv run --quiet tools/verify/verify.py --ci --allow-missing 196
+
+      - name: Đóng gói bản dựng release
+        working-directory: vietnotion
+        run: cargo build --release --workspace --bins
+
+      - name: Kiểm tra cổng Red-Teaming trước khi mở production
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.red_team_approved }}" != "true" ]; then
+            echo "Chưa được phép lên production: cần hoàn tất Red-Teaming tiền production (red_team_approved=true)."
+            exit 1
+          fi
+          echo "Bản release đã qua cổng xác minh tiền phát hành."

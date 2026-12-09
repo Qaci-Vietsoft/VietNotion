@@ -1,0 +1,33 @@
+schema: spec-driven
+
+context: |
+  Viết mọi artifact OpenSpec bằng tiếng Việt. Giữ nguyên tiếng Anh các từ khóa định dạng mà
+  schema yêu cầu: SHALL, MUST, WHEN, THEN, GIVEN, và tiêu đề "#### Scenario:".
+
+  Có hai nguồn chuẩn ở gốc repo, cả hai đều đã chốt, không còn là đề xuất:
+  - vietnotion_mapping.csv: bảng đối chiếu VietNotion với Microsoft (OneNote, Loop) và Google
+    (Docs, Keep, Sites), do nhóm giao. Cột Đợt (MVP, Beta, GA) của bảng này quyết định thứ tự
+    làm. Mỗi capability phải ghi "**Đợt:**" ngay dưới "## Purpose", lấy đúng giá trị từ bảng.
+  - vietnotion_technical.csv: cột Technical nêu kiến trúc mục tiêu của từng tính năng.
+  Mỗi requirement phải truy được về một dòng của một trong hai file; ghi tên dòng trong Purpose
+  của capability. Khi hai file lệch nhau thì bảng đối chiếu thắng.
+
+  Bản nền nằm ở openspec/specs/, chia hai cấp <nhóm>/<capability>. Sáu nhóm là pages, databases,
+  collaboration, search-data, ai, f-eco; chia theo nhóm để giao việc theo mảng. Mỗi capability ghi
+  "**Đợt:**" ngay dưới "## Purpose" với giá trị MVP, Beta hoặc GA lấy từ cột Đợt của bảng đối chiếu.
+
+  Lưu ý khi chạy openspec archive: lệnh này ghi capability vào openspec/specs/<tên>/ một cấp, nên
+  sau mỗi lần archive phải chuyển thư mục mới sinh vào đúng nhóm.
+
+  Ba đợt đã chốt nằm trong openspec/changes/archive/; kế hoạch thực thi của từng đợt ở tasks.md
+  của bản lưu trữ tương ứng. Việc mới mở một change nhỏ trong openspec/changes/, đặt tên theo
+  kiểu động từ đứng đầu (add-..., fix-...), rồi lưu trữ khi xong.
+
+  Dự án bắt đầu từ thư mục trống: không có hệ thống cũ, không có dữ liệu cũ, không phải giữ
+  tương thích ngược.
+
+  Ràng buộc xuyên suốt, phải phản ánh trong scenario ở những capability liên quan:
+  - Bộ gõ tiếng Việt (Telex, VNI) không được vỡ khi đang soạn thảo.
+  - So khớp và sắp xếp tiếng Việt phải đúng cả khi người dùng gõ không dấu.
+  - Mọi văn bản gửi cho LLM phải đi qua PII Shield trước.
+  - Một hàm kiểm quyền duy nhất dùng chung cho API, tìm kiếm, hỏi đáp và xuất file.

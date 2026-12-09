@@ -1,0 +1,40 @@
+Tính năng,Mô tả,Technical
+Trang và khối,Trang lồng nhau không giới hạn cấp,"bảng pages trong PostgreSQL lưu parent_id, lấy cây con bằng recursive CTE. Không cho chuyển trang vào chính trang con của nó, xóa thì cả cây vào thùng rác và khôi phục được."
+Trang và khối,Soạn thảo theo khối,"editor dùng React và TipTap, mỗi đoạn, bảng, ảnh là một khối có id riêng. File lưu ở kho S3, trong trang chỉ giữ đường dẫn."
+Trang và khối,"Lệnh gạch chéo (/), kéo thả khối, Markdown","dùng TipTap Suggestion cho menu /, tìm được lệnh khi gõ không dấu. Kéo thả bằng drag handle, gõ hoặc dán Markdown tự thành khối, không làm vỡ bộ gõ Telex và VNI."
+Trang và khối,"Liên kết giữa các trang, liên kết ngược","liên kết lưu theo page_id nên đổi tên không gãy. Bảng page_links trong PostgreSQL ghi trang nào trỏ tới trang nào, liên kết ngược chỉ hiện trang người xem có quyền."
+Trang và khối,Nhúng nội dung ngoài,"server Rust lấy tiêu đề và ảnh xem trước qua oEmbed và Open Graph, chặn link trỏ vào mạng nội bộ. Chỉ trang trong danh sách cho phép mới nhúng bằng iframe sandbox."
+Trang và khối,Mẫu trang,"mẫu là một cây trang được đánh dấu trong PostgreSQL. Tạo từ mẫu thì sao chép cả cây với id mới, sửa lại liên kết nội bộ và điền ngày, người tạo."
+Trang và khối,Code block có tô màu cú pháp,"khối mã lưu kèm tên ngôn ngữ, tô màu cú pháp ở client bằng TipTap CodeBlockLowlight. Trong khối tắt phím tắt Markdown và không tự sửa dấu nháy; ngôn ngữ lạ thì hiện chữ thuần."
+Trang và khối,Render công thức toán (LaTeX),"khối công thức lưu nguyên văn LaTeX chứ không lưu ảnh, dựng hình ở client bằng KaTeX, có cả khối riêng và công thức trong dòng. Xuất Markdown giữ nguyên văn LaTeX, xuất PDF dựng sẵn."
+Trang và khối,"Sơ đồ bằng chữ: Mermaid, PlantUML","Mermaid là thư viện JavaScript nên dựng ở client, nội dung sơ đồ không rời máy. PlantUML cần Java nên chạy ở tiến trình riêng có hạn thời gian và tắt được; CI kiểm giấy phép bản PlantUML khi đóng gói."
+Trang và khối,Khung riêng cho chữ viết tay,"khối viết tay nhận nét qua Pointer Events, lưu từng nét thành dãy điểm kèm màu và độ dày chứ không lưu ảnh nên tẩy được từng nét. Có bút và bút dạ quang; vuốt ngón tay vẫn cuộn trang."
+Cơ sở dữ liệu,Bảng dữ liệu với kiểu cột,"mỗi hàng là một trang, giá trị cột lưu JSONB trong PostgreSQL có GIN index. Server kiểm đúng kiểu, đổi kiểu cột thì báo trước giá trị nào sẽ mất."
+Cơ sở dữ liệu,Nhiều chế độ xem,"bảng, kanban, lịch, danh sách và thư viện dùng chung dữ liệu, mỗi chế độ chỉ lưu cấu hình JSON. Dùng TanStack Table và dnd-kit để hiển thị và kéo thả."
+Cơ sở dữ liệu,"Lọc, sắp xếp, nhóm","điều kiện AND, OR lưu kèm chế độ xem, server đổi thành SQL có tham số bằng sqlx và phân trang theo con trỏ. Sắp xếp đúng chữ cái tiếng Việt bằng ICU collation."
+Cơ sở dữ liệu,"Quan hệ giữa các bảng, cột tổng hợp, công thức","quan hệ lưu ở bảng relations trong PostgreSQL, cột tổng hợp tính đếm, tổng, lớn nhất, nhỏ nhất. Công thức có bộ phân tích riêng viết bằng Rust và phát hiện tham chiếu vòng."
+Cơ sở dữ liệu,Tự động hóa,"quy tắc dạng khi A thì làm B, sự kiện ghi vào bảng outbox và tiến trình nền lấy ra bằng SKIP LOCKED. Lỗi thì thử lại, giới hạn số lần quy tắc gọi nhau và có nhật ký."
+Cộng tác,Nhiều người cùng sửa theo thời gian thực,"dùng CRDT với Yjs ở client và yrs ở server, đồng bộ qua WebSocket, nhiều máy chủ thì chuyển tiếp qua Redis. Thấy con trỏ của nhau, mất quyền thì bị ngắt ngay."
+Cộng tác,"Nhận xét, nhắc tên (@), thông báo","nhận xét neo bằng Yjs RelativePosition nên đi theo đoạn văn khi nội dung thay đổi. Thông báo gửi qua outbox, chỉ gợi ý và báo cho người có quyền xem."
+Cộng tác,"Không gian nhóm, phân quyền theo trang","vai trò chủ, sửa, nhận xét, xem lưu trong PostgreSQL, trang con thừa hưởng quyền trang cha hoặc đặt riêng. Một hàm kiểm quyền dùng chung cho API, tìm kiếm, hỏi đáp và xuất file."
+Cộng tác,Chia sẻ công khai ra web,"tạo link chỉ đọc với token ngẫu nhiên, có mật khẩu, hạn dùng, thu hồi được và mặc định noindex. PII Shield cảnh báo nếu trang chứa CCCD hoặc số điện thoại."
+Cộng tác,"Lịch sử phiên bản, khôi phục trang","lưu Yjs snapshot theo từng đợt sửa kèm người sửa, so khác biệt theo khối. Khôi phục tạo phiên bản mới nên không mất lịch sử."
+Tìm kiếm và dữ liệu,"Tìm toàn văn tiếng Việt, không phân biệt dấu","Hybrid search: Tantivy (BM25) với tokenizer tự viết (NFD bỏ dấu, đ->d, giữ thêm trường có dấu để ưu tiên khớp đúng dấu); Vietnamese_embedding_v2 chạy bằng ort (ONNX Runtime), vector lưu Qdrant; gộp bằng RRF, rerank top-k bằng bge-reranker-v2-m3; tầng retrieve dùng chung cho RAG.
+
+Thêm tín hiệu đồ thị: PageRank cá nhân hóa (damping 0.85, seed = trang đang mở hoặc các trang khớp top-k) trên đồ thị liên kết/backlink, chỉ tính trên các trang người dùng có quyền xem; tự cài power iteration, gộp vào RRF như danh sách thứ ba. So sánh: không PageRank; prior theo recency và lượt xem; PageRank toàn cục.
+
+So sánh thêm với: BM25 thuần, dense thuần, BGE-m3 cho corpus Việt-Anh, Qwen3-embedding-4b cho open language. Đo Recall@k và nDCG trên truy vấn có dấu và không dấu."
+Tìm kiếm và dữ liệu,"Nhập từ Notion, Word, Markdown, CSV","tiến trình nền chuyển file về cấu trúc khối, Word đọc bằng pandoc, CSV đoán kiểu cột cho người dùng sửa trước. Kiểm file zip độc hại và báo phần không chuyển được."
+Tìm kiếm và dữ liệu,"Xuất PDF, Markdown, HTML","sinh Markdown và HTML từ cấu trúc khối, PDF in bằng Chromium headless có nhúng font tiếng Việt. Chỉ gồm nội dung người xuất có quyền xem."
+Tìm kiếm và dữ liệu,"Dùng ngoại tuyến, đồng bộ khi có mạng","PWA với service worker, nội dung lưu trên máy bằng y-indexeddb. Có mạng thì chỉ gửi phần thay đổi và server kiểm lại quyền, giai đoạn đầu chưa gồm bảng dữ liệu."
+Tìm kiếm và dữ liệu,API và webhook,"REST API viết bằng axum, tài liệu OpenAPI, token giới hạn theo quyền và số lượt gọi. Webhook ký HMAC-SHA256, lỗi thì gửi lại."
+Trợ lý AI,"Viết, tóm tắt, dịch trong trang","Dùng chung AI service với Hỏi đáp. Lớp PII Shield trước khi gửi LLM: Presidio + bộ nhận dạng định danh Việt Nam (CCCD, MST, BHXH, SĐT, biển số) + LLM nhỏ chạy tại chỗ để bắt định danh viết biến dạng (không dấu, đọc số bằng chữ, tách số qua nhiều câu). Thay bằng placeholder nhất quán, khôi phục ở đầu ra.
+So sánh thêm với: Presidio-VI thuần (hiện trạng), LLM zero-shot, Staab et al. (ICLR 2025), SEAL (NeurIPS 2025) => Đo: leak khôi phục được, chất lượng tóm tắt/dịch sau khi che, độ trễ.
+
+Gọi LLM qua gateway chung với Hỏi đáp; tự xây PII Shield: (1) chuẩn hóa văn bản về dạng đối chiếu (NFC, bỏ dấu, số đọc bằng chữ -> chữ số, ghép số tách qua nhiều câu) và giữ ánh xạ vị trí về văn bản gốc; (2) regex + Aho-Corasick cho CCCD, MST, BHXH, SĐT, biển số; Presidio (sidecar Python) cho email, tên; LLM nhỏ tại chỗ chỉ xử lý đoạn các lớp trước không chắc; (3) placeholder nhất quán theo phiên, vault trong bộ nhớ, khôi phục ở đầu ra LLM."
+Trợ lý AI,Hỏi đáp trên toàn bộ tài liệu của không gian,"RAG: chia đoạn theo khối trang; dùng chung tầng hybrid (Tantivy + Qdrant, RRF); lọc quyền bằng metadata ACL (space, page, user) áp trước khi retrieve; che PII bằng PII Shield dùng chung cho cả câu hỏi và ngữ cảnh, khôi phục placeholder ở câu trả lời; trích dẫn nguồn theo khối.
+So sánh thêm với: Presidio-VI thuần, LLM zero-shot; đo độ đúng câu trả lời trước và sau khi che, leak khôi phục được, độ trễ."
+Trợ lý AI,Tự điền cột bảng dữ liệu,"gọi LLM qua gateway chung, PII Shield che định danh trước khi gửi, đầu ra ép đúng kiểu cột bằng JSON Schema. Xem trước rồi mới ghi, không đè ô người đã sửa."
+Tích hợp F-Eco,Đăng nhập một lần bằng tài khoản F-Eco,"đăng nhập bằng OpenID Connect với PKCE, lần đầu tự tạo tài khoản, khóa tài khoản F-Eco thì mất phiên. Cần xác nhận F-Eco hỗ trợ OIDC."
+Tích hợp F-Eco,"Cài, cập nhật qua F-Launcher; bản web và di động","bản web là PWA, bản di động dùng lại mã web qua Capacitor. Khai báo phiên bản theo chuẩn F-Launcher, cần tài liệu tích hợp."
+Tích hợp F-Eco,Thông báo qua trung tâm thông báo F-Eco,"service đọc sự kiện từ outbox và gọi API thông báo F-Eco, bấm vào mở đúng trang. Không gửi trùng, người dùng tắt được theo loại, cần tài liệu API."

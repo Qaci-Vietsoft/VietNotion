@@ -1,0 +1,10 @@
+DROP FUNCTION effective_role(bigint, bigint);
+DROP TABLE page_permissions;
+DROP TABLE pages;
+DROP FUNCTION grant_initial_owner();
+DROP TYPE page_role;
+DROP TABLE permission_audit_logs;
+DROP TABLE workspace_members;
+DROP TABLE workspaces;
+DROP TABLE sessions;
+DROP TABLE users;

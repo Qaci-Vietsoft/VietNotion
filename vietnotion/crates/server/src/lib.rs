@@ -1,0 +1,141 @@
+use std::{sync::Arc, time::Duration};
+
+pub mod auth;
+mod data;
+mod error;
+pub mod permissions;
+pub use error::ApiError;
+
+use axum::extract::State;
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use serde_json::{json, Value};
+use sqlx::postgres::PgPoolOptions;
+use sqlx::PgPool;
+use tower_http::services::ServeDir;
+
+/// Trạng thái dùng chung cho toàn bộ route.
+///
+/// `db` là pool kết nối "lazy": tạo được ngay cả khi PostgreSQL chưa chạy, lần kết nối thật chỉ
+/// diễn ra ở truy vấn đầu tiên. Nhờ vậy server vẫn khởi động được khi chưa có cơ sở dữ liệu.
+#[derive(Clone)]
+pub struct AppState {
+    db: Option<PgPool>,
+    auth: Option<Arc<dyn auth::AuthProvider>>,
+}
+
+impl AppState {
+    pub fn new(db: Option<PgPool>) -> Self {
+        Self { db, auth: None }
+    }
+
+    pub fn with_auth_provider(mut self, provider: Arc<dyn auth::AuthProvider>) -> Self {
+        self.auth = Some(provider);
+        self
+    }
+
+    /// Dựng trạng thái từ biến môi trường `DATABASE_URL`. Không có biến này thì bỏ qua cơ sở dữ
+    /// liệu, server vẫn chạy được (trạng thái sức khỏe sẽ báo "not_configured").
+    pub fn from_env() -> Self {
+        let db = std::env::var("DATABASE_URL")
+            .ok()
+            .and_then(|url| PgPoolOptions::new().connect_lazy(&url).ok());
+        let enabled = std::env::var("VIETNOTION_DEV_AUTH").as_deref() == Ok("true");
+        let provider = db
+            .clone()
+            .and_then(|pool| auth::DevAuthProvider::from_config(pool, enabled));
+        let state = Self::new(db);
+        match provider {
+            Some(provider) => state.with_auth_provider(Arc::new(provider)),
+            None => state,
+        }
+    }
+}
+
+/// Đường dẫn tới thư mục chứa trang tĩnh, tính từ gốc crate `vietnotion-server`.
+pub const STATIC_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/static");
+
+pub fn app(state: AppState) -> Router {
+    Router::new()
+        .route("/api/health", get(health))
+        .route("/api/auth/login", post(auth::login))
+        .route("/api/auth/me", get(auth::current))
+        .route("/api/auth/logout", post(auth::logout))
+        .merge(data::router())
+        .fallback_service(ServeDir::new(STATIC_DIR))
+        .with_state(state)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum DatabaseStatus {
+    NotConfigured,
+    Connected,
+    Unreachable,
+}
+
+impl DatabaseStatus {
+    fn as_str(self) -> &'static str {
+        match self {
+            DatabaseStatus::NotConfigured => "not_configured",
+            DatabaseStatus::Connected => "connected",
+            DatabaseStatus::Unreachable => "unreachable",
+        }
+    }
+}
+
+async fn database_status(db: &Option<PgPool>) -> DatabaseStatus {
+    let Some(pool) = db else {
+        return DatabaseStatus::NotConfigured;
+    };
+
+    let ping = sqlx::query("SELECT 1").execute(pool);
+    match tokio::time::timeout(Duration::from_secs(2), ping).await {
+        Ok(Ok(_)) => DatabaseStatus::Connected,
+        _ => DatabaseStatus::Unreachable,
+    }
+}
+
+async fn health(State(state): State<AppState>) -> Json<Value> {
+    let database = database_status(&state.db).await;
+    Json(json!({
+        "status": "ok",
+        "database": database.as_str(),
+    }))
+}
+
+/// Công cụ di trú lược đồ, dùng chung bởi binary `migrate` và test tích hợp.
+pub mod migrations {
+    use sqlx::migrate::Migrator;
+    use sqlx::PgPool;
+
+    /// Nhúng các tệp trong `vietnotion/migrations` vào lúc biên dịch.
+    pub fn migrator() -> Migrator {
+        sqlx::migrate!("../../migrations")
+    }
+
+    /// Chạy mọi di trú chưa áp dụng.
+    pub async fn up(pool: &PgPool) -> anyhow::Result<()> {
+        migrator().run(pool).await?;
+        Ok(())
+    }
+
+    /// Lùi lại đúng một di trú gần nhất đã áp dụng. Không làm gì nếu chưa có di trú nào chạy.
+    pub async fn down_one(pool: &PgPool) -> anyhow::Result<Option<i64>> {
+        let applied: Vec<i64> =
+            sqlx::query_scalar("SELECT version FROM _sqlx_migrations ORDER BY version")
+                .fetch_all(pool)
+                .await?;
+
+        let Some(&current) = applied.last() else {
+            return Ok(None);
+        };
+        let target = applied
+            .get(applied.len().saturating_sub(2))
+            .copied()
+            .filter(|&v| v != current)
+            .unwrap_or(0);
+
+        migrator().undo(pool, target).await?;
+        Ok(Some(current))
+    }
+}
