@@ -4,6 +4,7 @@ pub mod auth;
 mod data;
 mod error;
 pub mod permissions;
+pub mod writing;
 pub use error::ApiError;
 
 use axum::extract::State;
@@ -22,11 +23,23 @@ use tower_http::services::ServeDir;
 pub struct AppState {
     db: Option<PgPool>,
     auth: Option<Arc<dyn auth::AuthProvider>>,
+    /// Cửa duy nhất tới mô hình ngôn ngữ. Không cấu hình thì các đường AI trả 503.
+    ai: Option<Arc<llm_gateway::Gateway>>,
 }
 
 impl AppState {
     pub fn new(db: Option<PgPool>) -> Self {
-        Self { db, auth: None }
+        Self {
+            db,
+            auth: None,
+            ai: None,
+        }
+    }
+
+    /// Cắm cửa gọi mô hình ngôn ngữ. Mọi văn bản đi qua cửa này đều được che định danh.
+    pub fn with_model_gateway(mut self, gateway: Arc<llm_gateway::Gateway>) -> Self {
+        self.ai = Some(gateway);
+        self
     }
 
     pub fn with_auth_provider(mut self, provider: Arc<dyn auth::AuthProvider>) -> Self {
@@ -44,7 +57,16 @@ impl AppState {
         let provider = db
             .clone()
             .and_then(|pool| auth::DevAuthProvider::from_config(pool, enabled));
+        let fake_ai = std::env::var("VIETNOTION_FAKE_AI").as_deref() == Ok("true");
         let state = Self::new(db);
+        let state = if fake_ai {
+            state.with_model_gateway(Arc::new(llm_gateway::Gateway::new(
+                Arc::new(llm_gateway::DeterministicFakeProvider),
+                writing::DEFAULT_MODEL_TIMEOUT,
+            )))
+        } else {
+            state
+        };
         match provider {
             Some(provider) => state.with_auth_provider(Arc::new(provider)),
             None => state,
@@ -62,6 +84,7 @@ pub fn app(state: AppState) -> Router {
         .route("/api/auth/me", get(auth::current))
         .route("/api/auth/logout", post(auth::logout))
         .merge(data::router())
+        .merge(writing::router())
         .fallback_service(ServeDir::new(STATIC_DIR))
         .with_state(state)
 }

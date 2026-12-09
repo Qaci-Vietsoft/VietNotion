@@ -16,4 +16,4 @@ pub use kind::PiiKind;
 pub use matched::Match;
 pub use session::ShieldSession;
 pub use shield::PiiShield;
-pub use uncertain::{NoopUncertainRecognizer, UncertainRecognizer};
+pub use uncertain::{LocalSpanModel, NoopUncertainRecognizer, UncertainRecognizer};
