@@ -10,6 +10,8 @@ pub enum ApiError {
     Forbidden,
     NotFound,
     InvalidInput,
+    /// Từ chối kèm lý do nêu rõ cho người dùng (giới hạn tệp, chu trình trong cây, địa chỉ nội bộ).
+    Rejected(String),
     Database(sqlx::Error),
 }
 

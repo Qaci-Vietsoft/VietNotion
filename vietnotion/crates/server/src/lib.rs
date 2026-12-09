@@ -3,6 +3,7 @@ use std::{sync::Arc, time::Duration};
 pub mod auth;
 mod data;
 mod error;
+pub mod pages;
 pub mod permissions;
 mod search_data;
 pub mod writing;
@@ -97,6 +98,7 @@ pub fn app(state: AppState) -> Router {
         .merge(data::router())
         .merge(writing::router())
         .merge(search_data::router())
+        .merge(pages::router())
         .fallback_service(ServeDir::new(STATIC_DIR))
         .with_state(state)
 }
