@@ -1,0 +1,15 @@
+DROP TABLE page_version_authors;
+DROP TABLE page_version_blocks;
+DROP TABLE page_versions;
+DROP TABLE page_edit_session_authors;
+DROP TABLE page_edit_sessions;
+DROP TABLE notifications;
+DROP TABLE notification_outbox;
+DROP TABLE page_comment_mentions;
+ALTER TABLE page_comments
+    DROP COLUMN anchor_start,
+    DROP COLUMN anchor_end,
+    DROP COLUMN anchor_text,
+    DROP COLUMN resolved_at,
+    DROP COLUMN created_at;
+DROP TABLE page_crdt_docs;

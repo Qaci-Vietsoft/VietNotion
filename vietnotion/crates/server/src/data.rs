@@ -405,6 +405,8 @@ mod tests {
                     .merge(writing::router())
                     .merge(search_data::router())
                     .merge(pages::router())
+                    .merge(databases::router())
+                    .merge(collab::router())
                     .fallback_service(ServeDir::new(STATIC_DIR))
                     .with_state(state)"#
             ),
