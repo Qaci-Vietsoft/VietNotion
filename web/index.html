@@ -6,7 +6,14 @@
     <title>VietNotion</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Trạng thái trước khi React gắn vào: người dùng không bật JavaScript, trình đọc
+           màn hình và bộ kiểm a11y tĩnh đều thấy được tiêu đề thay vì một trang rỗng. -->
+      <main>
+        <h1>VietNotion</h1>
+        <p>Đang tải ứng dụng. Nếu mãi không xong, hãy bật JavaScript rồi tải lại trang.</p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
