@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Rà soát mọi `#### Scenario:` trong specs/ có một bài kiểm Rust tương ứng.
+"""Rà soát mọi `#### Scenario:` trong specs/ có một bài kiểm tương ứng.
+
+Quét hai nơi: mã nguồn Rust (`vietnotion/`) và bài kiểm của giao diện web (`web/`). Một tình
+huống được coi là đã phủ khi có **một** bài kiểm trùng khóa ở bất kỳ nơi nào trong hai nơi đó.
 
 Chạy: uv run --quiet tools/scenario-coverage/check.py
 """
@@ -16,12 +19,20 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SPECS_DIR = REPO_ROOT / "openspec" / "specs"
 DEFAULT_RUST_DIR = REPO_ROOT / "vietnotion"
+DEFAULT_WEB_DIR = REPO_ROOT / "web"
 
 SCENARIO_RE = re.compile(r"^####\s*Scenario:\s*(.+?)\s*$")
 TEST_ATTR_RE = re.compile(r"^#\[\s*test\s*\]$")
 TOKIO_TEST_ATTR_RE = re.compile(r"^#\[\s*tokio::test(\(.*\))?\s*\]$")
 OTHER_ATTR_RE = re.compile(r"^#\[.*\]$")
 FN_RE = re.compile(r"^(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+(\w+)\s*[(<]")
+
+# Bài kiểm phía web: `it("khoa_tinh_huong", ...)`, `test('...')`, kể cả `it.each`/`test.skip`.
+WEB_TEST_RE = re.compile(
+    r"""\b(?:it|test)(?:\.\w+)*\(\s*(?P<quote>['"`])(?P<name>[A-Za-z0-9_]+)(?P=quote)"""
+)
+WEB_TEST_SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".mts", ".mjs")
+WEB_SKIP_PARTS = {"node_modules", "dist", "build", "coverage", ".vite"}
 
 
 def strip_diacritics(text: str) -> str:
@@ -114,7 +125,28 @@ def find_rust_tests(rust_dir: Path) -> list[TestEntry]:
     return entries
 
 
-def run(specs_dir: Path, rust_dir: Path, allow_missing: int) -> int:
+def find_web_tests(web_dir: Path) -> list[TestEntry]:
+    """Bài kiểm của giao diện web, nhận theo tên chuỗi truyền cho `it(...)`/`test(...)`."""
+    entries: list[TestEntry] = []
+    if not web_dir.is_dir():
+        return entries
+    for source in sorted(web_dir.rglob("*")):
+        if source.suffix not in WEB_TEST_SUFFIXES or not source.is_file():
+            continue
+        if WEB_SKIP_PARTS & set(source.relative_to(web_dir).parts):
+            continue
+        if ".test." not in source.name and ".spec." not in source.name:
+            continue
+        lines = source.read_text(encoding="utf-8").splitlines()
+        for line_no, line in enumerate(lines, start=1):
+            for match in WEB_TEST_RE.finditer(line):
+                entries.append(
+                    TestEntry(name=match.group("name"), file=source, line=line_no)
+                )
+    return entries
+
+
+def run(specs_dir: Path, rust_dir: Path, web_dir: Path, allow_missing: int) -> int:
     scenarios = find_scenarios(specs_dir)
     if not scenarios:
         print(f"Không thấy tình huống nào trong {specs_dir} — kiểm lại đường dẫn specs/.")
@@ -123,7 +155,7 @@ def run(specs_dir: Path, rust_dir: Path, allow_missing: int) -> int:
     if not rust_dir.is_dir():
         print(f"Chưa có mã nguồn Rust ở {rust_dir} — coi như 0 bài kiểm được tìm thấy.\n")
 
-    tests = find_rust_tests(rust_dir)
+    tests = find_rust_tests(rust_dir) + find_web_tests(web_dir)
     test_names = {t.name for t in tests}
 
     scenario_keys = {s.key for s in scenarios}
@@ -176,13 +208,19 @@ def main(argv: list[str] | None = None) -> int:
         help="Thư mục mã nguồn Rust cần quét (mặc định: vietnotion/)",
     )
     parser.add_argument(
+        "--web-dir",
+        type=Path,
+        default=DEFAULT_WEB_DIR,
+        help="Thư mục mã nguồn giao diện web cần quét (mặc định: web/)",
+    )
+    parser.add_argument(
         "--allow-missing",
         type=int,
         default=0,
         help="Số tình huống chưa có bài kiểm được tạm chấp nhận mà không fail CI",
     )
     args = parser.parse_args(argv)
-    return run(args.specs_dir, args.rust_dir, args.allow_missing)
+    return run(args.specs_dir, args.rust_dir, args.web_dir, args.allow_missing)
 
 
 if __name__ == "__main__":
