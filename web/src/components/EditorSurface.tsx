@@ -30,10 +30,8 @@ export function EditorSurface({
       slashMenu={false}
       // Bộ chọn biểu tượng cảm xúc không thuộc đợt MVP. Tắt đi còn vì nó mở ra khi gõ `:`
       // liền một chữ — một cửa sổ bật lên không ai đặt hàng, ngay giữa lúc soạn tiếng Việt.
-      //
-      // Tắt chỉ là không vẽ: `emoji-data` vẫn nằm trong đồ thị phụ thuộc, nên bản dựng vẫn
-      // mang 24 tệp tên biểu tượng theo ngôn ngữ. Chúng là chunk nạp sau, trình duyệt không
-      // bao giờ tải, chỉ nằm trong thư mục tĩnh đã commit.
+      // (`@blocknote/core/emoji-data` đã được alias sang stub rỗng trong `vite.config.ts`
+      // để tránh kéo 24 chunk ngôn ngữ emoji vào thư mục tĩnh.)
       emojiPicker={false}
       data-testid="vn-editor"
     >

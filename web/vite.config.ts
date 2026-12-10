@@ -9,6 +9,13 @@ const staticDir = fileURLToPath(
 
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    alias: {
+      "@blocknote/core/emoji-data": fileURLToPath(
+        new URL("./src/editor/emptyEmojiData.ts", import.meta.url),
+      ),
+    },
+  },
   build: {
     outDir: staticDir,
     emptyOutDir: true,
