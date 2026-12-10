@@ -44,4 +44,4 @@ jobs:
         run: uv run --quiet --with pytest pytest -q tools/scenario-coverage/test_check.py
 
       - name: Xác minh Functional + System + Red-Team baseline
-        run: uv run --quiet tools/verify/verify.py --ci --allow-missing 167
+        run: uv run --quiet tools/verify/verify.py --ci --allow-missing 147
