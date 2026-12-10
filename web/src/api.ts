@@ -1,0 +1,149 @@
+import type { DraftBlock, ServerBlock } from "./editor/serialize";
+
+/**
+ * Lớp gọi API duy nhất của giao diện web.
+ *
+ * Xác thực là `Authorization: Bearer <token>` (không phải cookie); phiên lấy từ
+ * `POST /api/auth/login` với thân `{"subject": "..."}` và chỉ bật khi máy chủ chạy với
+ * `VIETNOTION_DEV_AUTH=true`.
+ */
+
+const TOKEN_KEY = "vietnotion.token";
+
+export function storedToken(): string | null {
+  try {
+    return window.localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function storeToken(token: string | null): void {
+  try {
+    if (token) window.localStorage.setItem(TOKEN_KEY, token);
+    else window.localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* chế độ riêng tư: phiên chỉ sống trong tab này */
+  }
+}
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  token = storedToken(),
+): Promise<T> {
+  const response = await fetch(path, {
+    method,
+    headers: {
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (response.status === 204) return undefined as T;
+  const text = await response.text();
+  const payload = text ? (JSON.parse(text) as unknown) : null;
+  if (!response.ok) {
+    const detail =
+      payload && typeof payload === "object" && "error" in payload
+        ? String((payload as { error: unknown }).error)
+        : response.statusText;
+    throw new ApiError(response.status, detail);
+  }
+  return payload as T;
+}
+
+export interface Workspace {
+  id: number;
+  name: string;
+  role: string;
+}
+
+export interface PageNode {
+  id: number;
+  parent_id: number | null;
+  title: string;
+  depth: number;
+}
+
+export interface SearchHit {
+  page_id: number;
+  title: string;
+  excerpt: string | null;
+  score: number;
+}
+
+export const api = {
+  login: (subject: string) => request<{ token: string }>("POST", "/api/auth/login", { subject }),
+  me: (token?: string) => request<{ id: number }>("GET", "/api/auth/me", undefined, token),
+  logout: () => request<void>("POST", "/api/auth/logout"),
+
+  workspaces: () =>
+    request<{ workspaces: Workspace[] }>("GET", "/api/workspaces").then((r) => r.workspaces),
+  createWorkspace: (name: string) => request<Workspace>("POST", "/api/workspaces", { name }),
+
+  rootPages: (workspace: number) =>
+    request<{ pages: PageNode[] }>("GET", `/api/workspaces/${workspace}/pages`).then(
+      (r) => r.pages,
+    ),
+  trashedPages: (workspace: number) =>
+    request<{ pages: Array<{ id: number; title: string }> }>(
+      "GET",
+      `/api/workspaces/${workspace}/trash`,
+    ).then((r) => r.pages),
+  createRootPage: (workspace: number, title: string) =>
+    request<PageNode>("POST", `/api/workspaces/${workspace}/pages`, { title }),
+
+  subtree: (page: number) =>
+    request<{ pages: PageNode[] }>("GET", `/api/pages/${page}/tree`).then((r) => r.pages),
+  createChild: (page: number, title: string) =>
+    request<PageNode>("POST", `/api/pages/${page}/children`, { title }),
+  movePage: (page: number, parent: number | null) =>
+    request<PageNode>("POST", `/api/pages/${page}/move`, { parent }),
+  trashPage: (page: number) => request<{ trashed: number }>("DELETE", `/api/pages/${page}/trash`),
+  restorePage: (page: number) =>
+    request<{ restored: number }>("POST", `/api/pages/${page}/restore`),
+
+  blocks: (page: number) =>
+    request<{ blocks: ServerBlock[] }>("GET", `/api/pages/${page}/content`).then(
+      (r) => r.blocks,
+    ),
+  createBlock: (
+    page: number,
+    block: DraftBlock & { parent_block_id?: number | null; after?: number | null },
+  ) =>
+    request<ServerBlock>("POST", `/api/pages/${page}/content`, {
+      type: block.type,
+      content: block.content,
+      props: block.props,
+      parent_block_id: block.parent_block_id ?? null,
+      after: block.after ?? null,
+    }),
+  updateBlock: (page: number, block: number, patch: Partial<DraftBlock>) =>
+    request<ServerBlock>("PATCH", `/api/pages/${page}/content/${block}`, patch),
+  deleteBlock: (page: number, block: number) =>
+    request<{ removed: number }>("DELETE", `/api/pages/${page}/content/${block}`),
+
+  search: (workspace: number, query: string) =>
+    request<{ results: SearchHit[] }>(
+      "GET",
+      `/api/workspaces/${workspace}/search?q=${encodeURIComponent(query)}`,
+    ).then((r) => r.results),
+
+  /** `markdown` và `html` trả nội dung ở `content`; `pdf` trả base64 ở `content_base64`. */
+  exportPage: (page: number, format: "markdown" | "html" | "pdf") =>
+    request<{ format: string; content?: string; content_base64?: string }>(
+      "GET",
+      `/api/pages/${page}/export/${format}`,
+    ),
+};

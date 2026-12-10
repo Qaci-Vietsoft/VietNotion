@@ -50,7 +50,23 @@ Yêu cầu trước: Rust (`cargo`), Docker với `docker compose`.
    # {"status":"ok","database":"connected"}
    ```
 
-   Mở `http://127.0.0.1:3000/` trên trình duyệt để xem trang tĩnh.
+   Mở `http://127.0.0.1:3000/` trên trình duyệt để dùng giao diện web.
+
+   Giao diện cần đăng nhập phát triển, nên chạy server với `VIETNOTION_DEV_AUTH=true`:
+
+   ```sh
+   VIETNOTION_DEV_AUTH=true cargo run --bin server
+   ```
+
+## Giao diện web
+
+Mã nguồn ở [`../web/`](../web/README.md) (React + TipTap). Bản dựng ghi thẳng vào
+`crates/server/static/` và thư mục đó được commit, nên server chạy được mà không cần Node.
+Dựng lại sau khi sửa giao diện:
+
+```sh
+cd ../web && npm ci && npm run build
+```
 
 ## Công cụ di trú
 

@@ -8,6 +8,7 @@ mod error;
 pub mod pages;
 pub mod permissions;
 mod search_data;
+pub mod workspaces;
 pub mod writing;
 pub use error::ApiError;
 
@@ -130,6 +131,7 @@ pub fn app(state: AppState) -> Router {
         .merge(pages::router())
         .merge(databases::router())
         .merge(collab::router())
+        .merge(workspaces::router())
         .fallback_service(ServeDir::new(STATIC_DIR))
         .with_state(state)
 }

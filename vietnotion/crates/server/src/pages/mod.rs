@@ -49,7 +49,10 @@ pub fn router() -> Router<AppState> {
             "/api/pages/:page/content",
             get(blocks::list).post(blocks::create),
         )
-        .route("/api/pages/:page/content/:block", patch(blocks::update))
+        .route(
+            "/api/pages/:page/content/:block",
+            patch(blocks::update).delete(blocks::remove),
+        )
         .route("/api/pages/:page/content/:block/move", post(blocks::move_block))
         .route("/api/pages/:page/content/:block/raw", get(blocks::raw))
         .route(

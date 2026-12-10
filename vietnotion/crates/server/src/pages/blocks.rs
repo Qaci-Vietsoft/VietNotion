@@ -355,6 +355,34 @@ pub(crate) async fn update(
     Ok(Json(render(row)))
 }
 
+/// Bỏ một khối khỏi trang. Khối con của khối gấp mở bị bỏ theo, vì chúng không còn chỗ đứng.
+pub(crate) async fn remove(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(ids): Path<Ids>,
+) -> Result<Json<Value>, ApiError> {
+    let mut ctx = Ctx::begin(&state, &headers).await?;
+    let page = ctx.open(ids.page()?, PageRole::Editor, Trash::Live).await?;
+    let block = ids.block()?;
+    let removed = sqlx::query(
+        "WITH RECURSIVE down AS (
+             SELECT id FROM page_blocks WHERE id = $1 AND page_id = $2
+             UNION
+             SELECT b.id FROM page_blocks b JOIN down d ON b.parent_block_id = d.id
+         )
+         DELETE FROM page_blocks WHERE id IN (SELECT id FROM down)",
+    )
+    .bind(block)
+    .bind(page.id)
+    .execute(ctx.db())
+    .await?;
+    if removed.rows_affected() == 0 {
+        return Err(ApiError::NotFound);
+    }
+    ctx.commit().await?;
+    Ok(Json(json!({"removed": removed.rows_affected()})))
+}
+
 /// Chuyển khối sang vị trí khác: chỉ vị trí đổi, định danh khối giữ nguyên.
 pub(crate) async fn move_block(
     State(state): State<AppState>,

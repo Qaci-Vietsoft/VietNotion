@@ -44,4 +44,28 @@ jobs:
         run: uv run --quiet --with pytest pytest -q tools/scenario-coverage/test_check.py
 
       - name: Xác minh Functional + System + Red-Team baseline
-        run: uv run --quiet tools/verify/verify.py --ci --allow-missing 125
+        run: uv run --quiet tools/verify/verify.py --ci --allow-missing 114
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cài Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Cài phụ thuộc
+        run: npm ci
+
+      - name: Dựng giao diện web (ghi vào static/ của server)
+        run: npm run build
+
+      - name: Kiểm giao diện web (Vitest, kể cả các cảnh bộ gõ tiếng Việt)
+        run: npm test
