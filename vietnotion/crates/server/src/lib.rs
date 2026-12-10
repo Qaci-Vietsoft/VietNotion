@@ -1,6 +1,7 @@
 use std::{sync::Arc, time::Duration};
 
 pub mod auth;
+pub mod collab;
 mod data;
 mod error;
 pub mod pages;
@@ -32,6 +33,8 @@ pub struct AppState {
     /// Cửa duy nhất để máy chủ tự đi lấy một địa chỉ ngoài (xem trước liên kết nhúng).
     /// Bài kiểm thay bằng một bản giả để không chạm tới mạng thật.
     fetcher: Arc<dyn pages::UrlFetcher>,
+    /// Các tài liệu CRDT đang mở, dùng chung giữa kênh thời gian thực và các route HTTP.
+    collab: Arc<collab::Registry>,
 }
 
 impl AppState {
@@ -54,7 +57,11 @@ impl AppState {
     pub(crate) fn url_fetcher(&self) -> Result<Arc<dyn pages::UrlFetcher>, ApiError> {
         Ok(self.fetcher.clone())
     }
+            collab: Arc::new(collab::Registry::default()),
+        }
+    }
 
+    /// Pool kết nối, hoặc lỗi "chưa cấu hình" nếu chạy không có cơ sở dữ liệu.
     pub(crate) fn pool(&self) -> Result<&PgPool, ApiError> {
         self.db.as_ref().ok_or(ApiError::Unavailable)
     }
@@ -70,6 +77,9 @@ impl AppState {
     pub fn with_model_gateway(mut self, gateway: Arc<llm_gateway::Gateway>) -> Self {
         self.ai = Some(gateway);
         self
+    /// Bản sao pool cho các tiến trình nền (gửi thông báo, chốt đợt sửa).
+    pub fn pool_for_workers(&self) -> Result<PgPool, ApiError> {
+        self.pool().cloned()
     }
 
     pub fn with_auth_provider(mut self, provider: Arc<dyn auth::AuthProvider>) -> Self {
@@ -117,6 +127,7 @@ pub fn app(state: AppState) -> Router {
         .merge(writing::router())
         .merge(search_data::router())
         .merge(pages::router())
+        .merge(collab::router())
         .fallback_service(ServeDir::new(STATIC_DIR))
         .with_state(state)
 }
