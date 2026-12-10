@@ -149,6 +149,36 @@ export const api = {
   deleteBlock: (page: number, block: number) =>
     request<{ removed: number }>("DELETE", `/api/pages/${page}/content/${block}`),
 
+  /**
+   * Tải một tệp lên kho tệp của trang. Thân yêu cầu là byte thô, tên tệp đi ở `x-filename`,
+   * đúng như `crates/server/src/pages/attachments.rs` đọc. Trả về tham chiếu
+   * `/api/attachments/<id>` để nội dung trang chỉ giữ tham chiếu, không giữ dữ liệu ảnh.
+   */
+  uploadAttachment: async (page: number, file: File): Promise<string> => {
+    let response: Response;
+    try {
+      response = await fetch(`/api/pages/${page}/attachments`, {
+        method: "POST",
+        headers: {
+          "content-type": file.type || "application/octet-stream",
+          // Tên tệp có thể mang chữ Việt có dấu, mà tiêu đề HTTP chỉ nhận ASCII.
+          "x-filename": encodeURIComponent(file.name),
+          ...(storedToken() ? { authorization: `Bearer ${storedToken()}` } : {}),
+        },
+        body: file,
+      });
+    } catch {
+      throw new NetworkError();
+    }
+    const text = await response.text();
+    const payload = text ? (JSON.parse(text) as { reference?: string; error?: string }) : null;
+    if (!response.ok) {
+      throw new ApiError(response.status, payload?.error ?? response.statusText);
+    }
+    if (!payload?.reference) throw new ApiError(response.status, "Máy chủ không trả tham chiếu tệp");
+    return payload.reference;
+  },
+
   search: (workspace: number, query: string) =>
     request<{ results: SearchHit[] }>(
       "GET",

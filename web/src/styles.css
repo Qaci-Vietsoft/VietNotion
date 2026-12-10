@@ -312,53 +312,93 @@ select {
   position: relative;
 }
 
-.vn-editor .ProseMirror {
-  outline: none;
-  min-height: 60vh;
-  line-height: 1.65;
+/* Trình soạn thảo (BlockNote) ---------------------------------------------- */
+
+/*
+ * BlockNote mang sẵn phần lớn dáng vẻ; ở đây chỉ nối nó vào bảng màu của VietNotion và vẽ hai
+ * kiểu khối riêng (công thức, khối nhấn mạnh). Tay nắm kéo, menu lề, thanh định dạng và menu
+ * bảng dùng nguyên của BlockNote — đó là lý do đổi sang BlockNote.
+ */
+.vn-editor {
+  --bn-colors-editor-background: var(--vn-bg);
+  --bn-colors-editor-text: var(--vn-text);
+  --bn-colors-menu-background: var(--vn-bg);
+  --bn-colors-menu-text: var(--vn-text);
+  --bn-colors-tooltip-background: var(--vn-surface);
+  --bn-colors-tooltip-text: var(--vn-text);
+  --bn-colors-hovered-background: var(--vn-surface);
+  --bn-colors-hovered-text: var(--vn-text);
+  --bn-colors-selected-background: var(--vn-accent);
+  --bn-colors-selected-text: var(--vn-bg);
+  --bn-colors-disabled-background: var(--vn-surface);
+  --bn-colors-disabled-text: var(--vn-muted);
+  --bn-colors-border: var(--vn-border);
+  --bn-colors-side-menu: var(--vn-muted);
+  --bn-font-family: inherit;
+  --bn-border-radius: 6px;
 }
 
-.vn-editor .ProseMirror > * {
-  margin-block: 0.4em;
+.vn-editor .bn-editor {
+  /* Lề trong của BlockNote chừa chỗ cho menu lề; giữ nguyên để tay nắm không chồng lên chữ. */
+  padding-inline: 48px;
 }
 
-.vn-editor .ProseMirror p.is-editor-empty:first-child::before {
-  content: attr(data-placeholder);
-  color: var(--vn-muted);
-  float: inline-start;
-  height: 0;
-  pointer-events: none;
-}
-
-.vn-editor blockquote {
-  margin-inline: 0;
-  padding-inline-start: 14px;
-  border-inline-start: 3px solid var(--vn-border);
-  color: var(--vn-muted);
-}
-
-.vn-editor pre {
+.vn-editor .bn-block-content[data-content-type="codeBlock"] pre {
   background: var(--vn-surface);
   border: 1px solid var(--vn-border);
   border-radius: 8px;
-  padding: 10px 12px;
-  overflow: auto;
 }
 
+/* Công thức: văn bản thuần, phông đơn cách, có dấu ƒ ở lề cho dễ nhận. */
 .vn-math {
+  display: flex;
+  width: 100%;
+  gap: 10px;
+  align-items: baseline;
   background: var(--vn-surface);
   border: 1px dashed var(--vn-border);
   border-radius: 8px;
   padding: 8px 12px;
-  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
 }
 
+.vn-math-marker {
+  color: var(--vn-muted);
+  font-style: italic;
+  user-select: none;
+}
+
+.vn-math-body {
+  flex: 1;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  white-space: pre-wrap;
+}
+
+/* Khối nhấn mạnh: bấm vào biểu tượng để đổi mức. */
 .vn-callout {
+  display: flex;
+  width: 100%;
+  gap: 10px;
   border: 1px solid var(--vn-border);
   border-inline-start-width: 4px;
   border-radius: 8px;
   padding: 8px 12px;
   background: var(--vn-surface);
+}
+
+.vn-callout-icon {
+  border: none;
+  padding: 0;
+  line-height: 1.5;
+  cursor: pointer;
+  user-select: none;
+}
+
+.vn-callout-body {
+  flex: 1;
+}
+
+.vn-callout[data-level="note"] {
+  border-inline-start-color: var(--vn-muted);
 }
 
 .vn-callout[data-level="warning"] {
@@ -373,89 +413,64 @@ select {
   border-inline-start-color: var(--vn-accent);
 }
 
-.vn-toggle {
-  border-inline-start: 2px solid var(--vn-border);
-  padding-inline-start: 12px;
-}
-
-.vn-toggle[data-collapsed="true"] > *:not(:first-child) {
-  display: none;
-}
-
-.vn-image img {
-  max-width: 100%;
-  border-radius: 8px;
-}
-
-.vn-image-empty {
-  border: 1px dashed var(--vn-border);
-  border-radius: 8px;
-  padding: 16px;
-  text-align: center;
-  color: var(--vn-muted);
-}
-
-.vn-editor table {
-  border-collapse: collapse;
-  width: 100%;
-}
-
-.vn-editor th,
-.vn-editor td {
-  border: 1px solid var(--vn-border);
-  padding: 5px 8px;
-  text-align: start;
-}
-
-.vn-editor ul[data-type="taskList"] {
-  list-style: none;
-  padding-inline-start: 0;
-}
-
-.vn-editor ul[data-type="taskList"] li {
-  display: flex;
-  gap: 8px;
-}
-
-.vn-drag-handle {
-  position: absolute;
-  inset-inline-start: 4px;
-  width: 18px;
-  text-align: center;
-  color: var(--vn-muted);
-  cursor: grab;
-  user-select: none;
-}
-
 /* Danh sách lệnh gạch chéo ------------------------------------------------- */
 
+/*
+ * BlockNote lo việc mở, lọc, điều hướng bàn phím và đặt vị trí; phần dưới đây chỉ là dáng vẻ
+ * của các mục, chia nhóm như cách Notion chia.
+ */
 .vn-slash-menu {
-  position: fixed;
-  z-index: 40;
   display: grid;
   gap: 2px;
-  min-width: 260px;
+  min-width: 288px;
   max-height: 52vh;
   overflow: auto;
-  padding: 4px;
+  padding: 6px;
   background: var(--vn-bg);
   border: 1px solid var(--vn-border);
   border-radius: 10px;
   box-shadow: 0 10px 30px rgb(0 0 0 / 16%);
 }
 
-.vn-slash-menu button {
-  display: grid;
-  text-align: start;
-  border: none;
-  padding: 5px 8px;
+.vn-slash-group-label {
+  padding: 6px 8px 2px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--vn-muted);
 }
 
-.vn-slash-menu button.is-selected {
+.vn-slash-item {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.vn-slash-item[aria-selected="true"] {
   background: var(--vn-surface);
 }
 
-.vn-slash-label {
+.vn-slash-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--vn-border);
+  border-radius: 5px;
+  font-size: 0.78rem;
+  color: var(--vn-muted);
+}
+
+.vn-slash-text {
+  display: grid;
+}
+
+.vn-slash-title {
   font-weight: 600;
 }
 

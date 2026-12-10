@@ -1,13 +1,30 @@
-import type { JSONContent } from "@tiptap/core";
-
-import { parseInline } from "./markdown";
+import { parseInlineStyles, type StyledText } from "./markdown";
 
 /**
- * Chuyển đổi hai chiều giữa tài liệu TipTap và chuỗi khối của máy chủ.
+ * Chuyển đổi hai chiều giữa tài liệu BlockNote và chuỗi khối của máy chủ.
  *
  * Quy ước quan trọng: `page_blocks.content` giữ **một dòng Markdown nhẹ** (`# Tiêu đề`,
  * `- Mục một`, `| a | b |`), đúng như `crates/server/src/search_data/blocks.rs` đọc. Nhờ vậy
- * xuất Markdown/HTML/PDF và tìm kiếm thấy đúng nội dung mà không cần thêm cột nào.
+ * xuất Markdown/HTML/PDF và tìm kiếm thấy đúng nội dung mà không cần thêm cột nào. Máy chủ
+ * không đổi khi đổi trình soạn thảo, nên hình dạng ở đây cũng không được đổi.
+ *
+ * Bảng đối chiếu kiểu khối:
+ *
+ * | BlockNote          | máy chủ         |
+ * |--------------------|-----------------|
+ * | `paragraph`        | `paragraph`     |
+ * | `heading`          | `heading`       |
+ * | `bulletListItem`   | `bulleted_list` |
+ * | `numberedListItem` | `numbered_list` |
+ * | `checkListItem`    | `todo`          |
+ * | `toggleListItem`   | `toggle`        |
+ * | `quote`            | `quote`         |
+ * | `codeBlock`        | `code`          |
+ * | `math`             | `math`          |
+ * | `callout`          | `callout`       |
+ * | `image`            | `image`         |
+ * | `divider`          | `divider`       |
+ * | `table`            | `table` (mỗi hàng một khối) |
  *
  * Giới hạn đã biết: dấu nhấn mạnh trong dòng chỉ giữ được ba loại Markdown có thể viết lại
  * (`**đậm**`, `*nghiêng*`, `` `mã` ``); gạch ngang và liên kết chưa được giữ.
@@ -30,44 +47,91 @@ export interface DraftBlock {
   children?: DraftBlock[];
 }
 
-function inlineToMarkdown(content: JSONContent[] | undefined): string {
-  if (!content) return "";
+/**
+ * Hình dạng khối BlockNote mà bộ chuyển đổi cần đọc.
+ *
+ * Cố ý khai báo lỏng thay vì dùng kiểu sinh ra từ lược đồ: bộ chuyển đổi chỉ đọc bốn trường, và
+ * khai báo lỏng giúp bài kiểm dựng được khối bằng tay mà không phải dựng cả lược đồ.
+ */
+export interface EditorBlock {
+  type: string;
+  props?: Record<string, unknown>;
+  content?: unknown;
+  children?: EditorBlock[];
+}
+
+interface TableCell {
+  content?: unknown;
+  props?: Record<string, unknown>;
+}
+
+interface TableContent {
+  type: "tableContent";
+  headerRows?: number;
+  rows: Array<{ cells: Array<TableCell | unknown> }>;
+}
+
+function isTableContent(value: unknown): value is TableContent {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (value as { type?: unknown }).type === "tableContent"
+  );
+}
+
+/** Nội dung inline của BlockNote → một dòng Markdown nhẹ. */
+function inlineToMarkdown(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
   return content
     .map((node) => {
-      if (node.type === "hardBreak") return " ";
-      const text = node.text ?? "";
-      const marks = (node.marks ?? []).map((mark) => mark.type);
-      if (marks.includes("code")) return `\`${text}\``;
+      const item = node as {
+        type?: string;
+        text?: string;
+        href?: string;
+        content?: unknown;
+        styles?: Record<string, unknown>;
+      };
+      // Liên kết mang nội dung lồng bên trong; chỉ giữ phần chữ (xem "Giới hạn đã biết").
+      if (item.type === "link") return inlineToMarkdown(item.content);
+      const text = item.text ?? "";
+      const styles = item.styles ?? {};
+      if (styles.code) return `\`${text}\``;
       let out = text;
-      if (marks.includes("bold")) out = `**${out}**`;
-      if (marks.includes("italic")) out = `*${out}*`;
+      if (styles.bold) out = `**${out}**`;
+      if (styles.italic) out = `*${out}*`;
       return out;
     })
     .join("");
 }
 
-function textOf(node: JSONContent): string {
-  if (node.text) return node.text;
-  return (node.content ?? []).map(textOf).join("");
+/** Chữ thuần của nội dung inline, không kèm dấu nhấn mạnh. */
+function plainText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .map((node) => {
+      const item = node as { text?: string; content?: unknown };
+      return item.text ?? plainText(item.content);
+    })
+    .join("");
 }
 
-function listItemText(item: JSONContent): string {
-  const paragraph = (item.content ?? []).find((child) => child.type === "paragraph");
-  return inlineToMarkdown(paragraph?.content);
-}
-
-function tableBlocks(node: JSONContent): DraftBlock[] {
-  const rows = node.content ?? [];
+/** Một khối bảng của BlockNote → một khối máy chủ cho mỗi hàng, cộng hàng gạch nếu có tiêu đề. */
+function tableBlocks(content: TableContent): DraftBlock[] {
   const blocks: DraftBlock[] = [];
-  rows.forEach((row, index) => {
-    const cells = (row.content ?? []).map((cell) => textOf(cell).replace(/\|/g, "\\|"));
+  const headerRows = content.headerRows ?? 0;
+  content.rows.forEach((row, index) => {
+    const cells = (row.cells ?? []).map((cell) => {
+      const inner = (cell as TableCell)?.content ?? cell;
+      return inlineToMarkdown(inner).replace(/\|/g, "\\|");
+    });
     blocks.push({
       type: "table",
       content: `| ${cells.join(" | ")} |`,
       props: { row: index },
     });
-    const isHeader = (row.content ?? []).some((cell) => cell.type === "tableHeader");
-    if (isHeader && index === 0) {
+    if (headerRows > 0 && index === headerRows - 1) {
       blocks.push({
         type: "table",
         content: `| ${cells.map(() => "---").join(" | ")} |`,
@@ -78,109 +142,139 @@ function tableBlocks(node: JSONContent): DraftBlock[] {
   return blocks;
 }
 
-/** Tài liệu TipTap → chuỗi khối phẳng (khối con của khối gấp mở nằm trong `children`). */
-export function docToBlocks(doc: JSONContent): DraftBlock[] {
+/** Định danh tệp trong `/api/attachments/<id>`, hoặc chuỗi rỗng nếu chưa trỏ tới kho tệp. */
+export function attachmentOf(url: string): string {
+  return /^\/api\/attachments\/([^/?#]+)/.exec(url)?.[1] ?? "";
+}
+
+/** Tài liệu BlockNote → chuỗi khối phẳng (khối con nằm trong `children`). */
+export function docToBlocks(document: EditorBlock[]): DraftBlock[] {
   const blocks: DraftBlock[] = [];
 
-  for (const node of doc.content ?? []) {
-    switch (node.type) {
+  for (const block of document) {
+    const props = block.props ?? {};
+    const children = block.children?.length ? docToBlocks(block.children) : undefined;
+    const withChildren = (draft: DraftBlock): DraftBlock =>
+      children ? { ...draft, children } : draft;
+
+    switch (block.type) {
       case "heading": {
-        const level = Number(node.attrs?.level ?? 1);
-        blocks.push({
-          type: "heading",
-          content: `${"#".repeat(level)} ${inlineToMarkdown(node.content)}`,
-          props: { level },
-        });
+        const level = Number(props.level ?? 1);
+        // `isToggleable` là của BlockNote; máy chủ giữ hộ trong props để đi và về không mất.
+        const toggleable = Boolean(props.isToggleable);
+        blocks.push(
+          withChildren({
+            type: "heading",
+            content: `${"#".repeat(level)} ${inlineToMarkdown(block.content)}`,
+            props: toggleable ? { level, toggleable: true } : { level },
+          }),
+        );
         break;
       }
-      case "bulletList":
-      case "orderedList": {
-        const type = node.type === "bulletList" ? "bulleted_list" : "numbered_list";
-        (node.content ?? []).forEach((item, index) => {
-          blocks.push({
-            type,
-            content: `- ${listItemText(item)}`,
-            props: type === "numbered_list" ? { index: index + 1 } : {},
-          });
-        });
+      case "bulletListItem": {
+        blocks.push(
+          withChildren({
+            type: "bulleted_list",
+            content: `- ${inlineToMarkdown(block.content)}`,
+            props: {},
+          }),
+        );
         break;
       }
-      case "taskList": {
-        (node.content ?? []).forEach((item) => {
-          blocks.push({
+      case "numberedListItem": {
+        blocks.push(
+          withChildren({
+            type: "numbered_list",
+            content: `- ${inlineToMarkdown(block.content)}`,
+            props: { index: Number(props.start ?? 1) },
+          }),
+        );
+        break;
+      }
+      case "checkListItem": {
+        blocks.push(
+          withChildren({
             type: "todo",
-            content: `- ${listItemText(item)}`,
-            props: { checked: Boolean(item.attrs?.checked) },
-          });
-        });
+            content: `- ${inlineToMarkdown(block.content)}`,
+            props: { checked: Boolean(props.checked) },
+          }),
+        );
         break;
       }
-      case "blockquote": {
-        blocks.push({
-          type: "quote",
-          content: (node.content ?? [])
-            .map((child) => `> ${inlineToMarkdown(child.content)}`)
-            .join("\n"),
-          props: {},
-        });
+      case "toggleListItem": {
+        blocks.push(
+          withChildren({
+            type: "toggle",
+            content: inlineToMarkdown(block.content),
+            props: { collapsed: false },
+          }),
+        );
+        break;
+      }
+      case "quote": {
+        blocks.push(
+          withChildren({
+            type: "quote",
+            content: `> ${inlineToMarkdown(block.content)}`,
+            props: {},
+          }),
+        );
         break;
       }
       case "codeBlock": {
-        blocks.push({
-          type: "code",
-          content: textOf(node),
-          props: { language: (node.attrs?.language as string) || "plain" },
-        });
+        blocks.push(
+          withChildren({
+            type: "code",
+            content: plainText(block.content),
+            props: { language: (props.language as string) || "plain" },
+          }),
+        );
         break;
       }
-      case "mathBlock": {
-        blocks.push({ type: "math", content: textOf(node), props: {} });
+      case "math": {
+        blocks.push(withChildren({ type: "math", content: plainText(block.content), props: {} }));
         break;
       }
       case "callout": {
-        blocks.push({
-          type: "callout",
-          content: (node.content ?? [])
-            .map((child) => inlineToMarkdown(child.content))
-            .join("\n"),
-          props: { level: (node.attrs?.level as string) ?? "note" },
-        });
+        blocks.push(
+          withChildren({
+            type: "callout",
+            content: inlineToMarkdown(block.content),
+            props: { level: (props.level as string) ?? "note" },
+          }),
+        );
         break;
       }
-      case "toggleBlock": {
-        const [summary, ...rest] = node.content ?? [];
-        blocks.push({
-          type: "toggle",
-          content: inlineToMarkdown(summary?.content),
-          props: { collapsed: Boolean(node.attrs?.collapsed) },
-          children: docToBlocks({ type: "doc", content: rest }),
-        });
-        break;
-      }
-      case "imageBlock": {
-        const attachment = (node.attrs?.attachment as string) ?? "";
+      case "image": {
+        const attachment = attachmentOf((props.url as string) ?? "");
+        // Máy chủ từ chối khối ảnh chưa trỏ tới kho tệp, nên khối trống thì không lưu.
         if (!attachment) break;
-        blocks.push({
-          type: "image",
-          content: `![${(node.attrs?.alt as string) ?? ""}](/api/attachments/${attachment})`,
-          props: { attachment, alt: (node.attrs?.alt as string) ?? "" },
-        });
+        const alt = (props.caption as string) ?? "";
+        blocks.push(
+          withChildren({
+            type: "image",
+            content: `![${alt}](/api/attachments/${attachment})`,
+            props: { attachment, alt },
+          }),
+        );
         break;
       }
-      case "horizontalRule": {
-        blocks.push({ type: "divider", content: "---", props: {} });
+      case "divider": {
+        blocks.push(withChildren({ type: "divider", content: "---", props: {} }));
         break;
       }
       case "table": {
-        blocks.push(...tableBlocks(node));
+        if (isTableContent(block.content)) blocks.push(...tableBlocks(block.content));
         break;
       }
       default: {
-        blocks.push({
-          type: "paragraph",
-          content: inlineToMarkdown(node.content),
-          props: {},
-        });
+        blocks.push(
+          withChildren({
+            type: "paragraph",
+            content: inlineToMarkdown(block.content),
+            props: {},
+          }),
+        );
       }
     }
   }
@@ -192,53 +286,45 @@ function stripPrefix(content: string, prefix: RegExp): string {
   return content.replace(prefix, "");
 }
 
-function paragraphOf(text: string): JSONContent {
-  const content = parseInline(text);
-  return content.length ? { type: "paragraph", content } : { type: "paragraph" };
+function inline(text: string): StyledText[] {
+  return parseInlineStyles(text);
 }
 
-function tableRowOf(content: string, header: boolean): JSONContent {
-  const cells = content
+const SEPARATOR_ROW = /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/;
+
+function cellsOf(content: string): string[] {
+  return content
     .trim()
     .replace(/^\|/, "")
     .replace(/\|$/, "")
     .split("|")
     .map((cell) => cell.trim().replace(/\\\|/g, "|"));
-  return {
-    type: "tableRow",
-    content: cells.map((cell) => ({
-      type: header ? "tableHeader" : "tableCell",
-      content: [paragraphOf(cell)],
-    })),
-  };
 }
 
-const SEPARATOR_ROW = /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/;
+/**
+ * Chuỗi khối của máy chủ → tài liệu BlockNote.
+ *
+ * Tách khỏi [`blocksToDoc`] vì chỉ tài liệu rỗng ở **cấp ngoài cùng** mới cần một đoạn văn
+ * trống; danh sách khối con rỗng thì phải là rỗng. Trộn hai việc này lại thì mỗi khối không có
+ * con lại mọc thêm một đoạn văn trống sau mỗi vòng đi–về.
+ */
+function convert(blocks: ServerBlock[]): EditorBlock[] {
+  const byPosition = (a: ServerBlock, b: ServerBlock) =>
+    a.position - b.position || a.id - b.id;
+  const roots = blocks.filter((block) => block.parent_block_id === null).sort(byPosition);
+  const childrenOf = (id: number) =>
+    blocks.filter((block) => block.parent_block_id === id).sort(byPosition);
 
-/** Chuỗi khối của máy chủ → tài liệu TipTap. */
-export function blocksToDoc(blocks: ServerBlock[]): JSONContent {
-  const roots = blocks.filter((block) => block.parent_block_id === null);
-  const childrenOf = (id: number) => blocks.filter((block) => block.parent_block_id === id);
-  const content: JSONContent[] = [];
+  const document: EditorBlock[] = [];
   let index = 0;
 
-  const groupList = (type: string, wrapper: string, itemType: string) => {
-    const items: JSONContent[] = [];
-    while (index < roots.length && roots[index].type === type) {
-      const block = roots[index];
-      const text = stripPrefix(block.content, /^-\s*/);
-      items.push(
-        itemType === "taskItem"
-          ? {
-              type: "taskItem",
-              attrs: { checked: Boolean(block.props?.checked) },
-              content: [paragraphOf(text)],
-            }
-          : { type: "listItem", content: [paragraphOf(text)] },
-      );
-      index += 1;
-    }
-    content.push({ type: wrapper, content: items });
+  /** Khối con của một khối, đọc lại bằng chính hàm này. */
+  const nested = (block: ServerBlock): EditorBlock[] =>
+    convert(childrenOf(block.id).map((child) => ({ ...child, parent_block_id: null })));
+
+  const withChildren = (block: ServerBlock, built: EditorBlock): EditorBlock => {
+    const children = nested(block);
+    return children.length ? { ...built, children } : built;
   };
 
   while (index < roots.length) {
@@ -246,109 +332,177 @@ export function blocksToDoc(blocks: ServerBlock[]): JSONContent {
     switch (block.type) {
       case "heading": {
         const level = Number(block.props?.level ?? 1);
-        content.push({
-          type: "heading",
-          attrs: { level },
-          content: parseInline(stripPrefix(block.content, /^#{1,6}\s*/)),
-        });
+        document.push(
+          withChildren(block, {
+            type: "heading",
+            props: {
+              level,
+              ...(block.props?.toggleable ? { isToggleable: true } : {}),
+            },
+            content: inline(stripPrefix(block.content, /^#{1,6}\s*/)),
+          }),
+        );
         index += 1;
         break;
       }
-      case "bulleted_list":
-        groupList("bulleted_list", "bulletList", "listItem");
-        break;
-      case "numbered_list":
-        groupList("numbered_list", "orderedList", "listItem");
-        break;
-      case "todo":
-        groupList("todo", "taskList", "taskItem");
-        break;
-      case "quote": {
-        content.push({
-          type: "blockquote",
-          content: block.content
-            .split("\n")
-            .map((line) => paragraphOf(stripPrefix(line, /^>\s*/))),
-        });
+      case "bulleted_list": {
+        document.push(
+          withChildren(block, {
+            type: "bulletListItem",
+            content: inline(stripPrefix(block.content, /^-\s*/)),
+          }),
+        );
         index += 1;
         break;
       }
-      case "code": {
-        content.push({
-          type: "codeBlock",
-          attrs: { language: (block.props?.language as string) ?? null },
-          ...(block.content ? { content: [{ type: "text", text: block.content }] } : {}),
-        });
+      case "numbered_list": {
+        document.push(
+          withChildren(block, {
+            type: "numberedListItem",
+            content: inline(stripPrefix(block.content, /^-\s*/)),
+          }),
+        );
         index += 1;
         break;
       }
-      case "math": {
-        content.push({
-          type: "mathBlock",
-          ...(block.content ? { content: [{ type: "text", text: block.content }] } : {}),
-        });
-        index += 1;
-        break;
-      }
-      case "callout": {
-        content.push({
-          type: "callout",
-          attrs: { level: (block.props?.level as string) ?? "note" },
-          content: block.content.split("\n").map(paragraphOf),
-        });
+      case "todo": {
+        document.push(
+          withChildren(block, {
+            type: "checkListItem",
+            props: { checked: Boolean(block.props?.checked) },
+            content: inline(stripPrefix(block.content, /^-\s*/)),
+          }),
+        );
         index += 1;
         break;
       }
       case "toggle": {
-        content.push({
-          type: "toggleBlock",
-          attrs: { collapsed: Boolean(block.props?.collapsed) },
-          content: [
-            paragraphOf(block.content),
-            ...(blocksToDoc(
-              childrenOf(block.id).map((child) => ({ ...child, parent_block_id: null })),
-            ).content ?? []),
-          ],
-        });
+        document.push(
+          withChildren(block, {
+            type: "toggleListItem",
+            content: inline(block.content),
+          }),
+        );
+        index += 1;
+        break;
+      }
+      case "quote": {
+        document.push(
+          withChildren(block, {
+            type: "quote",
+            content: inline(
+              block.content
+                .split("\n")
+                .map((line) => stripPrefix(line, /^>\s*/))
+                .join(" "),
+            ),
+          }),
+        );
+        index += 1;
+        break;
+      }
+      case "code": {
+        document.push(
+          withChildren(block, {
+            type: "codeBlock",
+            props: { language: (block.props?.language as string) ?? "plain" },
+            content: block.content ? [{ type: "text", text: block.content, styles: {} }] : [],
+          }),
+        );
+        index += 1;
+        break;
+      }
+      case "math": {
+        document.push(
+          withChildren(block, {
+            type: "math",
+            content: block.content ? [{ type: "text", text: block.content, styles: {} }] : [],
+          }),
+        );
+        index += 1;
+        break;
+      }
+      case "callout": {
+        document.push(
+          withChildren(block, {
+            type: "callout",
+            props: { level: (block.props?.level as string) ?? "note" },
+            content: inline(block.content.split("\n").join(" ")),
+          }),
+        );
         index += 1;
         break;
       }
       case "image": {
-        content.push({
-          type: "imageBlock",
-          attrs: {
-            attachment: (block.props?.attachment as string) ?? null,
-            alt: (block.props?.alt as string) ?? "",
-          },
-        });
+        const attachment = (block.props?.attachment as string) ?? "";
+        document.push(
+          withChildren(block, {
+            type: "image",
+            props: {
+              url: attachment ? `/api/attachments/${attachment}` : "",
+              caption: (block.props?.alt as string) ?? "",
+            },
+          }),
+        );
         index += 1;
         break;
       }
       case "divider": {
-        content.push({ type: "horizontalRule" });
+        document.push(withChildren(block, { type: "divider" }));
         index += 1;
         break;
       }
       case "table": {
-        const rows: JSONContent[] = [];
-        let first = true;
+        // Các khối `table` liền nhau là các hàng của **một** bảng.
+        const rows: Array<{ cells: string[] }> = [];
+        let headerRows = 0;
         while (index < roots.length && roots[index].type === "table") {
-          const row = roots[index].content.trim();
+          const raw = roots[index].content.trim();
           index += 1;
-          const inner = row.replace(/^\|/, "").replace(/\|$/, "");
-          if (SEPARATOR_ROW.test(inner.trim())) continue;
-          rows.push(tableRowOf(row, first));
-          first = false;
+          const inner = raw.replace(/^\|/, "").replace(/\|$/, "").trim();
+          if (SEPARATOR_ROW.test(inner)) {
+            // Hàng gạch không phải dữ liệu: nó chỉ nói "mọi hàng phía trên là tiêu đề".
+            headerRows = rows.length;
+            continue;
+          }
+          rows.push({ cells: cellsOf(raw) });
         }
-        if (rows.length) content.push({ type: "table", content: rows });
+        if (rows.length) {
+          document.push({
+            type: "table",
+            content: {
+              type: "tableContent",
+              headerRows,
+              rows: rows.map((row) => ({
+                cells: row.cells.map((cell) => ({
+                  type: "tableCell",
+                  content: inline(cell),
+                  props: {},
+                })),
+              })),
+            } as unknown as TableContent,
+          });
+        }
         break;
       }
       default: {
-        content.push(paragraphOf(block.content));
+        document.push(
+          withChildren(block, { type: "paragraph", content: inline(block.content) }),
+        );
         index += 1;
       }
     }
   }
 
-  return { type: "doc", content: content.length ? content : [{ type: "paragraph" }] };
+  return document;
+}
+
+/**
+ * Chuỗi khối của máy chủ → tài liệu BlockNote.
+ *
+ * Trang rỗng vẫn phải ra một đoạn văn trống: BlockNote không nhận tài liệu không có khối nào.
+ */
+export function blocksToDoc(blocks: ServerBlock[]): EditorBlock[] {
+  const document = convert(blocks);
+  return document.length ? document : [{ type: "paragraph", content: [] }];
 }

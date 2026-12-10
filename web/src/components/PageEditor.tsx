@@ -1,12 +1,12 @@
-import { EditorContent, useEditor } from "@tiptap/react";
+import { useCreateBlockNote } from "@blocknote/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { api } from "../api";
-import { buildExtensions } from "../editor/extensions";
+import { editorOptions } from "../editor/createEditor";
 import { blocksToDoc, docToBlocks, type ServerBlock } from "../editor/serialize";
-import { SlashMenuController } from "../editor/slashMenu";
+import type { VietNotionPartialBlock } from "../editor/schema";
 import { savePage } from "../pageSync";
-import { SlashMenuView } from "./SlashMenuView";
+import { EditorSurface } from "./EditorSurface";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -14,21 +14,28 @@ type SaveState = "idle" | "saving" | "saved" | "error";
 const AUTOSAVE_DELAY_MS = 900;
 
 export function PageEditor({ page, title }: { page: number; title: string }) {
-  const controller = useMemo(() => new SlashMenuController(), []);
-  const extensions = useMemo(() => buildExtensions(controller), [controller]);
   const saved = useRef<ServerBlock[]>([]);
   const timer = useRef<number | undefined>(undefined);
   const [state, setState] = useState<SaveState>("idle");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const editor = useEditor({ extensions, content: "<p></p>" }, [extensions]);
+  // Tải ảnh lên kho tệp của trang. Khối ảnh của BlockNote nhận lại chính tham chiếu đó, nên nội
+  // dung trang vẫn chỉ giữ tham chiếu — máy chủ từ chối `data:`.
+  const pageRef = useRef(page);
+  pageRef.current = page;
+  const upload = useCallback(
+    (file: File) => api.uploadAttachment(pageRef.current, file),
+    [],
+  );
+
+  const options = useMemo(() => editorOptions({ upload }), [upload]);
+  const editor = useCreateBlockNote(options, [options]);
 
   const flush = useCallback(async () => {
-    if (!editor) return;
     setState("saving");
     try {
-      saved.current = await savePage(page, saved.current, docToBlocks(editor.getJSON()));
+      saved.current = await savePage(page, saved.current, docToBlocks(editor.document));
       setState("saved");
       setError(null);
     } catch (reason) {
@@ -39,7 +46,6 @@ export function PageEditor({ page, title }: { page: number; title: string }) {
 
   // Nạp nội dung mỗi khi đổi trang.
   useEffect(() => {
-    if (!editor) return;
     let cancelled = false;
     setLoading(true);
     api
@@ -47,7 +53,10 @@ export function PageEditor({ page, title }: { page: number; title: string }) {
       .then((blocks) => {
         if (cancelled) return;
         saved.current = blocks;
-        editor.commands.setContent(blocksToDoc(blocks), false);
+        editor.replaceBlocks(
+          editor.document,
+          blocksToDoc(blocks) as VietNotionPartialBlock[],
+        );
         setState("idle");
         setError(null);
       })
@@ -58,17 +67,16 @@ export function PageEditor({ page, title }: { page: number; title: string }) {
     };
   }, [editor, page]);
 
-  // Tự lưu sau khi người dùng ngừng gõ. Không lưu trong lúc bộ gõ đang ghép chữ.
+  // Tự lưu sau khi người dùng ngừng gõ. Không lưu trong lúc bộ gõ đang ghép chữ: lưu giữa lúc
+  // ghép chữ sẽ vẽ lại khối đang soạn và làm mất âm tiết.
   useEffect(() => {
-    if (!editor) return;
-    const onUpdate = () => {
-      if (editor.view.composing) return;
+    const unsubscribe = editor.onChange(() => {
+      if (editor.prosemirrorView?.composing) return;
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => void flush(), AUTOSAVE_DELAY_MS);
-    };
-    editor.on("update", onUpdate);
+    });
     return () => {
-      editor.off("update", onUpdate);
+      unsubscribe?.();
       window.clearTimeout(timer.current);
     };
   }, [editor, flush]);
@@ -132,8 +140,7 @@ export function PageEditor({ page, title }: { page: number; title: string }) {
       </header>
       {error ? <p className="vn-error">{error}</p> : null}
       <div className="vn-editor-shell">
-        <EditorContent editor={editor} className="vn-editor" />
-        <SlashMenuView controller={controller} />
+        <EditorSurface editor={editor} className="vn-editor" />
       </div>
     </section>
   );
