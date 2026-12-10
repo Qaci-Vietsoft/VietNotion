@@ -184,9 +184,14 @@ async fn serve(session: Session) {
                                 if super::doc::persist(&pool, page, &state).await.is_err() {
                                     break Some("storage_error");
                                 }
-                                let _ = versions::record_edit(
+                                // Lịch sử phiên bản không được chặn người đang gõ, nhưng lỗi
+                                // ở đây từng bị bỏ im lặng nên một lần sửa rơi khỏi lịch sử
+                                // mà không ai biết.
+                                if let Err(error) = versions::record_edit(
                                     &pool, page, user, &blocks, 0, versions::IDLE_SECS,
-                                ).await;
+                                ).await {
+                                    eprintln!("không ghi được đợt sửa của trang {page}: {error:?}");
+                                }
                                 document.publish(Event::Update {
                                     update: Arc::new(bytes),
                                     author: user,

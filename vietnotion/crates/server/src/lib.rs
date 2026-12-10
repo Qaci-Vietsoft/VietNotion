@@ -45,6 +45,7 @@ impl AppState {
             ai: None,
             search: Arc::new(search_data::retrieval::SearchIndexes::default()),
             fetcher: Arc::new(pages::UnconfiguredFetcher),
+            collab: Arc::new(collab::Registry::default()),
         }
     }
 
@@ -56,9 +57,6 @@ impl AppState {
 
     pub(crate) fn url_fetcher(&self) -> Result<Arc<dyn pages::UrlFetcher>, ApiError> {
         Ok(self.fetcher.clone())
-    }
-            collab: Arc::new(collab::Registry::default()),
-        }
     }
 
     /// Pool kết nối, hoặc lỗi "chưa cấu hình" nếu chạy không có cơ sở dữ liệu.
@@ -77,6 +75,8 @@ impl AppState {
     pub fn with_model_gateway(mut self, gateway: Arc<llm_gateway::Gateway>) -> Self {
         self.ai = Some(gateway);
         self
+    }
+
     /// Bản sao pool cho các tiến trình nền (gửi thông báo, chốt đợt sửa).
     pub fn pool_for_workers(&self) -> Result<PgPool, ApiError> {
         self.pool().cloned()

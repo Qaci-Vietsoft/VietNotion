@@ -276,7 +276,7 @@ impl Registry {
             Some(state) => PageDoc::from_state(&state)?,
             None => {
                 let blocks: Vec<String> = sqlx::query_scalar(
-                    "SELECT content FROM page_blocks WHERE page_id = $1 ORDER BY id",
+                    "SELECT content FROM page_blocks WHERE page_id = $1 ORDER BY position, id",
                 )
                 .bind(page)
                 .fetch_all(pool)

@@ -216,6 +216,13 @@ pub async fn record_edit(
     idle_secs: i64,
 ) -> Result<i64, ApiError> {
     let mut tx = pool.begin().await?;
+    // Hai người gõ cùng lúc có thể cùng thấy "chưa có đợt nào mở" và cùng mở một đợt mới;
+    // chỉ mục duy nhất sẽ bác một bên và lần sửa đó rơi khỏi lịch sử. Khóa theo trang (và theo
+    // lược đồ, để các bài kiểm song song không chặn nhau) buộc hai bên vào cùng một đợt.
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtext(current_schema()), $1::int)")
+        .bind(page as i32)
+        .execute(&mut *tx)
+        .await?;
     let open: Option<(i64, bool)> = sqlx::query_as(
         "SELECT id, last_edit_at <= now() + make_interval(secs => $2) - make_interval(secs => $3)
          FROM page_edit_sessions WHERE page_id = $1 AND NOT closed FOR UPDATE",
@@ -297,14 +304,16 @@ pub async fn record_edit(
 /// Đóng mọi đợt sửa đã nghỉ quá lâu. Phiên bản của đợt đã được ghi sẵn nên chỉ cần chốt đợt.
 pub async fn close_idle_sessions(
     pool: &PgPool,
+    page: i64,
     at_offset_secs: i64,
     idle_secs: i64,
 ) -> Result<u64, ApiError> {
     Ok(sqlx::query(
         "UPDATE page_edit_sessions SET closed = true
-         WHERE NOT closed
-           AND last_edit_at <= now() + make_interval(secs => $1) - make_interval(secs => $2)",
+         WHERE NOT closed AND page_id = $1
+           AND last_edit_at <= now() + make_interval(secs => $2) - make_interval(secs => $3)",
     )
+    .bind(page)
     .bind(at_offset_secs as f64)
     .bind(idle_secs as f64)
     .execute(pool)
@@ -398,7 +407,7 @@ pub(super) async fn restore(
 
     // Nội dung trước khi khôi phục phải nằm trong lịch sử trước đã, rồi mới được ghi đè.
     record_edit(pool, page, user, &document.blocks(), 0, IDLE_SECS).await?;
-    close_idle_sessions(pool, IDLE_SECS + 1, IDLE_SECS).await?;
+    close_idle_sessions(pool, page, IDLE_SECS + 1, IDLE_SECS).await?;
 
     let content = target
         .iter()

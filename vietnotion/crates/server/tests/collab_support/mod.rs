@@ -23,7 +23,6 @@ use tower::ServiceExt;
 use vietnotion_server::collab::doc::{body_of, new_doc};
 use vietnotion_server::{app, auth::DevAuthProvider, AppState};
 use yrs::updates::decoder::Decode;
-use yrs::updates::encoder::Encode;
 use yrs::{Doc, GetString, ReadTxn, StateVector, Text, TextRef, Transact, Update};
 
 /// Như `support::with_database`, nhưng pool rộng hơn: mỗi kết nối thời gian thực cần
@@ -181,7 +180,28 @@ impl Fixture {
 
     /// Mở một máy khách thời gian thực cho trang mẫu.
     pub async fn connect(&self, user: usize) -> Client {
-        Client::connect(self.addr, PAGE, self.token(user)).await.unwrap()
+        Client::connect(self.addr, PAGE, self.token(user))
+            .await
+            .unwrap()
+    }
+
+    /// Như `connect`, nhưng trả lại lỗi thay vì dừng bài kiểm (dùng cho cảnh bị từ chối).
+    pub async fn try_connect(&self, user: usize) -> Result<Client, String> {
+        Client::connect(self.addr, PAGE, self.token(user)).await
+    }
+
+    /// Đặt lại vai trò của một người trên trang mẫu.
+    pub async fn set_role(&self, user: i64, role: &str) {
+        sqlx::query(
+            "INSERT INTO page_permissions (page_id, user_id, role) VALUES ($1, $2, $3::page_role)
+             ON CONFLICT (page_id, user_id) DO UPDATE SET role = EXCLUDED.role",
+        )
+        .bind(PAGE)
+        .bind(user)
+        .bind(role)
+        .execute(&self.db)
+        .await
+        .unwrap();
     }
 
     /// Thu hồi mọi quyền của một người trên trang mẫu, như người chủ vừa gỡ quyền.
