@@ -36,20 +36,35 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Không gọi tới được máy chủ. `fetch` ném ra thông báo riêng của từng trình duyệt
+ * ("Load failed" ở Safari, "Failed to fetch" ở Chrome) nên phải thay bằng câu tiếng Việt.
+ */
+export class NetworkError extends Error {
+  constructor() {
+    super("Không kết nối được máy chủ. Kiểm tra máy chủ còn chạy rồi thử lại.");
+  }
+}
+
 async function request<T>(
   method: string,
   path: string,
   body?: unknown,
   token = storedToken(),
 ): Promise<T> {
-  const response = await fetch(path, {
-    method,
-    headers: {
-      ...(body === undefined ? {} : { "content-type": "application/json" }),
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method,
+      headers: {
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new NetworkError();
+  }
   if (response.status === 204) return undefined as T;
   const text = await response.text();
   const payload = text ? (JSON.parse(text) as unknown) : null;

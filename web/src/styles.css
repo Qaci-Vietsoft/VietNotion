@@ -112,6 +112,9 @@ select {
 }
 
 .vn-error-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   margin: 0;
   padding: 6px 16px;
   background: #fdecec;

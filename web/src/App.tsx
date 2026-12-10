@@ -137,7 +137,14 @@ export function App() {
           Thoát
         </button>
       </header>
-      {error ? <p className="vn-error vn-error-bar">{error}</p> : null}
+      {error ? (
+        <p className="vn-error vn-error-bar" role="alert">
+          <span>{error}</span>
+          <button type="button" onClick={() => void reload()}>
+            Thử lại
+          </button>
+        </p>
+      ) : null}
       <div className="vn-body">
         <Sidebar
           tree={tree}
