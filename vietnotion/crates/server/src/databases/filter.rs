@@ -153,9 +153,9 @@ impl Condition {
             let text = self.value.as_str().ok_or_else(wrong_type)?;
             let placeholder = builder.text(text);
             return Ok(match self.op {
-                Op::Eq | Op::Ne => format!(
-                    "(dc.value #>> '{{}}') COLLATE vn_vietnamese = {placeholder}"
-                ),
+                Op::Eq | Op::Ne => {
+                    format!("(dc.value #>> '{{}}') COLLATE vn_vietnamese = {placeholder}")
+                }
                 // Chứa chuỗi: chuẩn hóa NFC hai bên để hai cách viết Unicode khớp nhau.
                 Op::Contains => format!(
                     "strpos(lower(normalize(dc.value #>> '{{}}', NFC)), \

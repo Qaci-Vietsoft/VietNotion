@@ -2,9 +2,9 @@
 //! Các tình huống MVP (bảng, kanban, danh sách) của
 //! `openspec/specs/databases/views/spec.md`. Lịch, thư viện và dòng thời gian thuộc đợt Beta.
 
-mod support;
 #[path = "support/databases.rs"]
 mod harness;
+mod support;
 
 use axum::http::{Method, StatusCode};
 use harness::{cell, ids, Harness, OWNER};
@@ -36,7 +36,9 @@ impl Fixture {
         let status = api.column(&table, "Trạng thái").await;
         let assignee = api.column(&table, "Người làm").await;
         let score = api.column(&table, "Điểm").await;
-        let table_view = table["views"].as_array().unwrap()[0]["id"].as_i64().unwrap();
+        let table_view = table["views"].as_array().unwrap()[0]["id"]
+            .as_i64()
+            .unwrap();
         let kanban = api
             .create_view(json!({"name": "Kanban", "kind": "kanban", "group_by": status}))
             .await["id"]
@@ -102,11 +104,17 @@ async fn databases_views__them_hang_o_mot_che_do() {
             )
             .await;
         let row = created["id"].as_i64().unwrap();
-        assert_eq!(created["cells"][fixture.status.to_string()], json!("Đang làm"));
+        assert_eq!(
+            created["cells"][fixture.status.to_string()],
+            json!("Đang làm")
+        );
 
         for view in [fixture.table_view, fixture.kanban, fixture.list] {
             let rows = api.view_rows(view, OWNER, "").await;
-            assert!(ids(&rows).contains(&row), "hàng phải có ở chế độ xem {view}");
+            assert!(
+                ids(&rows).contains(&row),
+                "hàng phải có ở chế độ xem {view}"
+            );
         }
     })
     .await;

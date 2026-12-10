@@ -1,12 +1,12 @@
 #![allow(non_snake_case)]
 //! Mỗi tình huống `#### Scenario:` của `openspec/specs/databases/tables/spec.md`.
 
-mod support;
 #[path = "support/databases.rs"]
 mod harness;
+mod support;
 
 use axum::http::{Method, StatusCode};
-use harness::{Harness, OWNER};
+use harness::{ids, Harness, OWNER};
 use serde_json::json;
 
 fn columns() -> serde_json::Value {
@@ -28,12 +28,19 @@ async fn databases_tables__mo_mot_hang() {
             .await;
 
         // Hàng mở ra như một trang bình thường, qua đúng tuyến đường của trang.
-        let page = api.ok(Method::GET, &format!("/api/pages/{row}"), OWNER, None).await;
+        let page = api
+            .ok(Method::GET, &format!("/api/pages/{row}"), OWNER, None)
+            .await;
         assert_eq!(page["id"].as_i64(), Some(row));
         assert_eq!(page["title"], "Việc một");
 
         let blocks = api
-            .ok(Method::GET, &format!("/api/pages/{row}/blocks"), OWNER, None)
+            .ok(
+                Method::GET,
+                &format!("/api/pages/{row}/blocks"),
+                OWNER,
+                None,
+            )
             .await;
         let block = blocks.as_array().unwrap()[0]["id"].as_i64().unwrap();
         api.ok(
@@ -44,9 +51,17 @@ async fn databases_tables__mo_mot_hang() {
         )
         .await;
         let blocks = api
-            .ok(Method::GET, &format!("/api/pages/{row}/blocks"), OWNER, None)
+            .ok(
+                Method::GET,
+                &format!("/api/pages/{row}/blocks"),
+                OWNER,
+                None,
+            )
             .await;
-        assert_eq!(blocks.as_array().unwrap()[0]["content"], "Nội dung soạn thảo được");
+        assert_eq!(
+            blocks.as_array().unwrap()[0]["content"],
+            "Nội dung soạn thảo được"
+        );
     })
     .await;
 }
@@ -62,32 +77,62 @@ async fn databases_tables__xoa_hang() {
             .add_row(json!({name.to_string(): "Việc một", score.to_string(): 7.0}))
             .await;
         let before = api
-            .ok(Method::GET, &format!("/api/databases/1/rows/{row}"), OWNER, None)
-            .await;
-
-        let trashed = api
-            .ok(Method::DELETE, &format!("/api/databases/1/rows/{row}"), OWNER, None)
-            .await;
-        assert_eq!(trashed["trashed"], json!(true));
-
-        // Hàng trong thùng rác không còn trong chế độ xem.
-        let view = api.create_view(json!({"name": "Bảng hai", "kind": "table"})).await;
-        let rows = api.view_rows(view["id"].as_i64().unwrap(), OWNER, "").await;
-        assert_eq!(rows["count"], json!(0));
-
-        let restored = api
             .ok(
-                Method::POST,
-                &format!("/api/databases/1/rows/{row}/restore"),
+                Method::GET,
+                &format!("/api/databases/1/rows/{row}"),
                 OWNER,
                 None,
             )
             .await;
-        assert_eq!(restored["trashed"], json!(false));
-        let after = api
-            .ok(Method::GET, &format!("/api/databases/1/rows/{row}"), OWNER, None)
+
+        // Hàng là một trang, nên xóa hàng đi qua đúng thùng rác của cây trang.
+        api.ok(
+            Method::DELETE,
+            &format!("/api/pages/{row}/trash"),
+            OWNER,
+            None,
+        )
+        .await;
+        let trashed = api
+            .ok(
+                Method::GET,
+                &format!("/api/databases/1/rows/{row}"),
+                OWNER,
+                None,
+            )
             .await;
-        assert_eq!(after["cells"], before["cells"]);
+        assert_eq!(trashed["trashed"], json!(true));
+
+        // Hàng trong thùng rác không còn trong chế độ xem nào.
+        let view = api
+            .create_view(json!({"name": "Bảng hai", "kind": "table"}))
+            .await;
+        let view = view["id"].as_i64().unwrap();
+        let rows = api.view_rows(view, OWNER, "").await;
+        assert_eq!(rows["count"], json!(0));
+        assert!(ids(&rows).is_empty());
+
+        api.ok(
+            Method::POST,
+            &format!("/api/pages/{row}/restore"),
+            OWNER,
+            None,
+        )
+        .await;
+        let after = api
+            .ok(
+                Method::GET,
+                &format!("/api/databases/1/rows/{row}"),
+                OWNER,
+                None,
+            )
+            .await;
+        assert_eq!(after["trashed"], json!(false));
+        assert_eq!(
+            after["cells"], before["cells"],
+            "khôi phục lại cùng giá trị các cột"
+        );
+        assert_eq!(ids(&api.view_rows(view, OWNER, "").await), vec![row]);
     })
     .await;
 }
@@ -115,7 +160,12 @@ async fn databases_tables__ghi_sai_kieu_qua_api() {
 
         // Không ghi gì: giá trị cũ còn nguyên.
         let after = api
-            .ok(Method::GET, &format!("/api/databases/1/rows/{row}"), OWNER, None)
+            .ok(
+                Method::GET,
+                &format!("/api/databases/1/rows/{row}"),
+                OWNER,
+                None,
+            )
             .await;
         assert_eq!(after["cells"][score.to_string()], json!(7.0));
     })
@@ -142,7 +192,12 @@ async fn databases_tables__o_de_trong() {
         .await;
 
         let after = api
-            .ok(Method::GET, &format!("/api/databases/1/rows/{row}"), OWNER, None)
+            .ok(
+                Method::GET,
+                &format!("/api/databases/1/rows/{row}"),
+                OWNER,
+                None,
+            )
             .await;
         let cells = after["cells"].as_object().unwrap();
         // Ô trống không có khóa; giá trị "không" của cột đánh dấu vẫn là `false`.
@@ -232,7 +287,12 @@ async fn databases_tables__huy_viec_doi_kieu() {
         assert_eq!(column["kind"], "text");
         for (row, value) in rows.iter().zip(["1", "ba", "bốn"]) {
             let stored = api
-                .ok(Method::GET, &format!("/api/databases/1/rows/{row}"), OWNER, None)
+                .ok(
+                    Method::GET,
+                    &format!("/api/databases/1/rows/{row}"),
+                    OWNER,
+                    None,
+                )
                 .await;
             assert_eq!(stored["cells"][name.to_string()], json!(value));
         }

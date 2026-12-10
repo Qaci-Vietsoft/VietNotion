@@ -162,10 +162,7 @@ impl Harness {
     pub async fn view_rows(&self, view: i64, user: i64, extra: &str) -> Value {
         self.ok(
             Method::GET,
-            &format!(
-                "/api/databases/{}/views/{view}/rows{extra}",
-                self.table
-            ),
+            &format!("/api/databases/{}/views/{view}/rows{extra}", self.table),
             user,
             None,
         )

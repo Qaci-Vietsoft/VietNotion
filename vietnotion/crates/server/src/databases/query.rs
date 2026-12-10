@@ -90,9 +90,7 @@ impl<'a> RowQuery<'a> {
             .iter()
             .map(|sort| {
                 self.columns.get(&sort.column).copied().ok_or_else(|| {
-                    DbError::invalid(
-                        json!({"error": "unknown_column", "column_id": sort.column}),
-                    )
+                    DbError::invalid(json!({"error": "unknown_column", "column_id": sort.column}))
                 })
             })
             .collect()
@@ -114,7 +112,8 @@ impl<'a> RowQuery<'a> {
         }
         let mut clauses = vec![
             format!("r.table_id = {table}"),
-            "r.trashed_at IS NULL".to_string(),
+            // Thùng rác của hàng là thùng rác của trang: một nguồn sự thật duy nhất.
+            "p.deleted_at IS NULL".to_string(),
             format!("effective_role(r.page_id, {user}) IS NOT NULL"),
         ];
         if let Some(filter) = self.filter {
@@ -212,25 +211,22 @@ impl<'a> RowQuery<'a> {
         let mut rows: Vec<Value> = builder.scalar::<Value>().fetch_all(db).await?;
         let more = rows.len() as i64 > limit;
         rows.truncate(limit as usize);
-        let next = more
-            .then(|| rows.last())
-            .flatten()
-            .map(|row| {
-                let keys = row["cursor_keys"]
-                    .as_array()
-                    .map(|items| {
-                        items
-                            .iter()
-                            .map(|item| item.as_str().map(str::to_string))
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                Cursor {
-                    keys,
-                    row: row["id"].as_i64().unwrap_or_default(),
-                }
-                .encode()
-            });
+        let next = more.then(|| rows.last()).flatten().map(|row| {
+            let keys = row["cursor_keys"]
+                .as_array()
+                .map(|items| {
+                    items
+                        .iter()
+                        .map(|item| item.as_str().map(str::to_string))
+                        .collect()
+                })
+                .unwrap_or_default();
+            Cursor {
+                keys,
+                row: row["id"].as_i64().unwrap_or_default(),
+            }
+            .encode()
+        });
         for row in &mut rows {
             if let Some(object) = row.as_object_mut() {
                 object.remove("cursor_keys");

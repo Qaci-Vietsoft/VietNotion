@@ -2,9 +2,9 @@
 //! Mỗi tình huống `#### Scenario:` của
 //! `openspec/specs/databases/filter-sort-group/spec.md`.
 
-mod support;
 #[path = "support/databases.rs"]
 mod harness;
+mod support;
 
 use axum::http::Method;
 use harness::{column_values, ids, Harness, OWNER, VIEWER};
@@ -109,7 +109,12 @@ async fn databases_filter_sort_group__bo_loc_con_sau_khi_mo_lai() {
 
         // "Đóng rồi mở lại" = đọc lại chế độ xem từ server.
         let reopened = api
-            .ok(Method::GET, &format!("/api/databases/1/views/{view}"), OWNER, None)
+            .ok(
+                Method::GET,
+                &format!("/api/databases/1/views/{view}"),
+                OWNER,
+                None,
+            )
             .await;
         assert_eq!(reopened["filter"], filter);
         let rows = api.view_rows(view, OWNER, "").await;
@@ -190,6 +195,42 @@ async fn databases_filter_sort_group__thu_tu_chu_co_dau() {
     .await;
 }
 
+/// `An, Ân, Bình, Đức` ra đúng thứ tự cả với thứ tự chữ cái tiếng Anh, nên tình huống trên
+/// một mình chưa chứng tỏ thứ tự tiếng Việt đang được dùng. `Đ` là một chữ riêng xếp sau `D`
+/// trong tiếng Việt, còn thứ tự tiếng Anh coi nó là một biến dạng của `d`: ở đó `Đông` đứng
+/// trước `Dương`. Bài kiểm này vì vậy chỉ xanh khi thứ tự thật sự là tiếng Việt.
+#[tokio::test]
+async fn databases_filter_sort_group__thu_tu_chu_co_dau__chu_d_la_mot_chu_rieng() {
+    support::with_database(|pool| async move {
+        let fixture = Fixture::new(pool).await;
+        let api = &fixture.api;
+        let assignee = fixture.assignee;
+        for name in ["Em", "Đông", "Dương", "Da"] {
+            api.add_row(json!({assignee.to_string(): name})).await;
+        }
+        let view = fixture
+            .view(json!({
+                "name": "Theo tên",
+                "kind": "table",
+                "sorts": [{"column": assignee}],
+            }))
+            .await;
+
+        let rows = api.view_rows(view, OWNER, "").await;
+        assert_eq!(
+            column_values(&rows, assignee),
+            vec![
+                Some("Da".into()),
+                Some("Dương".into()),
+                Some("Đông".into()),
+                Some("Em".into())
+            ],
+            "D xếp trước Đ, Đ xếp trước E"
+        );
+    })
+    .await;
+}
+
 #[tokio::test]
 async fn databases_filter_sort_group__hai_cach_viet_unicode_cua_mot_chu() {
     support::with_database(|pool| async move {
@@ -245,7 +286,9 @@ async fn databases_filter_sort_group__dao_chieu_sap_xep() {
             api.add_row(json!({assignee.to_string(): name})).await;
         }
         let trong_mot = api.add_row(json!({})).await;
-        let trong_hai = api.add_row(json!({fixture.status.to_string(): "Xong"})).await;
+        let trong_hai = api
+            .add_row(json!({fixture.status.to_string(): "Xong"}))
+            .await;
 
         let view = fixture
             .view(json!({
@@ -289,7 +332,8 @@ async fn databases_filter_sort_group__nhom_theo_nguoi_lam() {
         }
         // Hai hàng chưa giao cho ai.
         api.add_row(json!({})).await;
-        api.add_row(json!({fixture.status.to_string(): "Mới"})).await;
+        api.add_row(json!({fixture.status.to_string(): "Mới"}))
+            .await;
 
         let view = fixture
             .view(json!({"name": "Theo người làm", "kind": "table", "group_by": assignee}))
@@ -314,8 +358,9 @@ async fn databases_filter_sort_group__co_hang_moi_chen_vao_giua_luc_duyet() {
         let fixture = Fixture::new(pool).await;
         let api = &fixture.api;
         let assignee = fixture.assignee;
+        let mut ban_dau = Vec::new();
         for name in ["An", "Ba", "Ca", "Da", "Ê", "Gia", "Hà"] {
-            api.add_row(json!({assignee.to_string(): name})).await;
+            ban_dau.push(api.add_row(json!({assignee.to_string(): name})).await);
         }
         let view = fixture
             .view(json!({
@@ -333,22 +378,41 @@ async fn databases_filter_sort_group__co_hang_moi_chen_vao_giua_luc_duyet() {
         // Một hàng mới chen vào giữa vùng đã duyệt, trước vị trí con trỏ.
         api.add_row(json!({assignee.to_string(): "Bá"})).await;
 
-        let second = api.view_rows(view, OWNER, &format!("?limit=3&cursor={cursor}")).await;
+        let second = api
+            .view_rows(view, OWNER, &format!("?limit=3&cursor={cursor}"))
+            .await;
         let second_ids = ids(&second);
         assert!(
             second_ids.iter().all(|id| !first_ids.contains(id)),
             "trang kế không lặp lại hàng nào của trang đầu: {first_ids:?} / {second_ids:?}"
         );
 
-        // Và phần còn lại vẫn duyệt hết, không bỏ sót hàng nào nằm sau con trỏ.
+        // Và một hàng của vùng đã duyệt bị xóa: trang kế vẫn không được bỏ sót hàng nào.
+        // Với OFFSET, một hàng mất đi phía trước sẽ kéo cả danh sách lên và "Hà" bị nhảy qua.
         let cursor = second["next_cursor"].as_str().unwrap().to_string();
-        let third = api.view_rows(view, OWNER, &format!("?limit=3&cursor={cursor}")).await;
+        api.ok(
+            Method::DELETE,
+            &format!("/api/pages/{}/trash", first_ids[0]),
+            OWNER,
+            None,
+        )
+        .await;
+
+        let third = api
+            .view_rows(view, OWNER, &format!("?limit=3&cursor={cursor}"))
+            .await;
+        let third_ids = ids(&third);
+        assert_eq!(third["next_cursor"], Value::Null, "đã duyệt tới hàng cuối");
+
         let mut seen: Vec<i64> = first_ids.clone();
         seen.extend(second_ids.iter().copied());
-        seen.extend(ids(&third));
+        seen.extend(third_ids.iter().copied());
         let unique: std::collections::HashSet<i64> = seen.iter().copied().collect();
         assert_eq!(unique.len(), seen.len(), "không hàng nào xuất hiện hai lần");
         assert_eq!(seen.len(), 7, "bảy hàng ban đầu đều được duyệt qua");
+        for row in &ban_dau {
+            assert!(seen.contains(row), "hàng {row} bị bỏ sót");
+        }
     })
     .await;
 }

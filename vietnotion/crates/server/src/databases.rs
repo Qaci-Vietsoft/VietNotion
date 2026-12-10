@@ -85,8 +85,6 @@ enum Operation {
     CreateRow,
     GetRow,
     UpdateRow,
-    DeleteRow,
-    RestoreRow,
     CreateView,
     GetView,
     UpdateView,
@@ -105,7 +103,7 @@ impl Operation {
     fn target(self) -> Target {
         match self {
             Self::CreateTable => Target::Parent,
-            Self::GetRow | Self::UpdateRow | Self::DeleteRow | Self::RestoreRow => Target::Row,
+            Self::GetRow | Self::UpdateRow => Target::Row,
             _ => Target::Table,
         }
     }
@@ -164,16 +162,6 @@ const ROUTES: &[Route] = &[
         method: MethodFilter::PATCH,
         path: "/api/databases/:table/rows/:row",
         operation: Operation::UpdateRow,
-    },
-    Route {
-        method: MethodFilter::DELETE,
-        path: "/api/databases/:table/rows/:row",
-        operation: Operation::DeleteRow,
-    },
-    Route {
-        method: MethodFilter::POST,
-        path: "/api/databases/:table/rows/:row/restore",
-        operation: Operation::RestoreRow,
     },
     Route {
         method: MethodFilter::POST,
@@ -288,19 +276,11 @@ async fn run(
         Operation::CreateTable => create_table(db, ids.page.unwrap_or_default(), body).await,
         Operation::GetTable => describe_table(db, table_of(ids)?).await,
         Operation::CreateColumn => create_column(db, table_of(ids)?, body).await,
-        Operation::UpdateColumn => {
-            update_column(db, table_of(ids)?, column_of(ids)?, body).await
-        }
-        Operation::DeleteColumn => {
-            delete_column(db, table_of(ids)?, column_of(ids)?, params).await
-        }
+        Operation::UpdateColumn => update_column(db, table_of(ids)?, column_of(ids)?, body).await,
+        Operation::DeleteColumn => delete_column(db, table_of(ids)?, column_of(ids)?, params).await,
         Operation::CreateRow => create_row(db, table_of(ids)?, user, body).await,
         Operation::GetRow => read_row(db, table_of(ids)?, row_of(ids)?).await,
         Operation::UpdateRow => update_row(db, table_of(ids)?, row_of(ids)?, body).await,
-        Operation::DeleteRow | Operation::RestoreRow => {
-            let trashed = operation == Operation::DeleteRow;
-            set_trashed(db, row_of(ids)?, trashed).await
-        }
         Operation::CreateView => create_view(db, table_of(ids)?, body).await,
         Operation::GetView => {
             let view = load_view(db, table_of(ids)?, view_of(ids)?).await?;
@@ -331,8 +311,9 @@ fn decode<T: serde::de::DeserializeOwned + Default>(body: &[u8]) -> Result<T, Db
     if body.is_empty() {
         return Ok(T::default());
     }
-    serde_json::from_slice(body)
-        .map_err(|error| DbError::invalid(json!({"error": "bad_body", "detail": error.to_string()})))
+    serde_json::from_slice(body).map_err(|error| {
+        DbError::invalid(json!({"error": "bad_body", "detail": error.to_string()}))
+    })
 }
 
 // ---------------------------------------------------------------------------- cột
@@ -412,7 +393,8 @@ async fn create_table(db: &mut PgConnection, page: i64, body: &[u8]) -> Result<V
             .fetch_optional(&mut *db)
             .await
             .map_err(|error| match error {
-                sqlx::Error::Database(ref inner) if inner.constraint().is_some() => {
+                // 23505: khóa chính trùng, nghĩa là trang này đã là một bảng dữ liệu.
+                sqlx::Error::Database(ref inner) if inner.code().as_deref() == Some("23505") => {
                     DbError::invalid(json!({"error": "already_a_database", "page_id": page}))
                 }
                 other => other.into(),
@@ -454,7 +436,7 @@ async fn insert_column(
     .fetch_one(db)
     .await
     .map_err(|error| match error {
-        sqlx::Error::Database(ref inner) if inner.constraint().is_some() => {
+        sqlx::Error::Database(ref inner) if inner.code().as_deref() == Some("23505") => {
             DbError::invalid(json!({"error": "duplicate_column_name", "name": name}))
         }
         other => other.into(),
@@ -462,10 +444,11 @@ async fn insert_column(
 }
 
 async fn describe_table(db: &mut PgConnection, table: i64) -> Result<Value, DbError> {
-    let exists: Option<i64> = sqlx::query_scalar("SELECT page_id FROM db_tables WHERE page_id = $1")
-        .bind(table)
-        .fetch_optional(&mut *db)
-        .await?;
+    let exists: Option<i64> =
+        sqlx::query_scalar("SELECT page_id FROM db_tables WHERE page_id = $1")
+            .bind(table)
+            .fetch_optional(&mut *db)
+            .await?;
     exists.ok_or(ApiError::NotFound)?;
     let columns = load_columns(&mut *db, table).await?;
     let views = load_views(&mut *db, table).await?;
@@ -511,11 +494,12 @@ async fn update_column(
         .ok_or(ApiError::NotFound)?;
 
     if let Some(kind) = change.kind.filter(|kind| *kind != current.kind) {
-        let cells: Vec<(i64, Value)> =
-            sqlx::query_as("SELECT row_id, value FROM db_cells WHERE column_id = $1 ORDER BY row_id")
-                .bind(column)
-                .fetch_all(&mut *db)
-                .await?;
+        let cells: Vec<(i64, Value)> = sqlx::query_as(
+            "SELECT row_id, value FROM db_cells WHERE column_id = $1 ORDER BY row_id",
+        )
+        .bind(column)
+        .fetch_all(&mut *db)
+        .await?;
         let lossy: Vec<&(i64, Value)> = cells
             .iter()
             .filter(|(_, value)| kind.convert(value).is_none())
@@ -536,12 +520,14 @@ async fn update_column(
         for (row, value) in &cells {
             match kind.convert(value) {
                 Some(converted) => {
-                    sqlx::query("UPDATE db_cells SET value = $3 WHERE row_id = $1 AND column_id = $2")
-                        .bind(row)
-                        .bind(column)
-                        .bind(&converted)
-                        .execute(&mut *db)
-                        .await?;
+                    sqlx::query(
+                        "UPDATE db_cells SET value = $3 WHERE row_id = $1 AND column_id = $2",
+                    )
+                    .bind(row)
+                    .bind(column)
+                    .bind(&converted)
+                    .execute(&mut *db)
+                    .await?;
                 }
                 None => {
                     sqlx::query("DELETE FROM db_cells WHERE row_id = $1 AND column_id = $2")
@@ -590,13 +576,12 @@ async fn delete_column(
         .into_iter()
         .find(|existing| existing.id == column)
         .ok_or(ApiError::NotFound)?;
-    let filled: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM db_cells c JOIN db_rows r ON r.page_id = c.row_id
-         WHERE c.column_id = $1 AND r.trashed_at IS NULL",
-    )
-    .bind(column)
-    .fetch_one(&mut *db)
-    .await?;
+    // Mọi ô đang có giá trị, kể cả của hàng đang ở thùng rác: xóa cột mất cả những
+    // giá trị đó, nên lời báo trước phải tính chúng vào.
+    let filled: i64 = sqlx::query_scalar("SELECT count(*) FROM db_cells WHERE column_id = $1")
+        .bind(column)
+        .fetch_one(&mut *db)
+        .await?;
     if filled > 0 && params.confirm != Some(true) {
         return Err(DbError::confirm(json!({
             "change": "delete_column",
@@ -666,11 +651,7 @@ fn checked_writes(columns: &[ColumnRow], cells: &Map<String, Value>) -> Result<W
     Ok(writes)
 }
 
-async fn apply_writes(
-    db: &mut PgConnection,
-    row: i64,
-    writes: &Writes,
-) -> Result<(), DbError> {
+async fn apply_writes(db: &mut PgConnection, row: i64, writes: &Writes) -> Result<(), DbError> {
     for (column, value) in writes {
         match value {
             Some(value) => {
@@ -760,7 +741,7 @@ async fn read_row(db: &mut PgConnection, table: i64, row: i64) -> Result<Value, 
     sqlx::query_scalar(
         "SELECT jsonb_build_object(
              'id', r.page_id, 'title', p.title, 'table', r.table_id,
-             'trashed', r.trashed_at IS NOT NULL,
+             'trashed', p.deleted_at IS NOT NULL,
              'cells', COALESCE((SELECT jsonb_object_agg(c.column_id::text, c.value)
                  FROM db_cells c WHERE c.row_id = r.page_id), '{}'::jsonb))
          FROM db_rows r JOIN pages p ON p.id = r.page_id
@@ -792,19 +773,6 @@ async fn update_row(
     }
     apply_writes(&mut *db, row, &writes).await?;
     read_row(db, table, row).await
-}
-
-/// Xóa hàng đưa trang vào thùng rác; giá trị các cột để nguyên nên khôi phục lại đủ.
-async fn set_trashed(db: &mut PgConnection, row: i64, trashed: bool) -> Result<Value, DbError> {
-    let state: Option<bool> = sqlx::query_scalar(
-        "UPDATE db_rows SET trashed_at = CASE WHEN $2 THEN now() ELSE NULL END
-         WHERE page_id = $1 RETURNING trashed_at IS NOT NULL",
-    )
-    .bind(row)
-    .bind(trashed)
-    .fetch_optional(db)
-    .await?;
-    Ok(json!({"id": row, "trashed": state.ok_or(ApiError::NotFound)?}))
 }
 
 // ---------------------------------------------------------------------------- chế độ xem
@@ -876,23 +844,21 @@ const VIEW_SELECT: &str = "SELECT id, name, kind, group_by, hidden_columns, colu
      filter, sorts FROM db_views";
 
 async fn load_views(db: &mut PgConnection, table: i64) -> Result<Vec<ViewRow>, DbError> {
-    let raw: Vec<RawView> = sqlx::query_as(&format!(
-        "{VIEW_SELECT} WHERE table_id = $1 ORDER BY id"
-    ))
-    .bind(table)
-    .fetch_all(db)
-    .await?;
+    let raw: Vec<RawView> =
+        sqlx::query_as(&format!("{VIEW_SELECT} WHERE table_id = $1 ORDER BY id"))
+            .bind(table)
+            .fetch_all(db)
+            .await?;
     raw.into_iter().map(parse_view).collect()
 }
 
 async fn load_view(db: &mut PgConnection, table: i64, view: i64) -> Result<ViewRow, DbError> {
-    let raw: Option<RawView> = sqlx::query_as(&format!(
-        "{VIEW_SELECT} WHERE table_id = $1 AND id = $2"
-    ))
-    .bind(table)
-    .bind(view)
-    .fetch_optional(db)
-    .await?;
+    let raw: Option<RawView> =
+        sqlx::query_as(&format!("{VIEW_SELECT} WHERE table_id = $1 AND id = $2"))
+            .bind(table)
+            .bind(view)
+            .fetch_optional(db)
+            .await?;
     parse_view(raw.ok_or(ApiError::NotFound)?)
 }
 
@@ -960,7 +926,11 @@ fn check_view(
             "suitable_columns": suitable(),
         })));
     }
-    for id in hidden.iter().chain(order).chain(sorts.iter().map(|s| &s.column)) {
+    for id in hidden
+        .iter()
+        .chain(order)
+        .chain(sorts.iter().map(|s| &s.column))
+    {
         if !columns.iter().any(|column| column.id == *id) {
             return Err(DbError::invalid(
                 json!({"error": "unknown_column", "column_id": id}),
@@ -1054,11 +1024,7 @@ async fn view_rows(
     let columns = load_columns(&mut *db, table).await?;
     let view = load_view(&mut *db, table, view).await?;
     let known = index(&columns);
-    let cursor = params
-        .cursor
-        .as_deref()
-        .map(Cursor::decode)
-        .transpose()?;
+    let cursor = params.cursor.as_deref().map(Cursor::decode).transpose()?;
     let request = RowQuery {
         table,
         user,

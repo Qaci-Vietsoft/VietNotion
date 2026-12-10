@@ -23,12 +23,15 @@ CREATE TABLE db_columns (
 );
 CREATE INDEX db_columns_table_idx ON db_columns (table_id, position);
 
+-- Hàng không mang trạng thái thùng rác riêng: xóa một hàng là đưa trang của nó vào
+-- thùng rác của cây trang (`pages.deleted_at`), nên chỉ có một nơi duy nhất quyết định
+-- hàng nào còn hiện. Một trang hàng bị xóa qua tuyến đường của trang cũng biến khỏi
+-- mọi chế độ xem, và khôi phục trang là khôi phục hàng cùng mọi giá trị cột.
 CREATE TABLE db_rows (
     page_id bigint PRIMARY KEY REFERENCES pages ON DELETE CASCADE,
-    table_id bigint NOT NULL REFERENCES db_tables ON DELETE CASCADE,
-    trashed_at timestamptz
+    table_id bigint NOT NULL REFERENCES db_tables ON DELETE CASCADE
 );
-CREATE INDEX db_rows_table_idx ON db_rows (table_id, page_id) WHERE trashed_at IS NULL;
+CREATE INDEX db_rows_table_idx ON db_rows (table_id, page_id);
 
 -- Không có hàng trong bảng này nghĩa là ô trống. Giá trị `false` của cột đánh dấu vẫn
 -- là một hàng có `value = 'false'`, nhờ vậy ô trống khác với giá trị không.
