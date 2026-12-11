@@ -1,0 +1,125 @@
+/**
+ * Phần Markdown mà BlockNote không làm thay được.
+ *
+ * Việc đọc Markdown nhiều dòng thành khối đã do `editor.tryParseMarkdownToBlocks` lo (remark,
+ * nằm trong `@blocknote/core`), nên bộ đọc theo dòng viết tay trước đây không còn nữa. Còn lại
+ * đúng hai việc:
+ *
+ * - [`looksLikeMarkdown`]: quyết định dán thành nhiều khối hay dán vào trong khối đang soạn;
+ * - [`parseInlineStyles`]: đọc dấu nhấn mạnh trong **một dòng** nội dung khối của máy chủ, vì
+ *   `page_blocks.content` giữ một dòng Markdown nhẹ chứ không giữ cấu trúc inline.
+ */
+
+const HEADING = /^(#{1,6})\s+(.*)$/;
+const BULLET = /^\s*[-*+]\s+(.*)$/;
+const TASK = /^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/;
+const ORDERED = /^\s*\d+[.)]\s+(.*)$/;
+const QUOTE = /^\s*>\s?(.*)$/;
+const FENCE = /^\s*```\s*([\w+-]*)\s*$/;
+const RULE = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/;
+const TABLE_ROW = /^\s*\|(.+)\|\s*$/;
+
+/** Dấu mở và đóng của một khối công thức dán vào. */
+export const MATH_FENCE = /^\s*\$\$\s*$/;
+
+/** Có dấu hiệu Markdown mở đầu khối nào không. Quyết định dán thành khối hay dán vào trong khối. */
+export function looksLikeMarkdown(text: string): boolean {
+  const lines = text.split(/\r?\n/);
+  if (lines.length > 1) return true;
+  return lines.some(
+    (line) =>
+      HEADING.test(line) ||
+      TASK.test(line) ||
+      BULLET.test(line) ||
+      ORDERED.test(line) ||
+      QUOTE.test(line) ||
+      FENCE.test(line) ||
+      RULE.test(line) ||
+      TABLE_ROW.test(line),
+  );
+}
+
+const BOLD = /\*\*([^*]+)\*\*/;
+const ITALIC = /(?<!\*)\*([^*]+)\*(?!\*)/;
+const CODE = /`([^`]+)`/;
+
+/** Một đoạn chữ của BlockNote: chữ kèm các kiểu đang bật. */
+export interface StyledText {
+  type: "text";
+  text: string;
+  styles: Record<string, true>;
+}
+
+/**
+ * Tách một dòng thành các đoạn chữ kèm dấu nhấn mạnh, theo đúng hình dạng nội dung inline của
+ * BlockNote. Chữ còn lại giữ nguyên từng ký tự — quan trọng với tiếng Việt có dấu.
+ *
+ * Giữ được ba loại viết lại được (`**đậm**`, `*nghiêng*`, `` `mã` ``), đúng bằng những gì
+ * [`inlineToMarkdown`] ở `serialize.ts` viết ra, nên đi và về không lệch.
+ */
+export function parseInlineStyles(text: string): StyledText[] {
+  if (text === "") return [];
+  const patterns: Array<[RegExp, string]> = [
+    [CODE, "code"],
+    [BOLD, "bold"],
+    [ITALIC, "italic"],
+  ];
+  let best: { index: number; length: number; inner: string; style: string } | null = null;
+  for (const [pattern, style] of patterns) {
+    const match = pattern.exec(text);
+    if (!match || match.index === undefined) continue;
+    if (!best || match.index < best.index) {
+      best = { index: match.index, length: match[0].length, inner: match[1], style };
+    }
+  }
+  if (!best) return [{ type: "text", text, styles: {} }];
+  const before = text.slice(0, best.index);
+  const after = text.slice(best.index + best.length);
+  return [
+    ...parseInlineStyles(before),
+    { type: "text", text: best.inner, styles: { [best.style]: true } },
+    ...parseInlineStyles(after),
+  ];
+}
+
+/**
+ * Cắt văn bản dán thành các đoạn, tách riêng những khối công thức `$$…$$`.
+ *
+ * BlockNote đọc Markdown bằng remark, mà remark không biết khối công thức của VietNotion, nên
+ * phần công thức được lấy ra trước rồi phần còn lại mới đưa cho BlockNote đọc.
+ */
+export function splitMathFences(text: string): Array<
+  { kind: "markdown"; text: string } | { kind: "math"; text: string }
+> {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  const parts: Array<{ kind: "markdown" | "math"; text: string }> = [];
+  let buffer: string[] = [];
+
+  const flush = () => {
+    const joined = buffer.join("\n");
+    if (joined.trim() !== "") parts.push({ kind: "markdown", text: joined });
+    buffer = [];
+  };
+
+  let index = 0;
+  while (index < lines.length) {
+    if (!MATH_FENCE.test(lines[index])) {
+      buffer.push(lines[index]);
+      index += 1;
+      continue;
+    }
+    // Chỉ coi là khối công thức khi có dấu đóng; `$$` lẻ là chữ thường.
+    let close = index + 1;
+    while (close < lines.length && !MATH_FENCE.test(lines[close])) close += 1;
+    if (close >= lines.length) {
+      buffer.push(lines[index]);
+      index += 1;
+      continue;
+    }
+    flush();
+    parts.push({ kind: "math", text: lines.slice(index + 1, close).join("\n") });
+    index = close + 1;
+  }
+  flush();
+  return parts;
+}

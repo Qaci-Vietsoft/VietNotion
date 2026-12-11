@@ -2,10 +2,24 @@
 <html lang="vi">
   <head>
     <meta charset="utf-8" />
+    <!-- `interactive-widget=resizes-content`: BlockNote đòi thuộc tính này để trên điện thoại
+         bàn phím ảo đẩy nội dung lên thay vì che mất khối đang soạn. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, interactive-widget=resizes-content"
+    />
     <title>VietNotion</title>
+    <script type="module" crossorigin src="/assets/index-BQIhxi5Y.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-D5nd36X3.css">
   </head>
   <body>
-    <h1>VietNotion</h1>
-    <p>Khung dự án đang chạy. Xem trạng thái cơ sở dữ liệu tại <code>/api/health</code>.</p>
+    <div id="root">
+      <!-- Trạng thái trước khi React gắn vào: người dùng không bật JavaScript, trình đọc
+           màn hình và bộ kiểm a11y tĩnh đều thấy được tiêu đề thay vì một trang rỗng. -->
+      <main>
+        <h1>VietNotion</h1>
+        <p>Đang tải ứng dụng. Nếu mãi không xong, hãy bật JavaScript rồi tải lại trang.</p>
+      </main>
+    </div>
   </body>
 </html>

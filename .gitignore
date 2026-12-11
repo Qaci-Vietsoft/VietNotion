@@ -11,3 +11,9 @@ __pycache__/
 
 # local secrets (never commit)
 .env
+
+# Phụ thuộc của giao diện web (cài bằng npm ci)
+web/node_modules/
+
+# Bản dựng đóng gói, không commit
+/dist/

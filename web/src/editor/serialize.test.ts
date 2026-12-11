@@ -1,0 +1,134 @@
+/** Chuỗi khối của máy chủ phải đi và về mà không mất kiểu khối nào của đợt MVP. */
+import { expect, it } from "vitest";
+
+import { blocksToDoc, docToBlocks, type EditorBlock, type ServerBlock } from "./serialize";
+
+function asServerBlocks(drafts: ReturnType<typeof docToBlocks>): ServerBlock[] {
+  const rows: ServerBlock[] = [];
+  let id = 1;
+  const emit = (draft: (typeof drafts)[number], parent: number | null) => {
+    const mine = id++;
+    rows.push({
+      id: mine,
+      type: draft.type,
+      content: draft.content,
+      props: draft.props,
+      parent_block_id: parent,
+      position: rows.length,
+    });
+    for (const child of draft.children ?? []) emit(child, mine);
+  };
+  for (const draft of drafts) emit(draft, null);
+  return rows;
+}
+
+const text = (value: string, styles: Record<string, true> = {}) => [
+  { type: "text", text: value, styles },
+];
+
+const cell = (value: string) => ({
+  type: "tableCell",
+  content: text(value),
+  props: {},
+});
+
+/** Một tài liệu BlockNote chứa đúng một khối mỗi kiểu của đợt MVP. */
+const document_: EditorBlock[] = [
+  { type: "heading", props: { level: 2 }, content: text("Tiêu đề") },
+  {
+    type: "paragraph",
+    content: [
+      { type: "text", text: "chữ ", styles: {} },
+      { type: "text", text: "đậm", styles: { bold: true } },
+    ],
+  },
+  { type: "bulletListItem", content: text("mục") },
+  { type: "numberedListItem", content: text("một") },
+  { type: "checkListItem", props: { checked: true }, content: text("đã xong") },
+  { type: "quote", content: text("trích") },
+  { type: "codeBlock", props: { language: "rust" }, content: text("fn main() {}") },
+  { type: "math", content: text("a^2 + b^2") },
+  { type: "callout", props: { level: "warning" }, content: text("cẩn thận") },
+  {
+    // Khối gấp mở là khối duy nhất của đợt MVP mang khối con.
+    type: "toggleListItem",
+    content: text("mở ra"),
+    children: [{ type: "paragraph", content: text("bên trong") }],
+  },
+  { type: "image", props: { url: "/api/attachments/abc", caption: "ảnh" } },
+  { type: "divider" },
+  {
+    type: "table",
+    content: {
+      type: "tableContent",
+      headerRows: 1,
+      rows: [
+        { cells: [cell("Tên"), cell("Số")] },
+        { cells: [cell("Trang"), cell("12")] },
+      ],
+    } as unknown as EditorBlock["content"],
+  },
+];
+
+it("moi_kieu_khoi_mvp_di_va_ve_khong_doi", () => {
+  const drafts = docToBlocks(document_);
+  expect(drafts.map((d) => d.type)).toEqual([
+    "heading",
+    "paragraph",
+    "bulleted_list",
+    "numbered_list",
+    "todo",
+    "quote",
+    "code",
+    "math",
+    "callout",
+    "toggle",
+    "image",
+    "divider",
+    "table",
+    "table",
+    "table",
+  ]);
+
+  const again = blocksToDoc(asServerBlocks(drafts));
+  expect(again.map((block) => block.type)).toEqual([
+    "heading",
+    "paragraph",
+    "bulletListItem",
+    "numberedListItem",
+    "checkListItem",
+    "quote",
+    "codeBlock",
+    "math",
+    "callout",
+    "toggleListItem",
+    "image",
+    "divider",
+    "table",
+  ]);
+
+  // Khối con của khối gấp mở phải về đúng chỗ, không trôi lên thành khối ngoài cùng.
+  expect(again[9].children?.map((child) => child.type)).toEqual(["paragraph"]);
+
+  // Hai vòng liên tiếp phải đứng yên: không thêm, không bớt, không đổi chữ.
+  expect(docToBlocks(again)).toEqual(drafts);
+});
+
+it("noi_dung_khoi_la_mot_dong_markdown_may_chu_doc_duoc", () => {
+  const drafts = docToBlocks(document_);
+  expect(drafts[0].content).toBe("## Tiêu đề");
+  expect(drafts[1].content).toBe("chữ **đậm**");
+  expect(drafts[2].content).toBe("- mục");
+  expect(drafts[4].props.checked).toBe(true);
+  expect(drafts[5].content).toBe("> trích");
+  expect(drafts[6].props.language).toBe("rust");
+  expect(drafts[7].content).toBe("a^2 + b^2");
+  expect(drafts[8].props.level).toBe("warning");
+  expect(drafts[9].children?.map((child) => child.content)).toEqual(["bên trong"]);
+  expect(drafts[10].content).toBe("![ảnh](/api/attachments/abc)");
+  expect(drafts[10].props.attachment).toBe("abc");
+  expect(drafts[11].content).toBe("---");
+  expect(drafts[12].content).toBe("| Tên | Số |");
+  expect(drafts[13].content).toBe("| --- | --- |");
+  expect(drafts[14].content).toBe("| Trang | 12 |");
+});
