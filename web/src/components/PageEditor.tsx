@@ -8,6 +8,7 @@ import type { VietNotionPartialBlock } from "../editor/schema";
 import { setDiagramPage } from "../editor/diagramRuntime";
 import { savePage } from "../pageSync";
 import { EditorSurface } from "./EditorSurface";
+import { HistoryPanel } from "./HistoryPanel";
 import { LinksPanel } from "./LinksPanel";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -32,6 +33,7 @@ export function PageEditor({
   const [state, setState] = useState<SaveState>("idle");
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [history, setHistory] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Tải ảnh lên kho tệp của trang. Khối ảnh của BlockNote nhận lại chính tham chiếu đó, nên nội
@@ -156,6 +158,9 @@ export function PageEditor({
           <button type="button" onClick={() => void download("pdf")}>
             Xuất PDF
           </button>
+          <button type="button" onClick={() => setHistory(true)}>
+            Lịch sử
+          </button>
           <button
             type="button"
             title="Biến cả cây trang này thành mẫu, dùng lại được ở “Từ mẫu”"
@@ -185,6 +190,24 @@ export function PageEditor({
         <EditorSurface editor={editor} className="vn-editor" />
       </div>
       <LinksPanel page={page} pages={pages} onOpen={onOpen} />
+      {history ? (
+        <HistoryPanel
+          page={page}
+          onClose={() => setHistory(false)}
+          onRestored={(message) => {
+            setHistory(false);
+            setNote(message);
+            // Nội dung trang vừa đổi dưới máy chủ, nên nạp lại thay vì tin vào bản trong tay.
+            void api.blocks(page).then((blocks) => {
+              saved.current = blocks;
+              editor.replaceBlocks(
+                editor.document,
+                blocksToDoc(blocks) as VietNotionPartialBlock[],
+              );
+            });
+          }}
+        />
+      ) : null}
     </section>
   );
 }

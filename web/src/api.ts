@@ -111,6 +111,22 @@ export interface LinkTarget {
   openable: boolean;
 }
 
+export interface PageVersion {
+  id: number;
+  created_at: string;
+  session_id: number | null;
+  restored_from: number | null;
+  authors: number[];
+  blocks: string[];
+}
+
+/** Một dòng khác biệt giữa hai phiên bản; `kind` quyết định các trường còn lại. */
+export type BlockChange =
+  | { kind: "added"; block_key: string; position: number; content: string }
+  | { kind: "removed"; block_key: string; position: number; content: string }
+  | { kind: "modified"; block_key: string; position: number; before: string; after: string }
+  | { kind: "moved"; block_key: string; from: number; to: number; content: string };
+
 export interface TemplateSummary {
   id: number;
   title: string;
@@ -169,6 +185,23 @@ export const api = {
     request<{ svg?: string; error?: string }>("POST", `/api/pages/${page}/diagrams/render`, {
       source,
     }),
+
+  /** Các đợt sửa đã chốt của một trang, cũ trước mới sau. */
+  versions: (page: number) =>
+    request<{ versions: PageVersion[] }>("GET", `/api/pages/${page}/collab/versions`).then(
+      (r) => r.versions,
+    ),
+  compareVersions: (page: number, from: number, to: number) =>
+    request<{ changes: BlockChange[] }>(
+      "GET",
+      `/api/pages/${page}/collab/versions/diff?from=${from}&to=${to}`,
+    ).then((r) => r.changes),
+  /** Khôi phục tạo một phiên bản mới mang nội dung cũ, nên không mất lịch sử. */
+  restoreVersion: (page: number, version: number) =>
+    request<{ version: number; restored_from: number; blocks: string[] }>(
+      "POST",
+      `/api/pages/${page}/collab/versions/${version}/restore`,
+    ),
 
   /** Liên kết đi ra từ một trang, kèm tiêu đề hiện hành của trang đích. */
   outgoingLinks: (page: number) =>

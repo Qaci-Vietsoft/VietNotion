@@ -781,3 +781,81 @@ select {
   background: var(--vn-bg);
   color: inherit;
 }
+
+/* Lịch sử phiên bản: danh sách đợt sửa bên trái, khác biệt bên phải. */
+.vn-history {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(240px, 1fr);
+  gap: 16px;
+}
+
+.vn-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.vn-history-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--vn-border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 0.85rem;
+}
+
+.vn-history-when {
+  font-variant-numeric: tabular-nums;
+}
+
+.vn-history-meta {
+  color: var(--vn-muted);
+  margin-inline-end: auto;
+}
+
+.vn-history-diff h3 {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+}
+
+.vn-diff {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 0.85rem;
+}
+
+.vn-diff > li {
+  display: flex;
+  gap: 8px;
+  border-inline-start: 3px solid var(--vn-border);
+  padding-inline-start: 8px;
+}
+
+.vn-diff > li[data-kind="added"] { border-inline-start-color: #2f855a; }
+.vn-diff > li[data-kind="removed"] { border-inline-start-color: var(--vn-danger); }
+.vn-diff > li[data-kind="modified"] { border-inline-start-color: #b7791f; }
+
+.vn-diff-kind {
+  color: var(--vn-muted);
+  white-space: nowrap;
+}
+
+.vn-diff-text {
+  word-break: break-word;
+}
+
+/* Nhãn chỉ dành cho trình đọc màn hình. */
+.vn-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
