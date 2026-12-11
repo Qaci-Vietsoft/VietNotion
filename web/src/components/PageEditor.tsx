@@ -9,6 +9,7 @@ import { setDiagramPage } from "../editor/diagramRuntime";
 import { savePage } from "../pageSync";
 import { EditorSurface } from "./EditorSurface";
 import { HistoryPanel } from "./HistoryPanel";
+import { ImportPanel } from "./ImportPanel";
 import { LinksPanel } from "./LinksPanel";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -21,12 +22,15 @@ export function PageEditor({
   title,
   pages,
   onOpen,
+  onImported,
 }: {
   page: number;
   title: string;
   /** Mọi trang trong không gian, để chọn đích khi thêm liên kết. */
   pages: PageRef[];
   onOpen: (page: number) => void;
+  /** Nhập tệp tạo ra trang con mới, nên cây trang bên trái phải đọc lại. */
+  onImported?: () => void;
 }) {
   const saved = useRef<ServerBlock[]>([]);
   const timer = useRef<number | undefined>(undefined);
@@ -34,6 +38,7 @@ export function PageEditor({
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [history, setHistory] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Tải ảnh lên kho tệp của trang. Khối ảnh của BlockNote nhận lại chính tham chiếu đó, nên nội
@@ -158,6 +163,9 @@ export function PageEditor({
           <button type="button" onClick={() => void download("pdf")}>
             Xuất PDF
           </button>
+          <button type="button" onClick={() => setImporting(true)}>
+            Nhập tệp
+          </button>
           <button type="button" onClick={() => setHistory(true)}>
             Lịch sử
           </button>
@@ -190,6 +198,17 @@ export function PageEditor({
         <EditorSurface editor={editor} className="vn-editor" />
       </div>
       <LinksPanel page={page} pages={pages} onOpen={onOpen} />
+      {importing ? (
+        <ImportPanel
+          page={page}
+          onClose={() => setImporting(false)}
+          onFinished={(message) => {
+            setImporting(false);
+            setNote(message);
+            onImported?.();
+          }}
+        />
+      ) : null}
       {history ? (
         <HistoryPanel
           page={page}

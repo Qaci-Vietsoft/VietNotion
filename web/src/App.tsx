@@ -215,6 +215,7 @@ export function App() {
               title={selectedTitle ?? "Trang"}
               pages={flatten(tree)}
               onOpen={setSelected}
+              onImported={() => void reload()}
             />
           ) : (
             <p className="vn-hint vn-empty">

@@ -24,6 +24,24 @@ pub enum Block {
 }
 
 impl Block {
+    /// Kiểu khối tương ứng trong `page_blocks.block_type`.
+    ///
+    /// Nhập tệp phải ghi đúng kiểu này chứ không để mặc định `paragraph`: trình soạn thảo
+    /// dựng khối theo kiểu, nên một hàng bảng ghi nhầm thành đoạn văn sẽ hiện ra nguyên dấu
+    /// gạch đứng thay vì thành bảng.
+    pub fn block_type(&self) -> &'static str {
+        match self {
+            Self::Heading { .. } => "heading",
+            Self::ListItem(_) => "bulleted_list",
+            Self::TableRow(_) | Self::TableSeparator(_) => "table",
+            // Cố ý **không** trả "image": kiểu khối ảnh của hệ thống đòi một tệp trong kho
+            // tệp (`props.attachment`), mà ảnh trong tệp nhập vào mới chỉ là một đường dẫn
+            // chưa được tải lên. Giữ nguyên dòng Markdown thì bản xuất vẫn ra đúng ảnh, còn
+            // khối ảnh rỗng thì không.
+            Self::Image { .. } | Self::Paragraph(_) => "paragraph",
+        }
+    }
+
     /// Nhận dạng một khối từ nội dung văn bản của nó.
     pub fn parse(content: &str) -> Self {
         let trimmed = content.trim();

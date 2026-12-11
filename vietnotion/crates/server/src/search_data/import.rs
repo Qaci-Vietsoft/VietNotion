@@ -729,13 +729,23 @@ async fn apply(
         };
         created.push(id);
         if !page.blocks.is_empty() {
+            // Kiểu khối theo chính dòng Markdown, và vị trí theo thứ tự trong tệp. Để mặc
+            // định thì mọi khối thành `paragraph` ở vị trí 0: trình soạn thảo hiện bảng ra
+            // thành dấu gạch đứng, và thứ tự khối chỉ còn dựa vào định danh.
+            let kinds: Vec<String> = page
+                .blocks
+                .iter()
+                .map(|line| super::blocks::Block::parse(line).block_type().to_string())
+                .collect();
             sqlx::query(
-                "INSERT INTO page_blocks (page_id, content)
-                 SELECT $1, line FROM unnest($2::text[]) WITH ORDINALITY AS t(line, ord)
+                "INSERT INTO page_blocks (page_id, content, block_type, position)
+                 SELECT $1, line, kind, ord::double precision
+                 FROM unnest($2::text[], $3::text[]) WITH ORDINALITY AS t(line, kind, ord)
                  ORDER BY ord",
             )
             .bind(id)
             .bind(&page.blocks)
+            .bind(&kinds)
             .execute(&pool)
             .await?;
         }

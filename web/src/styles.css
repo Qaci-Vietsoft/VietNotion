@@ -859,3 +859,53 @@ select {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Trường nhập trong hộp thoại. */
+.vn-field {
+  display: grid;
+  gap: 4px;
+  margin-block-end: 10px;
+  font-size: 0.9rem;
+}
+
+.vn-field select,
+.vn-field input[type="file"] {
+  padding: 6px 8px;
+  border: 1px solid var(--vn-border);
+  border-radius: 6px;
+  background: var(--vn-bg);
+  color: inherit;
+}
+
+/* Xem trước bảng CSV trước khi nhập. */
+.vn-preview {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.vn-preview th,
+.vn-preview td {
+  border: 1px solid var(--vn-border);
+  padding: 4px 6px;
+  text-align: start;
+  vertical-align: top;
+}
+
+.vn-preview th {
+  display: table-cell;
+}
+
+.vn-preview th span {
+  display: block;
+  font-weight: 600;
+  margin-block-end: 4px;
+}
+
+.vn-preview th select {
+  width: 100%;
+  background: var(--vn-bg);
+  color: inherit;
+  border: 1px solid var(--vn-border);
+  border-radius: 4px;
+}

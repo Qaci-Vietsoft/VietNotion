@@ -65,17 +65,59 @@ async function request<T>(
   } catch {
     throw new NetworkError();
   }
+  return read<T>(response);
+}
+
+/**
+ * Đọc thân phản hồi.
+ *
+ * Máy chủ trả lý do từ chối dưới dạng **chữ thuần** (`ApiError::Rejected`), không phải JSON.
+ * Cứ `JSON.parse` thì câu tiếng Việt giải thích lý do biến thành một lỗi cú pháp của trình
+ * duyệt, và người dùng thấy "Unexpected token" thay vì "Kiểu khối không được hỗ trợ".
+ */
+async function read<T>(response: Response): Promise<T> {
   if (response.status === 204) return undefined as T;
   const text = await response.text();
-  const payload = text ? (JSON.parse(text) as unknown) : null;
+  let payload: unknown = null;
+  if (text) {
+    try {
+      payload = JSON.parse(text) as unknown;
+    } catch {
+      payload = text;
+    }
+  }
   if (!response.ok) {
     const detail =
-      payload && typeof payload === "object" && "error" in payload
-        ? String((payload as { error: unknown }).error)
-        : response.statusText;
+      typeof payload === "string" && payload.trim() !== ""
+        ? payload
+        : payload && typeof payload === "object" && "error" in payload
+          ? String((payload as { error: unknown }).error)
+          : response.statusText;
     throw new ApiError(response.status, detail);
   }
   return payload as T;
+}
+
+/** Gửi nguyên byte của một tệp; dùng cho nhập tệp và tải ảnh lên. */
+async function sendBytes<T>(
+  path: string,
+  bytes: ArrayBuffer | Uint8Array,
+  token = storedToken(),
+): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method: "POST",
+      headers: {
+        "content-type": "application/octet-stream",
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      body: bytes as BodyInit,
+    });
+  } catch {
+    throw new NetworkError();
+  }
+  return read<T>(response);
 }
 
 export interface Workspace {
@@ -109,6 +151,25 @@ export interface LinkTarget {
   title: string;
   deleted: boolean;
   openable: boolean;
+}
+
+export type ImportFormat = "notion" | "word" | "markdown" | "csv";
+export type ColumnKind = "text" | "number" | "date";
+
+export interface ImportPreview {
+  columns: Array<{ name: string; kind: ColumnKind }>;
+  rows: number;
+  sample: string[][];
+}
+
+export interface ImportJob {
+  id: number;
+  status: "pending_preview" | "running" | "done" | "failed" | "cancelled";
+  total_items: number;
+  done_items: number;
+  preview: ImportPreview | null;
+  report: { skipped?: string[] } | null;
+  error: string | null;
 }
 
 export interface PageVersion {
@@ -185,6 +246,29 @@ export const api = {
     request<{ svg?: string; error?: string }>("POST", `/api/pages/${page}/diagrams/render`, {
       source,
     }),
+
+  /**
+   * Bắt đầu nhập một tệp vào làm trang con. Thân yêu cầu là byte thô của tệp, đúng như
+   * `crates/server/src/search_data/import.rs` đọc.
+   *
+   * CSV trả về `pending_preview` kèm kiểu cột đã đoán, chờ người dùng xác nhận; các định
+   * dạng khác chạy ngay ở tiến trình nền.
+   */
+  startImport: async (page: number, format: ImportFormat, file: File) => {
+    const bytes = await file.arrayBuffer();
+    const name = encodeURIComponent(file.name);
+    return sendBytes<ImportJob>(
+      `/api/pages/${page}/imports?format=${format}&name=${name}`,
+      bytes,
+    );
+  },
+  importStatus: (job: number) => request<ImportJob>("GET", `/api/imports/${job}`),
+  confirmImport: (job: number, columns: ColumnKind[]) =>
+    request<{ id: number; status: string }>("POST", `/api/imports/${job}/confirm`, {
+      columns,
+    }),
+  cancelImport: (job: number) =>
+    request<{ id: number; status: string }>("POST", `/api/imports/${job}/cancel`),
 
   /** Các đợt sửa đã chốt của một trang, cũ trước mới sau. */
   versions: (page: number) =>
