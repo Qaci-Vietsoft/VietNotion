@@ -80,7 +80,7 @@ async function main() {
   const ws = existing ?? (await call("POST", "/api/workspaces", { name: WORKSPACE }));
 
   const home = await page(ws.id, "Bắt đầu ở đây", [
-    { type: "callout", content: "Đây là dữ liệu mẫu. Mỗi trang con soi một tính năng của VietNotion.", props: { icon: "note" } },
+    { type: "callout", content: "Đây là dữ liệu mẫu. Mỗi trang con soi một tính năng của VietNotion.", props: { level: "note" } },
     p("Mở từng trang bên trái để xem. Trong trang, gõ / để mở danh sách lệnh."),
     h("Thử nhanh", 2),
     bullet("Gõ không dấu vào ô tìm kiếm, ví dụ “bien ban hop” hoặc “hoc may”."),
@@ -98,7 +98,7 @@ async function main() {
     todo("Việc đã xong", true),
     todo("Việc chưa làm", false),
     { type: "quote", content: "Trích dẫn: phần khó nhất không nằm ở từng tính năng mà ở chỗ chúng gặp nhau.", props: {} },
-    { type: "callout", content: "Khối nhấn mạnh mức cảnh báo.", props: { icon: "warning" } },
+    { type: "callout", content: "Khối nhấn mạnh mức cảnh báo.", props: { level: "warning" } },
     { type: "toggle", content: "Khối gấp mở — bấm để xem nội dung bên trong", props: { collapsed: false } },
     { type: "code", content: 'fn main() {\n    println!("Xin chào VietNotion");\n}', props: { language: "rust" } },
     { type: "math", content: "E = mc^2", props: {} },
@@ -123,7 +123,7 @@ async function main() {
     todo("Dán cột Technical lên sheet chung", true),
     todo("Mở pull request cho phần đặc tả", true),
     todo("Quyết định cho embed đi ra Internet qua cửa nào", false),
-    { type: "callout", content: "Nhắc tên bằng @ chỉ gửi thông báo cho người có quyền xem trang.", props: { icon: "note" } },
+    { type: "callout", content: "Nhắc tên bằng @ chỉ gửi thông báo cho người có quyền xem trang.", props: { level: "note" } },
   ], home);
 
   await page(ws.id, "Tìm kiếm tiếng Việt", [
@@ -137,7 +137,7 @@ async function main() {
   ], home);
 
   await page(ws.id, "Che định danh trước khi gửi AI", [
-    { type: "callout", content: "Mọi văn bản gửi cho mô hình ngôn ngữ đều đi qua PII Shield trước. Dữ liệu dưới đây là bịa.", props: { icon: "warning" } },
+    { type: "callout", content: "Mọi văn bản gửi cho mô hình ngôn ngữ đều đi qua PII Shield trước. Dữ liệu dưới đây là bịa.", props: { level: "warning" } },
     p("Nguyễn Văn An, CCCD 001203004567, điện thoại 0912345678, mã số thuế 0101243150."),
     p("Thử bôi đen đoạn trên rồi dùng trợ lý AI: phần định danh được thay bằng ký hiệu trước khi rời máy, và khôi phục lại ở kết quả."),
     h("Loại định danh nhận được", 2),
