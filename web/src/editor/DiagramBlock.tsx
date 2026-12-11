@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { api } from "../api";
 import { currentDiagramPage } from "./diagramRuntime";
+import { renderMermaid } from "./mermaidRenderer";
 
 /**
  * Khối sơ đồ viết bằng chữ.
@@ -40,20 +41,6 @@ function messageOf(reason: unknown): string {
   return typeof reason === "string" ? reason : "Không dựng được sơ đồ";
 }
 
-/** Dựng Mermaid trên máy người dùng. Tách riêng để bài kiểm thay được bằng bản giả. */
-async function renderMermaid(id: string, source: string): Promise<string> {
-  const mermaid = (await import("mermaid")).default;
-  mermaid.initialize({
-    startOnLoad: false,
-    // Sơ đồ là chữ người dùng gõ, nên không cho nó chèn HTML hay chạy script.
-    securityLevel: "strict",
-    theme: "neutral",
-    fontFamily: "inherit",
-  });
-  const { svg } = await mermaid.render(id, source);
-  return svg;
-}
-
 interface Preview {
   svg: string | null;
   error: string | null;
@@ -78,11 +65,23 @@ export const DiagramBlock = createReactBlockSpec(
       const disabled = Boolean(block.props.disabled);
       const source = sourceOf(block.content);
       const [preview, setPreview] = useState<Preview>(IDLE);
+      // Đổi sáng/tối giữa chừng thì dựng lại, nếu không sơ đồ giữ màu của chế độ cũ.
+      const [scheme, setScheme] = useState(
+        () => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false,
+      );
       const host = useRef<HTMLDivElement>(null);
       const reactId = useId();
       // `useId` sinh ra dấu hai chấm, mà đó lại là ký tự đặc biệt của bộ chọn CSS mà Mermaid
       // dùng khi dựng hình.
       const svgId = `vn-diagram-${reactId.replace(/[^a-zA-Z0-9]/g, "")}`;
+
+      useEffect(() => {
+        const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+        if (!media) return undefined;
+        const listen = () => setScheme(media.matches);
+        media.addEventListener("change", listen);
+        return () => media.removeEventListener("change", listen);
+      }, []);
 
       useEffect(() => {
         let cancelled = false;
@@ -120,7 +119,7 @@ export const DiagramBlock = createReactBlockSpec(
         return () => {
           cancelled = true;
         };
-      }, [source, engine, disabled, svgId]);
+      }, [source, engine, disabled, svgId, scheme]);
 
       useEffect(() => {
         if (!host.current) return;

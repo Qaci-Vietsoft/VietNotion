@@ -8,39 +8,36 @@ import { setDiagramEngines } from "./diagramRuntime";
 /**
  * Bài kiểm cho khối sơ đồ.
  *
- * **Mermaid bị thay bằng bản giả.** Mermaid thật đo kích thước chữ để xếp hình, mà jsdom
- * không có bộ dựng hình nên không đo được; chạy thật ở đây chỉ kiểm được jsdom chứ không
- * kiểm được điều đặc tả hỏi. Điều đặc tả hỏi là: **một khối sơ đồ hỏng thì chỉ mình nó
- * hỏng**. Bản giả cho phép bắt đúng chuyện đó — sơ đồ nào hỏng thì ném lỗi như Mermaid thật
- * ném, và bài kiểm xem khối bên cạnh có còn nguyên không. Việc Mermaid thật vẽ ra hình đúng
- * thì phải xem bằng mắt trong trình duyệt.
+ * **Lớp gọi Mermaid bị thay bằng bản giả** (`./mermaidRenderer`, không phải gói `mermaid`).
+ * Mermaid thật đo kích thước chữ để xếp hình, mà jsdom không đo được; chạy thật ở đây chỉ
+ * kiểm được jsdom chứ không kiểm được điều đặc tả hỏi. Điều đặc tả hỏi là: **một khối sơ đồ
+ * hỏng thì chỉ mình nó hỏng**. Bản giả bắt đúng chuyện đó — sơ đồ nào hỏng thì ném lỗi như
+ * Mermaid thật ném, và bài kiểm xem khối bên cạnh có còn nguyên không.
+ *
+ * Việc Mermaid thật vẽ đúng hình đã được xem bằng mắt trong trình duyệt của Orca: một sơ đồ
+ * `graph TD` bốn nút dựng ra đủ bốn nút trên trang thật.
  */
 
 const rendered: string[] = [];
 
-vi.mock("mermaid", () => ({
-  default: {
-    initialize: vi.fn(),
-    render: vi.fn(async (id: string, source: string) => {
-      // Mermaid thật ném lỗi khi gặp cú pháp nó không hiểu; bản giả ném đúng chỗ đó.
-      if (source.includes("KHÔNG_HỢP_LỆ")) {
-        throw new Error("Parse error on line 2");
-      }
-      rendered.push(source);
-      const nodes = source
-        .split("\n")
-        .slice(1)
-        .flatMap((line) => line.split(/-+>|--/))
-        .map((part) => part.trim().replace(/\[.*/, ""))
-        .filter((name) => /^[A-Za-z0-9_]+$/.test(name));
-      const unique = Array.from(new Set(nodes));
-      return {
-        svg: `<svg id="${id}">${unique
-          .map((name) => `<g class="node" data-id="${name}"></g>`)
-          .join("")}</svg>`,
-      };
-    }),
-  },
+vi.mock("./mermaidRenderer", () => ({
+  renderMermaid: vi.fn(async (id: string, source: string) => {
+    // Mermaid thật ném lỗi khi gặp cú pháp nó không hiểu; bản giả ném đúng chỗ đó.
+    if (source.includes("KHÔNG_HỢP_LỆ")) {
+      throw new Error("Parse error on line 2");
+    }
+    rendered.push(source);
+    const nodes = source
+      .split("\n")
+      .slice(1)
+      .flatMap((line) => line.split(/-+>|--/))
+      .map((part) => part.trim().replace(/\[.*/, ""))
+      .filter((name) => /^[A-Za-z0-9_]+$/.test(name));
+    const unique = Array.from(new Set(nodes));
+    return `<svg id="${id}">${unique
+      .map((name) => `<g class="node" data-id="${name}"></g>`)
+      .join("")}</svg>`;
+  }),
 }));
 
 describe("pages/diagram-blocks", () => {
