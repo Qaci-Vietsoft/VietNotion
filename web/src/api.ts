@@ -98,6 +98,11 @@ export interface SearchHit {
   score: number;
 }
 
+export interface TemplateSummary {
+  id: number;
+  title: string;
+}
+
 export const api = {
   login: (subject: string) => request<{ token: string }>("POST", "/api/auth/login", { subject }),
   me: (token?: string) => request<{ id: number }>("GET", "/api/auth/me", undefined, token),
@@ -151,6 +156,26 @@ export const api = {
     request<{ svg?: string; error?: string }>("POST", `/api/pages/${page}/diagrams/render`, {
       source,
     }),
+
+  /** Mẫu của không gian; máy chủ tự dựng bộ mẫu sinh viên nếu chưa có mẫu nào. */
+  templates: (workspace: number) =>
+    request<{ templates: TemplateSummary[] }>(
+      "GET",
+      `/api/workspaces/${workspace}/templates`,
+    ).then((r) => r.templates),
+  /** Tạo trang mới từ một mẫu; máy chủ sao chép cả cây và điền ngày, người tạo. */
+  instantiateTemplate: (template: number, parent?: number | null) =>
+    request<{ page: number; skipped: number; message: string }>(
+      "POST",
+      `/api/pages/${template}/instantiate`,
+      { parent: parent ?? null },
+    ),
+  markTemplate: (page: number, isTemplate: boolean) =>
+    request<{ page: number; is_template: boolean; marked: number }>(
+      "POST",
+      `/api/pages/${page}/template`,
+      { is_template: isTemplate },
+    ),
 
   blocks: (page: number) =>
     request<{ blocks: ServerBlock[] }>("GET", `/api/pages/${page}/content`).then(

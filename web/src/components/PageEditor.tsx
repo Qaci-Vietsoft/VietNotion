@@ -19,6 +19,7 @@ export function PageEditor({ page, title }: { page: number; title: string }) {
   const timer = useRef<number | undefined>(undefined);
   const [state, setState] = useState<SaveState>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Tải ảnh lên kho tệp của trang. Khối ảnh của BlockNote nhận lại chính tham chiếu đó, nên nội
@@ -143,9 +144,31 @@ export function PageEditor({ page, title }: { page: number; title: string }) {
           <button type="button" onClick={() => void download("pdf")}>
             Xuất PDF
           </button>
+          <button
+            type="button"
+            title="Biến cả cây trang này thành mẫu, dùng lại được ở “Từ mẫu”"
+            onClick={() => {
+              api
+                .markTemplate(page, true)
+                .then((result) =>
+                  setNote(`Đã đánh dấu ${result.marked} trang làm mẫu.`),
+                )
+                .catch((reason: Error) => setError(reason.message));
+            }}
+          >
+            Đánh dấu làm mẫu
+          </button>
         </div>
       </header>
       {error ? <p className="vn-error">{error}</p> : null}
+      {note ? (
+        <p className="vn-notice" role="status">
+          <span>{note}</span>
+          <button type="button" onClick={() => setNote(null)}>
+            Đóng
+          </button>
+        </p>
+      ) : null}
       <div className="vn-editor-shell">
         <EditorSurface editor={editor} className="vn-editor" />
       </div>

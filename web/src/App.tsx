@@ -5,6 +5,7 @@ import { PageEditor } from "./components/PageEditor";
 import { SearchBox } from "./components/SearchBox";
 import { Sidebar, buildTree, type TreeNode } from "./components/Sidebar";
 import { SignIn } from "./components/SignIn";
+import { TemplatePicker } from "./components/TemplatePicker";
 import { loadDiagramSettings } from "./editor/diagramRuntime";
 
 /**
@@ -17,6 +18,8 @@ export function App() {
   const [token, setToken] = useState<string | null>(storedToken());
   const [workspaces, setWorkspaces] = useState<Workspace[] | null>(null);
   const [workspace, setWorkspace] = useState<number | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [trash, setTrash] = useState<Array<{ id: number; title: string }>>([]);
   const [selected, setSelected] = useState<number | null>(null);
@@ -152,12 +155,32 @@ export function App() {
           </button>
         </p>
       ) : null}
+      {notice ? (
+        <p className="vn-notice" role="status">
+          <span>{notice}</span>
+          <button type="button" onClick={() => setNotice(null)}>
+            Đóng
+          </button>
+        </p>
+      ) : null}
+      {picking && workspace !== null ? (
+        <TemplatePicker
+          workspace={workspace}
+          onClose={() => setPicking(false)}
+          onCreated={(page, message) => {
+            setPicking(false);
+            setNotice(message);
+            void reload().then(() => setSelected(page));
+          }}
+        />
+      ) : null}
       <div className="vn-body">
         <Sidebar
           tree={tree}
           trash={trash}
           selected={selected}
           onSelect={setSelected}
+          onCreateFromTemplate={() => setPicking(true)}
           onCreateRoot={() => {
             const title = window.prompt("Tên trang mới", "Trang không tên");
             if (!title || workspace === null) return;

@@ -25,6 +25,7 @@ interface SidebarProps {
   onSelect: (page: number) => void;
   onCreateChild: (parent: number) => void;
   onCreateRoot: () => void;
+  onCreateFromTemplate: () => void;
   onTrash: (page: number) => void;
   onRestore: (page: number) => void;
   onMove: (page: number, parent: number | null) => void;
@@ -103,6 +104,9 @@ export function Sidebar(props: SidebarProps) {
         <h2>Trang</h2>
         <button type="button" onClick={props.onCreateRoot}>
           Trang mới
+        </button>
+        <button type="button" onClick={props.onCreateFromTemplate}>
+          Từ mẫu
         </button>
       </div>
       <ul
