@@ -267,3 +267,80 @@ async fn search_data_vietnamese_search__cung_truy_van_cung_tap_tai_lieu() {
     })
     .await;
 }
+
+/// Chỉ mục đọc trang qua đúng bộ chuyển khối → Markdown của bản xuất, nên chữ chỉ nằm trong
+/// thuộc tính khối (alt của ảnh, ngôn ngữ của khối mã) cũng tìm được, còn dấu cú pháp Markdown
+/// thì không thành từ khóa.
+#[tokio::test]
+async fn search_indexes_the_same_markdown_as_export() {
+    support::with_database(|db| async move {
+        let f = support::pages::Fixture::new(db).await;
+        let owner = f.login("chủ").await;
+        let workspace = f.workspace("Nhóm", &[1]).await;
+        let page = f.root_page(workspace, "Ghi chép", 1).await;
+        let other = f.root_page(workspace, "Trang khác", 1).await;
+
+        let (status, uploaded) = f
+            .send_bytes(
+                &format!("/api/pages/{page}/attachments"),
+                &owner,
+                &[("content-type", "image/png"), ("x-filename", "anh.png")],
+                vec![7u8; 64],
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{uploaded}");
+        let attachment = uploaded["id"].as_str().unwrap();
+        // Ảnh không có chữ nào trong `content`: alt chỉ nằm trong `props`.
+        f.block(
+            page,
+            &owner,
+            json!({"type": "image", "content": "", "props": {"attachment": attachment, "alt": "Sơ đồ kiến trúc hệ thống"}}),
+        )
+        .await;
+        f.block(
+            page,
+            &owner,
+            json!({"type": "code", "content": "main = print 1", "props": {"language": "haskell"}}),
+        )
+        .await;
+        f.block(
+            page,
+            &owner,
+            json!({"type": "todo", "content": "Nộp báo cáo thuế", "props": {"checked": true}}),
+        )
+        .await;
+        f.block(other, &owner, json!({"type": "divider", "content": "---"}))
+            .await;
+        f.block(
+            other,
+            &owner,
+            json!({"type": "heading", "content": "## Tổng quan", "props": {"level": 2}}),
+        )
+        .await;
+
+        let search = |query: &'static str| {
+            let token = owner.clone();
+            let f = &f;
+            async move {
+                let uri = format!("/api/workspaces/{workspace}/search?q={}", urlencode(query));
+                let (status, body) = f.get(&uri, &token).await;
+                assert_eq!(status, StatusCode::OK, "{body}");
+                body["results"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|hit| hit["page_id"].as_i64().unwrap())
+                    .collect::<Vec<i64>>()
+            }
+        };
+
+        assert_eq!(search("so do kien truc").await, vec![page], "alt của ảnh");
+        assert_eq!(search("haskell").await, vec![page], "ngôn ngữ của khối mã");
+        assert_eq!(search("nop bao cao thue").await, vec![page], "chữ trong việc cần làm");
+        assert_eq!(search("tổng quan").await, vec![other]);
+        // Dấu cú pháp và đường dẫn tệp không thành từ khóa.
+        assert!(search("api attachments").await.is_empty());
+        assert!(search("x").await.is_empty(), "dấu [x] của việc đã xong không phải chữ");
+    })
+    .await;
+}

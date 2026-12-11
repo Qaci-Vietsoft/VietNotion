@@ -50,15 +50,16 @@ impl Fixture {
                  (1,1,'Trang kín',false,1),
                  (1,2,'Trang cháu',true,1);
              INSERT INTO page_permissions VALUES (1,2,'viewer');
-             INSERT INTO page_blocks(page_id,content) VALUES
-                 (1,'# Giới thiệu'),
-                 (1,'Xem [Trang con](/pages/2) và [tài liệu khác](/pages/3).'),
-                 (1,'| Tên | Tuổi |'),
-                 (1,'| --- | --- |'),
-                 (1,'| Nguyễn Thị Hoà | 30 |'),
-                 (1,'![Sơ đồ](/tep/so-do.png)'),
-                 (2,'- Việc một'),
-                 (4,'Nội dung trang cháu.');",
+             -- Khối lưu đúng như trình soạn thảo web ghi: có kiểu, có thuộc tính.
+             INSERT INTO page_blocks(page_id,block_type,content,props) VALUES
+                 (1,'heading','# Giới thiệu','{\"level\":1}'),
+                 (1,'paragraph','Xem [Trang con](/pages/2) và [tài liệu khác](/pages/3).','{}'),
+                 (1,'table','| Tên | Tuổi |','{\"row\":0}'),
+                 (1,'table','| --- | --- |','{\"separator\":true}'),
+                 (1,'table','| Nguyễn Thị Hoà | 30 |','{\"row\":1}'),
+                 (1,'image','![Sơ đồ](/tep/so-do.png)','{}'),
+                 (2,'bulleted_list','- Việc một','{}'),
+                 (4,'paragraph','Nội dung trang cháu.','{}');",
         )
         .execute(&db)
         .await
@@ -269,6 +270,100 @@ async fn search_data_export__lien_ket_toi_trang_cung_ban_xuat() {
         let limited = limited["content"].as_str().unwrap();
         assert!(limited.contains("và tài liệu khác."), "{limited}");
         assert!(!limited.contains("/pages/3"), "{limited}");
+    })
+    .await;
+}
+
+/// Khối ghi **qua API** bằng kiểu và thuộc tính, nội dung trần không có dấu Markdown nào — đúng
+/// hình dạng mà bản xuất cũ biến hết thành đoạn văn. Bản xuất phải dựng lại đúng cấu trúc.
+#[tokio::test]
+async fn typed_blocks_written_through_the_api_export_with_real_structure() {
+    support::with_database(|db| async move {
+        let f = support::pages::Fixture::new(db).await;
+        let owner = f.login("chủ").await;
+        let workspace = f.workspace("Nhóm", &[1]).await;
+        let page = f.root_page(workspace, "Khối và định dạng", 1).await;
+        let blocks = [
+            json!({"type": "paragraph", "content": "Đoạn <mở> & đóng."}),
+            json!({"type": "heading", "content": "Tiêu đề cấp hai", "props": {"level": 2}}),
+            json!({"type": "bulleted_list", "content": "Gạch một"}),
+            json!({"type": "bulleted_list", "content": "Gạch hai"}),
+            json!({"type": "numbered_list", "content": "Số một"}),
+            json!({"type": "numbered_list", "content": "Số hai"}),
+            json!({"type": "todo", "content": "Việc đã xong", "props": {"checked": true}}),
+            json!({"type": "todo", "content": "Việc chưa làm", "props": {"checked": false}}),
+            json!({"type": "quote", "content": "Trích dẫn"}),
+            json!({"type": "callout", "content": "Cẩn thận", "props": {"level": "warning"}}),
+            json!({"type": "code", "content": "fn main() {\n    let a = 1 < 2;\n}", "props": {"language": "rust"}}),
+            json!({"type": "math", "content": "E = mc^2"}),
+            json!({"type": "divider", "content": ""}),
+            json!({"type": "table", "content": "| A | B |", "props": {"row": 0}}),
+            json!({"type": "table", "content": "| --- | --- |", "props": {"separator": true}}),
+            json!({"type": "table", "content": "| 1 | 2 |", "props": {"row": 1}}),
+        ];
+        for block in blocks {
+            f.block(page, &owner, block).await;
+        }
+        let toggle = f
+            .block(page, &owner, json!({"type": "toggle", "content": "Bấm để mở", "props": {"collapsed": true}}))
+            .await;
+        f.block(
+            page,
+            &owner,
+            json!({"type": "paragraph", "content": "Bên trong khối gấp", "parent_block_id": toggle}),
+        )
+        .await;
+
+        let get = |format: &'static str| {
+            let uri = format!("/api/pages/{page}/export/{format}");
+            let token = owner.clone();
+            let f = &f;
+            async move { f.ok("GET", &uri, &token, json!({})).await }
+        };
+
+        let markdown = get("markdown").await;
+        let markdown = markdown["content"].as_str().unwrap();
+        for expected in [
+            "## Tiêu đề cấp hai\n\n",
+            "- Gạch một\n- Gạch hai\n\n",
+            "1. Số một\n2. Số hai\n\n",
+            "- [x] Việc đã xong\n- [ ] Việc chưa làm\n\n",
+            "> Trích dẫn\n\n",
+            "> [!WARNING]\n> Cẩn thận\n\n",
+            "```rust\nfn main() {\n    let a = 1 < 2;\n}\n```\n\n",
+            "$$\nE = mc^2\n$$\n\n",
+            "\n---\n",
+            "| A | B |\n| --- | --- |\n| 1 | 2 |\n\n",
+            "<details><summary>Bấm để mở</summary>\n\nBên trong khối gấp\n\n</details>",
+        ] {
+            assert!(markdown.contains(expected), "thiếu {expected:?} trong:\n{markdown}");
+        }
+
+        let html = get("html").await;
+        let html = html["content"].as_str().unwrap();
+        for expected in [
+            "<p>Đoạn &lt;mở&gt; &amp; đóng.</p>",
+            "<h2>Tiêu đề cấp hai</h2>",
+            "<ul>\n<li>Gạch một</li>\n<li>Gạch hai</li>\n</ul>",
+            "<ol>\n<li>Số một</li>\n<li>Số hai</li>\n</ol>",
+            "<input type=\"checkbox\" disabled checked> Việc đã xong",
+            "<input type=\"checkbox\" disabled> Việc chưa làm",
+            "<blockquote><p>Trích dẫn</p></blockquote>",
+            "<aside class=\"callout callout-warning\">",
+            "<pre><code class=\"language-rust\">fn main() {\n    let a = 1 &lt; 2;\n}</code></pre>",
+            "<hr>",
+            "<table>\n<tr><th>A</th><th>B</th></tr>\n<tr><td>1</td><td>2</td></tr>\n</table>",
+            "<details><summary>Bấm để mở</summary>\n<p>Bên trong khối gấp</p>\n</details>",
+        ] {
+            assert!(html.contains(expected), "thiếu {expected:?} trong:\n{html}");
+        }
+        assert!(!html.contains("<p>Tiêu đề cấp hai</p>"), "{html}");
+
+        let pdf = get("pdf").await;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(pdf["content_base64"].as_str().unwrap())
+            .unwrap();
+        assert!(bytes.starts_with(b"%PDF"));
     })
     .await;
 }

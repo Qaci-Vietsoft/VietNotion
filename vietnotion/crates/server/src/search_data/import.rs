@@ -213,11 +213,23 @@ pub fn parse_notion(bytes: &[u8]) -> Result<Parsed, ArchiveError> {
 }
 
 /// Tách một tệp Markdown thành từng khối, bỏ dòng tiêu đề đã dùng làm tên trang.
+///
+/// Mỗi dòng không trống là một khối, trừ khối mã (```` ``` ````) và công thức (`$$`) nhiều dòng:
+/// cả rào được giữ chung một khối để [`markdown_line_block`] nhận ra.
 fn markdown_blocks(text: &str, skip_first_heading: bool) -> Vec<String> {
     let mut blocks = Vec::new();
     let mut skipped_heading = !skip_first_heading;
+    let mut fence: Option<(&str, Vec<&str>)> = None;
     for line in text.lines() {
         let line = line.trim_end();
+        if let Some((marker, lines)) = fence.as_mut() {
+            lines.push(line);
+            if line.trim() == *marker {
+                blocks.push(lines.join("\n"));
+                fence = None;
+            }
+            continue;
+        }
         if line.trim().is_empty() {
             continue;
         }
@@ -225,9 +237,89 @@ fn markdown_blocks(text: &str, skip_first_heading: bool) -> Vec<String> {
             skipped_heading = true;
             continue;
         }
+        if line.trim_start().starts_with("```") {
+            fence = Some(("```", vec![line]));
+            continue;
+        }
+        if line.trim() == "$$" {
+            fence = Some(("$$", vec![line]));
+            continue;
+        }
         blocks.push(line.to_string());
     }
+    // Rào không đóng: giữ nguyên các dòng, không mất chữ.
+    if let Some((_, lines)) = fence {
+        blocks.extend(lines.into_iter().map(str::to_string));
+    }
     blocks
+}
+
+/// **Phân tích Markdown đi vào**: một khối của tệp nhập → `(block_type, content, props)` để ghi.
+///
+/// Đây là nơi duy nhất còn đọc dấu Markdown để đoán loại khối, và chỉ dùng lúc nhập. Sau khi
+/// ghi, khối đọc ra qua `blocks::Block::from_stored` theo đúng `block_type`/`props`, như mọi khối
+/// khác. `content` giữ hình dạng mà trình soạn thảo web viết (`# Tiêu đề`, `- Mục`, `> Trích`),
+/// nên trang nhập vào mở trong trình soạn thảo cũng đúng.
+///
+/// Ảnh Markdown (`![a](url)`) giữ là đoạn văn: khối ảnh phải trỏ vào kho tệp, mà ảnh trong tệp
+/// nhập chưa được tải lên đó.
+pub fn markdown_line_block(block: &str) -> (&'static str, String, Value) {
+    let line = block.trim();
+    if let Some(rest) = line.strip_prefix("```") {
+        let (info, body) = rest.split_once('\n').unwrap_or((rest, ""));
+        let code = body
+            .strip_suffix("```")
+            .unwrap_or(body)
+            .trim_end_matches('\n');
+        let language = if info.trim().is_empty() {
+            "plain"
+        } else {
+            info.trim()
+        };
+        return ("code", code.to_string(), json!({"language": language}));
+    }
+    if let Some(inner) = line
+        .strip_prefix("$$")
+        .and_then(|rest| rest.strip_suffix("$$"))
+        .filter(|inner| !inner.trim().is_empty())
+    {
+        return ("math", inner.trim().to_string(), json!({}));
+    }
+    let hashes = line.chars().take_while(|c| *c == '#').count();
+    if (1..=6).contains(&hashes) && line[hashes..].starts_with(' ') {
+        return ("heading", line.to_string(), json!({"level": hashes}));
+    }
+    for (marker, checked) in [("- [x] ", true), ("- [X] ", true), ("- [ ] ", false)] {
+        if let Some(text) = line.strip_prefix(marker) {
+            return ("todo", format!("- {text}"), json!({"checked": checked}));
+        }
+    }
+    if line == "---" || line == "***" || line == "___" {
+        return ("divider", "---".to_string(), json!({}));
+    }
+    for marker in ["- ", "* ", "+ "] {
+        if let Some(text) = line.strip_prefix(marker) {
+            return ("bulleted_list", format!("- {text}"), json!({}));
+        }
+    }
+    let digits = line.chars().take_while(char::is_ascii_digit).count();
+    if digits > 0 {
+        if let Some(text) = line[digits..].strip_prefix(". ") {
+            let index: u64 = line[..digits].parse().unwrap_or(1);
+            return (
+                "numbered_list",
+                format!("- {text}"),
+                json!({"index": index}),
+            );
+        }
+    }
+    if line.starts_with('>') {
+        return ("quote", line.to_string(), json!({}));
+    }
+    if line.starts_with('|') && line.ends_with('|') && line.len() > 1 {
+        return ("table", line.to_string(), json!({}));
+    }
+    ("paragraph", block.to_string(), json!({}))
 }
 
 pub fn parse_markdown(bytes: &[u8], source_name: &str) -> Parsed {
@@ -729,13 +821,26 @@ async fn apply(
         };
         created.push(id);
         if !page.blocks.is_empty() {
+            // Ghi khối **có kiểu**: bản xuất và tìm kiếm đọc theo `block_type`/`props`, không
+            // đoán lại từ chữ.
+            let (mut types, mut contents, mut props) = (Vec::new(), Vec::new(), Vec::new());
+            for block in &page.blocks {
+                let (block_type, content, block_props) = markdown_line_block(block);
+                types.push(block_type.to_string());
+                contents.push(content);
+                props.push(block_props);
+            }
             sqlx::query(
-                "INSERT INTO page_blocks (page_id, content)
-                 SELECT $1, line FROM unnest($2::text[]) WITH ORDINALITY AS t(line, ord)
-                 ORDER BY ord",
+                "INSERT INTO page_blocks (page_id, block_type, content, props, position)
+                 SELECT $1, t.block_type, t.content, t.props, t.ord - 1
+                   FROM unnest($2::text[], $3::text[], $4::jsonb[])
+                        WITH ORDINALITY AS t(block_type, content, props, ord)
+                 ORDER BY t.ord",
             )
             .bind(id)
-            .bind(&page.blocks)
+            .bind(&types)
+            .bind(&contents)
+            .bind(&props)
             .execute(&pool)
             .await?;
         }
@@ -937,5 +1042,55 @@ mod tests {
         assert_eq!(heading_level(Some("Heading2")), Some(2));
         assert_eq!(heading_level(Some("Normal")), None);
         assert_eq!(heading_level(None), None);
+    }
+
+    #[test]
+    fn incoming_markdown_lines_become_typed_blocks() {
+        assert_eq!(
+            markdown_line_block("## Mục tiêu"),
+            ("heading", "## Mục tiêu".to_string(), json!({"level": 2}))
+        );
+        assert_eq!(
+            markdown_line_block("- [x] Đã gửi"),
+            ("todo", "- Đã gửi".to_string(), json!({"checked": true}))
+        );
+        assert_eq!(
+            markdown_line_block("3. Bước ba"),
+            (
+                "numbered_list",
+                "- Bước ba".to_string(),
+                json!({"index": 3})
+            )
+        );
+        assert_eq!(markdown_line_block("---").0, "divider");
+        assert_eq!(markdown_line_block("> Trích").0, "quote");
+        assert_eq!(markdown_line_block("| a | b |").0, "table");
+        assert_eq!(
+            markdown_line_block("![ảnh](https://x/y.png)").0,
+            "paragraph"
+        );
+        assert_eq!(markdown_line_block("#hashtag").0, "paragraph");
+    }
+
+    #[test]
+    fn fenced_code_and_display_math_stay_one_block() {
+        let blocks = markdown_blocks(
+            "# Tên\n\n```rust\nfn main() {\n\n}\n```\n$$\nE = mc^2\n$$\nSau.",
+            true,
+        );
+        assert_eq!(blocks.len(), 3, "{blocks:?}");
+        assert_eq!(
+            markdown_line_block(&blocks[0]),
+            (
+                "code",
+                "fn main() {\n\n}".to_string(),
+                json!({"language": "rust"})
+            )
+        );
+        assert_eq!(
+            markdown_line_block(&blocks[1]),
+            ("math", "E = mc^2".to_string(), json!({}))
+        );
+        assert_eq!(blocks[2], "Sau.");
     }
 }

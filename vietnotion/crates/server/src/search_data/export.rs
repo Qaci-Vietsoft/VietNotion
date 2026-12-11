@@ -24,7 +24,9 @@ use serde_json::{json, Value};
 use sqlx::PgConnection;
 
 use crate::permissions::{authorize, PageRole};
-use crate::search_data::blocks::{escape_html, Block};
+use crate::search_data::blocks::{
+    self, blocks_json_sql, escape_html, safe_url, tree, Block, Group, Node, StoredBlock,
+};
 use crate::{ApiError, AppState};
 
 /// Phông nhúng vào PDF, đi kèm mã nguồn nên bản xuất không phụ thuộc phông của máy nào.
@@ -72,7 +74,7 @@ struct ExportPage {
     id: i64,
     depth: usize,
     title: String,
-    blocks: Vec<Block>,
+    blocks: Vec<Node>,
 }
 
 /// Cả bản xuất, kèm số trang đã bị loại vì ngoài quyền.
@@ -89,12 +91,13 @@ struct TreeRow {
     title: String,
     /// Kết luận của `effective_role` cho đúng người đang xuất.
     visible: bool,
-    blocks: Vec<String>,
+    /// Khối của trang **kèm kiểu và thuộc tính**, đã sắp theo `(position, id)`.
+    blocks: sqlx::types::Json<Vec<StoredBlock>>,
 }
 
 /// Gom cây trang, **lọc quyền từng trang** bằng hàm kiểm quyền dùng chung.
 async fn collect(db: &mut PgConnection, root: i64, user: i64) -> Result<Export, ApiError> {
-    let rows: Vec<TreeRow> = sqlx::query_as(
+    let rows: Vec<TreeRow> = sqlx::query_as(&format!(
         "WITH RECURSIVE tree AS (
              SELECT id, parent_id, title, 0 AS depth FROM pages WHERE id = $1
              UNION ALL
@@ -104,10 +107,11 @@ async fn collect(db: &mut PgConnection, root: i64, user: i64) -> Result<Export, 
          )
          SELECT t.id, t.parent_id, t.title,
                 effective_role(t.id, $2) IS NOT NULL AS visible,
-                ARRAY(SELECT b.content FROM page_blocks b
-                       WHERE b.page_id = t.id ORDER BY b.id) AS blocks
+                CASE WHEN effective_role(t.id, $2) IS NOT NULL
+                     THEN {} ELSE '[]'::jsonb END AS blocks
            FROM tree t ORDER BY t.id",
-    )
+        blocks_json_sql("t.id")
+    ))
     .bind(root)
     .bind(user)
     .bind(MAX_DEPTH)
@@ -141,7 +145,7 @@ async fn collect(db: &mut PgConnection, root: i64, user: i64) -> Result<Export, 
             id: row.id,
             depth,
             title: row.title.clone(),
-            blocks: row.blocks.iter().map(|block| Block::parse(block)).collect(),
+            blocks: tree(&row.blocks),
         });
     }
 
@@ -196,8 +200,10 @@ fn to_markdown(export: &Export, included: &HashSet<i64>) -> String {
     for page in &export.pages {
         let level = "#".repeat((page.depth + 1).min(6));
         out.push_str(&format!("{level} {} {{#page-{}}}\n\n", page.title, page.id));
-        for block in &page.blocks {
-            out.push_str(&rewrite_links(&block.to_markdown(), included));
+        // Đúng bộ chuyển khối → Markdown mà tìm kiếm dùng.
+        let body = blocks::markdown(&page.blocks, &|text| rewrite_links(text, included));
+        if !body.is_empty() {
+            out.push_str(&body);
             out.push_str("\n\n");
         }
     }
@@ -215,50 +221,176 @@ fn to_html(export: &Export, included: &HashSet<i64>) -> String {
             page.id,
             escape_html(&page.title)
         ));
-        let mut table_open = false;
-        for block in &page.blocks {
-            if !matches!(block, Block::TableRow(_) | Block::TableSeparator(_)) && table_open {
-                out.push_str("</table>\n");
-                table_open = false;
-            }
-            match block {
-                Block::Heading { level, text } => out.push_str(&format!(
-                    "<h{0}>{1}</h{0}>\n",
-                    (level + page.depth).min(6),
-                    inline_html(text, included)
-                )),
-                Block::ListItem(text) => out.push_str(&format!(
-                    "<ul><li>{}</li></ul>\n",
-                    inline_html(text, included)
-                )),
-                Block::TableSeparator(_) => {}
-                Block::TableRow(cells) => {
-                    if !table_open {
-                        out.push_str("<table>\n");
-                        table_open = true;
-                    }
-                    out.push_str("<tr>");
-                    for cell in cells {
-                        out.push_str(&format!("<td>{}</td>", inline_html(cell, included)));
-                    }
-                    out.push_str("</tr>\n");
-                }
-                Block::Image { alt, source } => out.push_str(&format!(
-                    "<img src=\"{}\" alt=\"{}\">\n",
-                    escape_html(source),
-                    escape_html(alt)
-                )),
-                Block::Paragraph(text) => {
-                    out.push_str(&format!("<p>{}</p>\n", inline_html(text, included)))
-                }
-            }
-        }
-        if table_open {
-            out.push_str("</table>\n");
-        }
+        nodes_html(&mut out, &page.blocks, included);
     }
     out.push_str("</body>\n</html>\n");
     out
+}
+
+fn group_open(group: Group) -> &'static str {
+    match group {
+        Group::None => "",
+        Group::Bulleted => "<ul>\n",
+        Group::Numbered => "<ol>\n",
+        Group::Table => "<table>\n",
+    }
+}
+
+fn group_close(group: Group) -> &'static str {
+    match group {
+        Group::None => "",
+        Group::Bulleted => "</ul>\n",
+        Group::Numbered => "</ol>\n",
+        Group::Table => "</table>\n",
+    }
+}
+
+/// Một dãy khối anh em thành HTML: mục danh sách liền nhau chung một `<ul>`/`<ol>`, hàng bảng
+/// liền nhau chung một `<table>`; khối con nằm trong `<li>` hoặc trong `<details>` của cha.
+fn nodes_html(out: &mut String, nodes: &[Node], included: &HashSet<i64>) {
+    let numbers = blocks::numbering(nodes);
+    let mut group = Group::None;
+    for (index, (node, number)) in nodes.iter().zip(numbers).enumerate() {
+        let wanted = node.block.group();
+        if wanted != group {
+            out.push_str(group_close(group));
+            if wanted == Group::Numbered && number > 1 {
+                out.push_str(&format!("<ol start=\"{number}\">\n"));
+            } else {
+                out.push_str(group_open(wanted));
+            }
+            group = wanted;
+        }
+        // Hàng bảng đứng ngay trên hàng gạch là hàng tiêu đề.
+        let header = matches!(
+            nodes.get(index + 1).map(|next| &next.block),
+            Some(Block::TableSeparator(_))
+        );
+        let (open, close) = block_html(&node.block, header, included);
+        out.push_str(&open);
+        if !node.children.is_empty() {
+            if wanted != Group::None || matches!(node.block, Block::Toggle { .. }) {
+                out.push('\n');
+            }
+            nodes_html(out, &node.children, included);
+        }
+        out.push_str(&close);
+    }
+    out.push_str(group_close(group));
+}
+
+/// Một khối thành HTML thật: thẻ đúng nghĩa cho từng loại, chữ đã thoát ký tự. Trả về phần mở
+/// và phần đóng, để khối con (nếu có) nằm giữa.
+///
+/// Thẻ bao của danh sách và bảng do [`nodes_html`] lo, nên ở đây chỉ có `li` và `tr`.
+fn block_html(block: &Block, header: bool, included: &HashSet<i64>) -> (String, String) {
+    let inline = |text: &str| inline_html(text, included);
+    let whole = |html: String| (html, String::new());
+    match block {
+        Block::Paragraph(text) => whole(format!("<p>{}</p>\n", inline(text))),
+        Block::Heading { level, text } => whole(format!("<h{level}>{}</h{level}>\n", inline(text))),
+        Block::BulletedList(text) | Block::NumberedList { text, .. } => {
+            (format!("<li>{}", inline(text)), "</li>\n".into())
+        }
+        Block::Todo { checked, text } => {
+            let checked = if *checked { " checked" } else { "" };
+            (
+                format!(
+                    "<li class=\"todo\"><input type=\"checkbox\" disabled{checked}> {}",
+                    inline(text)
+                ),
+                "</li>\n".into(),
+            )
+        }
+        Block::Toggle { collapsed, text } => {
+            let open = if *collapsed { "" } else { " open" };
+            (
+                format!("<details{open}><summary>{}</summary>", inline(text)),
+                "</details>\n".into(),
+            )
+        }
+        Block::Quote(text) => whole(format!(
+            "<blockquote><p>{}</p></blockquote>\n",
+            inline(text)
+        )),
+        // Mã nguồn không qua bước viết lại liên kết: trong mã, `[a](b)` là mã, không phải liên kết.
+        Block::Code { language, text } => whole(format!(
+            "<pre><code class=\"language-{}\">{}</code></pre>\n",
+            escape_html(language),
+            escape_html(text)
+        )),
+        Block::Divider => whole("<hr>\n".to_string()),
+        Block::Image {
+            alt,
+            source,
+            caption,
+            extracted,
+        } => {
+            let image = format!(
+                "<img src=\"{}\" alt=\"{}\">",
+                escape_html(safe_url(source)),
+                escape_html(alt)
+            );
+            let mut html = if caption.is_empty() {
+                format!("{image}\n")
+            } else {
+                format!(
+                    "<figure>{image}<figcaption>{}</figcaption></figure>\n",
+                    escape_html(caption)
+                )
+            };
+            push_extracted(&mut html, extracted);
+            whole(html)
+        }
+        Block::TableRow(cells) => {
+            let tag = if header { "th" } else { "td" };
+            let mut row = String::from("<tr>");
+            for cell in cells {
+                row.push_str(&format!("<{tag}>{}</{tag}>", inline(cell)));
+            }
+            row.push_str("</tr>\n");
+            whole(row)
+        }
+        // Hàng gạch ngang chỉ có nghĩa trong Markdown; trong HTML nó không thành hàng nào.
+        Block::TableSeparator(_) => whole(String::new()),
+        Block::Math(latex) => whole(format!(
+            "<div class=\"math\">$${}$$</div>\n",
+            escape_html(latex)
+        )),
+        Block::Callout { level, text } => whole(format!(
+            "<aside class=\"callout callout-{}\"><p>{}</p></aside>\n",
+            escape_html(level),
+            inline(text)
+        )),
+        Block::Embed { label, source } => whole(format!(
+            "<p class=\"embed\"><a href=\"{}\">{}</a></p>\n",
+            escape_html(safe_url(source)),
+            escape_html(label)
+        )),
+        Block::Attachment {
+            name,
+            source,
+            extracted,
+        } => {
+            let mut html = format!(
+                "<p class=\"attachment\"><a href=\"{}\">{}</a></p>\n",
+                escape_html(safe_url(source)),
+                escape_html(name)
+            );
+            push_extracted(&mut html, extracted);
+            whole(html)
+        }
+    }
+}
+
+/// Chữ lấy từ bên trong ảnh/tệp (xem [`blocks::media_text`]), nếu có.
+fn push_extracted(html: &mut String, extracted: &Option<String>) {
+    if let Some(text) = extracted.as_deref().filter(|text| !text.trim().is_empty()) {
+        html.push_str(&format!(
+            "<p class=\"extracted\">{}</p>\n",
+            escape_html(text.trim())
+        ));
+    }
 }
 
 /// Chữ trong một khối khi đưa vào HTML: thoát ký tự trước, rồi mới dựng thẻ `a` cho liên kết
@@ -287,30 +419,76 @@ fn inline_html(text: &str, included: &HashSet<i64>) -> String {
     out
 }
 
+/// Một dòng của tệp PDF: chữ, cỡ chữ và độ thụt.
+#[derive(Debug, Clone, PartialEq)]
+struct PdfLine {
+    text: String,
+    size: f32,
+    indent: usize,
+}
+
+const BODY_SIZE: f32 = 11.0;
+
+/// Cỡ chữ của tiêu đề theo cấp: tiêu đề to hơn hẳn chữ thường, cấp càng cao càng to.
+fn heading_size(level: usize) -> f32 {
+    match level {
+        1 => 20.0,
+        2 => 16.0,
+        3 => 14.0,
+        _ => 12.5,
+    }
+}
+
 /// Mọi dòng chữ của bản xuất, theo đúng thứ tự, để đưa vào PDF.
-fn pdf_lines(export: &Export, included: &HashSet<i64>) -> Vec<String> {
+fn pdf_lines(export: &Export, included: &HashSet<i64>) -> Vec<PdfLine> {
     let mut lines = Vec::new();
     for page in &export.pages {
-        lines.push(format!("{} {}", "#".repeat(page.depth + 1), page.title));
-        for block in &page.blocks {
-            // Liên kết nội bộ trong PDF hiện ra dưới dạng chữ kèm tên phần, vì tệp PDF không
-            // dùng neo `#page-<id>` như Markdown và HTML.
-            lines.push(rewrite_links(&block.plain_text(), included));
-        }
-        lines.push(String::new());
+        lines.push(PdfLine {
+            text: page.title.clone(),
+            size: heading_size(page.depth + 1),
+            indent: 0,
+        });
+        nodes_pdf(&mut lines, &page.blocks, 0, included);
+        lines.push(PdfLine {
+            text: String::new(),
+            size: BODY_SIZE,
+            indent: 0,
+        });
     }
     lines
+}
+
+fn nodes_pdf(lines: &mut Vec<PdfLine>, nodes: &[Node], indent: usize, included: &HashSet<i64>) {
+    for (node, number) in nodes.iter().zip(blocks::numbering(nodes)) {
+        let size = match node.block {
+            Block::Heading { level, .. } => heading_size(level),
+            _ => BODY_SIZE,
+        };
+        // Liên kết nội bộ trong PDF hiện ra dưới dạng chữ, vì tệp PDF không dùng neo
+        // `#page-<id>` như Markdown và HTML.
+        let text = node
+            .block
+            .plain_text(number, &|text| rewrite_links(text, included));
+        // Khối mã và công thức nhiều dòng: mỗi dòng là một dòng chữ trong tệp PDF.
+        lines.extend(text.split('\n').map(|line| PdfLine {
+            text: line.to_string(),
+            size,
+            indent,
+        }));
+        nodes_pdf(lines, &node.children, indent + 1, included);
+    }
 }
 
 /// Dựng tệp PDF có nhúng phông tiếng Việt.
 ///
 /// Hàm đồng bộ: `printpdf` dùng `Rc` nên không được giữ giá trị của nó qua một `await` nào.
-fn render_pdf(title: &str, lines: &[String]) -> Result<Vec<u8>, ApiError> {
+fn render_pdf(title: &str, lines: &[PdfLine]) -> Result<Vec<u8>, ApiError> {
     const WIDTH: f32 = 210.0;
     const HEIGHT: f32 = 297.0;
     const MARGIN: f32 = 20.0;
-    const LINE_HEIGHT: f32 = 6.0;
-    const FONT_SIZE: f32 = 11.0;
+    const INDENT: f32 = 6.0;
+    /// Một điểm chữ tính ra milimét, để khoảng dòng giãn theo cỡ chữ.
+    const PT_TO_MM: f32 = 0.3528;
 
     let (document, page, layer) =
         PdfDocument::new(title, Mm(WIDTH), Mm(HEIGHT), "Nội dung".to_string());
@@ -320,16 +498,18 @@ fn render_pdf(title: &str, lines: &[String]) -> Result<Vec<u8>, ApiError> {
     let mut current = document.get_page(page).get_layer(layer);
     let mut cursor = HEIGHT - MARGIN;
     for line in lines {
-        if cursor < MARGIN {
+        let height = line.size * PT_TO_MM * 1.5;
+        if cursor - height < MARGIN {
             let (next_page, next_layer) =
                 document.add_page(Mm(WIDTH), Mm(HEIGHT), "Nội dung".to_string());
             current = document.get_page(next_page).get_layer(next_layer);
             cursor = HEIGHT - MARGIN;
         }
-        if !line.is_empty() {
-            current.use_text(line, FONT_SIZE, Mm(MARGIN), Mm(cursor), &font);
+        cursor -= height;
+        if !line.text.is_empty() {
+            let x = MARGIN + INDENT * line.indent as f32;
+            current.use_text(&line.text, line.size, Mm(x), Mm(cursor), &font);
         }
-        cursor -= LINE_HEIGHT;
     }
     document.save_to_bytes().map_err(|_| ApiError::InvalidInput)
 }
@@ -378,7 +558,19 @@ async fn export(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
+    fn stored(id: i64, block_type: &str, content: &str, props: Value) -> StoredBlock {
+        StoredBlock {
+            id,
+            parent_block_id: None,
+            block_type: block_type.into(),
+            content: content.into(),
+            props,
+        }
+    }
+
+    /// Khối dựng như cơ sở dữ liệu giữ: kiểu và thuộc tính, không phải chữ đã đánh dấu sẵn.
     fn sample() -> (Export, HashSet<i64>) {
         let export = Export {
             pages: vec![
@@ -386,19 +578,30 @@ mod tests {
                     id: 1,
                     depth: 0,
                     title: "Trang A".into(),
-                    blocks: vec![Block::parse(
-                        "Xem [Trang B](/pages/2) và [Trang kín](/pages/9).",
-                    )],
+                    blocks: tree(&[
+                        stored(
+                            1,
+                            "paragraph",
+                            "Xem [Trang B](/pages/2) và [Trang kín](/pages/9).",
+                            json!({}),
+                        ),
+                        stored(2, "heading", "Mục tiêu", json!({"level": 2})),
+                        stored(3, "todo", "Việc đã xong", json!({"checked": true})),
+                        stored(4, "todo", "Việc <chưa> làm", json!({"checked": false})),
+                        stored(5, "numbered_list", "Một", json!({})),
+                        stored(6, "numbered_list", "Hai", json!({})),
+                        stored(7, "code", "if a < b {}", json!({"language": "rust"})),
+                    ]),
                 },
                 ExportPage {
                     id: 2,
                     depth: 1,
                     title: "Trang B".into(),
-                    blocks: vec![
-                        Block::parse("| Tên | Tuổi |"),
-                        Block::parse("| --- | --- |"),
-                        Block::parse("![Sơ đồ](/tep/so-do.png)"),
-                    ],
+                    blocks: tree(&[
+                        stored(8, "table", "| Tên | Tuổi |", json!({"row": 0})),
+                        stored(9, "table", "| --- | --- |", json!({"separator": true})),
+                        stored(10, "image", "![Sơ đồ](/tep/so-do.png)", json!({})),
+                    ]),
                 },
             ],
             excluded_pages: 1,
@@ -438,8 +641,24 @@ mod tests {
         let html = to_html(&export, &included);
         assert!(html.contains("<h2 id=\"page-2\">Trang B</h2>"), "{html}");
         assert!(html.contains("<a href=\"#page-2\">Trang B</a>"), "{html}");
+        assert!(html.contains("<h2>Mục tiêu</h2>"), "{html}");
         assert!(
-            html.contains("<table>\n<tr><td>Tên</td><td>Tuổi</td></tr>\n</table>"),
+            html.contains(
+                "<ul>\n<li class=\"todo\"><input type=\"checkbox\" disabled checked> Việc đã xong</li>\n\
+                 <li class=\"todo\"><input type=\"checkbox\" disabled> Việc &lt;chưa&gt; làm</li>\n</ul>"
+            ),
+            "{html}"
+        );
+        assert!(
+            html.contains("<ol>\n<li>Một</li>\n<li>Hai</li>\n</ol>"),
+            "{html}"
+        );
+        assert!(
+            html.contains("<pre><code class=\"language-rust\">if a &lt; b {}</code></pre>"),
+            "{html}"
+        );
+        assert!(
+            html.contains("<table>\n<tr><th>Tên</th><th>Tuổi</th></tr>\n</table>"),
             "{html}"
         );
     }
@@ -450,17 +669,46 @@ mod tests {
         let markdown = to_markdown(&export, &included);
         assert!(markdown.contains("# Trang A {#page-1}"), "{markdown}");
         assert!(markdown.contains("## Trang B {#page-2}"), "{markdown}");
+        assert!(
+            markdown.contains(
+                "## Mục tiêu\n\n- [x] Việc đã xong\n- [ ] Việc <chưa> làm\n\n1. Một\n2. Hai"
+            ),
+            "{markdown}"
+        );
+        assert!(markdown.contains("```rust\nif a < b {}\n```"), "{markdown}");
     }
 
     #[test]
     fn pdf_lines_keep_tables_and_images_as_readable_text() {
         let (export, included) = sample();
         let lines = pdf_lines(&export, &included);
-        assert!(lines.iter().any(|line| line == "Tên | Tuổi"), "{lines:?}");
-        assert_eq!(
-            Block::parse("![Sơ đồ](/tep/so-do.png)").plain_text(),
-            "[ảnh: Sơ đồ — /tep/so-do.png]"
+        let texts: Vec<&str> = lines.iter().map(|line| line.text.as_str()).collect();
+        assert!(texts.contains(&"Tên | Tuổi"), "{texts:?}");
+        assert!(
+            texts.contains(&"[ảnh: Sơ đồ — /tep/so-do.png]"),
+            "{texts:?}"
         );
+    }
+
+    #[test]
+    fn pdf_lines_set_headings_apart_and_mark_todos() {
+        let (export, included) = sample();
+        let lines = pdf_lines(&export, &included);
+        let line = |text: &str| {
+            lines
+                .iter()
+                .find(|line| line.text == text)
+                .unwrap_or_else(|| panic!("thiếu {text}: {lines:?}"))
+        };
+        assert!(line("Mục tiêu").size > line("☑ Việc đã xong").size);
+        assert!(line("Trang A").size > line("Mục tiêu").size);
+        assert_eq!(line("☐ Việc <chưa> làm").size, BODY_SIZE);
+        assert!(lines.iter().any(|line| line.text == "1. Một"));
+        // Dấu ô vuông và dấu chấm đầu dòng có hình trong phông nhúng, không thành ô trống.
+        let face = ttf_parser::Face::parse(VIETNAMESE_FONT, 0).unwrap();
+        for symbol in ['☑', '☐', '•', '▸', '│', '─'] {
+            assert!(face.glyph_index(symbol).is_some(), "phông thiếu {symbol}");
+        }
     }
 
     #[test]
