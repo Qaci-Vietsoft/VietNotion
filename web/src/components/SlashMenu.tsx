@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+
 import type { SuggestionMenuProps } from "@blocknote/react";
 
 import type { SlashCommand } from "../editor/slashCommands";
@@ -21,6 +23,17 @@ export function SlashMenu({
   selectedIndex,
   onItemClick,
 }: SuggestionMenuProps<SlashCommand>) {
+  const box = useRef<HTMLDivElement>(null);
+
+  // Danh sách cao hơn khung nên mục đang chọn có thể nằm ngoài tầm nhìn. Không kéo nó vào thì
+  // bấm mũi tên trông như không có tác dụng và người dùng phải tự lăn chuột.
+  useEffect(() => {
+    if (selectedIndex === undefined) return;
+    box.current
+      ?.querySelector(`#bn-suggestion-menu-item-${selectedIndex}`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [selectedIndex]);
+
   // Không khớp lệnh nào: đóng hẳn, chữ người dùng gõ vẫn là văn bản thường.
   if (items.length === 0) return null;
 
@@ -34,7 +47,7 @@ export function SlashMenu({
   });
 
   return (
-    <div className="vn-slash-menu" id="bn-suggestion-menu" role="listbox">
+    <div className="vn-slash-menu" id="bn-suggestion-menu" role="listbox" ref={box}>
       {rows.map((row) => (
         <div className="vn-slash-group" key={row.group}>
           {row.group ? <div className="vn-slash-group-label">{row.group}</div> : null}
