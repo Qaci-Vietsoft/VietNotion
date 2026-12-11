@@ -98,6 +98,19 @@ export interface SearchHit {
   score: number;
 }
 
+/** Một trang được nhắc tới ở chỗ khác: chỉ cần định danh và tiêu đề hiện hành. */
+export interface PageRef {
+  id: number;
+  title: string;
+}
+
+export interface LinkTarget {
+  target_id: number;
+  title: string;
+  deleted: boolean;
+  openable: boolean;
+}
+
 export interface TemplateSummary {
   id: number;
   title: string;
@@ -156,6 +169,18 @@ export const api = {
     request<{ svg?: string; error?: string }>("POST", `/api/pages/${page}/diagrams/render`, {
       source,
     }),
+
+  /** Liên kết đi ra từ một trang, kèm tiêu đề hiện hành của trang đích. */
+  outgoingLinks: (page: number) =>
+    request<{ links: LinkTarget[] }>("GET", `/api/pages/${page}/links`).then((r) => r.links),
+  /** Trang nào trỏ tới trang này; máy chủ đã lọc theo quyền xem của người đang xem. */
+  backlinks: (page: number) => request<PageRef[]>("GET", `/api/pages/${page}/backlinks`),
+  createLink: (page: number, target: number) =>
+    request<{ source_id: number; target_id: number; title: string }>(
+      "POST",
+      `/api/pages/${page}/links`,
+      { target },
+    ),
 
   /** Mẫu của không gian; máy chủ tự dựng bộ mẫu sinh viên nếu chưa có mẫu nào. */
   templates: (workspace: number) =>

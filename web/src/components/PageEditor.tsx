@@ -1,20 +1,32 @@
 import { useCreateBlockNote } from "@blocknote/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { api } from "../api";
+import { api, type PageRef } from "../api";
 import { editorOptions } from "../editor/createEditor";
 import { blocksToDoc, docToBlocks, type ServerBlock } from "../editor/serialize";
 import type { VietNotionPartialBlock } from "../editor/schema";
 import { setDiagramPage } from "../editor/diagramRuntime";
 import { savePage } from "../pageSync";
 import { EditorSurface } from "./EditorSurface";
+import { LinksPanel } from "./LinksPanel";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
 /** Khoảng chờ trước khi tự lưu, tính từ lần sửa cuối. */
 const AUTOSAVE_DELAY_MS = 900;
 
-export function PageEditor({ page, title }: { page: number; title: string }) {
+export function PageEditor({
+  page,
+  title,
+  pages,
+  onOpen,
+}: {
+  page: number;
+  title: string;
+  /** Mọi trang trong không gian, để chọn đích khi thêm liên kết. */
+  pages: PageRef[];
+  onOpen: (page: number) => void;
+}) {
   const saved = useRef<ServerBlock[]>([]);
   const timer = useRef<number | undefined>(undefined);
   const [state, setState] = useState<SaveState>("idle");
@@ -172,6 +184,7 @@ export function PageEditor({ page, title }: { page: number; title: string }) {
       <div className="vn-editor-shell">
         <EditorSurface editor={editor} className="vn-editor" />
       </div>
+      <LinksPanel page={page} pages={pages} onOpen={onOpen} />
     </section>
   );
 }

@@ -711,3 +711,73 @@ select {
   border-block-end: 1px solid var(--vn-border);
   font-size: 0.9rem;
 }
+
+/* Liên kết và liên kết ngược, nằm dưới trình soạn thảo. */
+.vn-links {
+  border-block-start: 1px solid var(--vn-border);
+  margin-block-start: 16px;
+  padding-block-start: 12px;
+}
+
+.vn-links-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vn-links-head h2 {
+  margin: 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--vn-muted);
+}
+
+.vn-links-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin-block-start: 8px;
+}
+
+.vn-links-grid h3 {
+  margin: 0 0 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.vn-links-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.vn-links-list button {
+  border: none;
+  background: none;
+  padding: 2px 0;
+  cursor: pointer;
+  text-align: start;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.vn-links-list button:disabled {
+  color: var(--vn-muted);
+  cursor: default;
+  text-decoration-style: dotted;
+}
+
+.vn-pick-search {
+  width: 100%;
+  margin-block-end: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--vn-border);
+  border-radius: 6px;
+  background: var(--vn-bg);
+  color: inherit;
+}

@@ -14,6 +14,14 @@ import { loadDiagramSettings } from "./editor/diagramRuntime";
  * Máy chủ không có đường "liệt kê mọi trang", chỉ có `GET /api/pages/:page/tree` cho một cây
  * con, nên cây bên trái được dựng từ danh sách trang ngoài cùng rồi lấy từng cây con.
  */
+/** Cây trang thành danh sách phẳng, để các màn hình phụ chọn một trang bất kỳ. */
+function flatten(nodes: TreeNode[]): Array<{ id: number; title: string }> {
+  return nodes.flatMap((node) => [
+    { id: node.id, title: node.title },
+    ...flatten(node.children),
+  ]);
+}
+
 export function App() {
   const [token, setToken] = useState<string | null>(storedToken());
   const [workspaces, setWorkspaces] = useState<Workspace[] | null>(null);
@@ -201,7 +209,13 @@ export function App() {
         />
         <main className="vn-main">
           {selected !== null ? (
-            <PageEditor key={selected} page={selected} title={selectedTitle ?? "Trang"} />
+            <PageEditor
+              key={selected}
+              page={selected}
+              title={selectedTitle ?? "Trang"}
+              pages={flatten(tree)}
+              onOpen={setSelected}
+            />
           ) : (
             <p className="vn-hint vn-empty">
               Chọn một trang bên trái, hoặc tạo trang mới. Trong trang, gõ <code>/</code> để mở
