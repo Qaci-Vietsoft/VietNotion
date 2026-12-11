@@ -37,6 +37,8 @@ pub struct AppState {
     fetcher: Arc<dyn pages::UrlFetcher>,
     /// Các tài liệu CRDT đang mở, dùng chung giữa kênh thời gian thực và các route HTTP.
     collab: Arc<collab::Registry>,
+    /// Bộ dựng PlantUML ở tiến trình riêng. Không cấu hình thì khối PlantUML hiện nguyên văn.
+    plantuml: Option<Arc<pages::PlantUmlRenderer>>,
 }
 
 impl AppState {
@@ -48,7 +50,18 @@ impl AppState {
             search: Arc::new(search_data::retrieval::SearchIndexes::default()),
             fetcher: Arc::new(pages::UnconfiguredFetcher),
             collab: Arc::new(collab::Registry::default()),
+            plantuml: None,
         }
+    }
+
+    /// Cắm bộ dựng PlantUML. Bài kiểm dùng một lệnh giả để không cần cài Java.
+    pub fn with_plantuml(mut self, renderer: Arc<pages::PlantUmlRenderer>) -> Self {
+        self.plantuml = Some(renderer);
+        self
+    }
+
+    pub(crate) fn plantuml(&self) -> Option<Arc<pages::PlantUmlRenderer>> {
+        self.plantuml.clone()
     }
 
     /// Thay bộ đi lấy địa chỉ ngoài (bài kiểm dùng bản giả, không ra mạng thật).
@@ -108,6 +121,10 @@ impl AppState {
             )))
         } else {
             state
+        };
+        let state = match pages::PlantUmlRenderer::from_env() {
+            Some(renderer) => state.with_plantuml(Arc::new(renderer)),
+            None => state,
         };
         match provider {
             Some(provider) => state.with_auth_provider(Arc::new(provider)),

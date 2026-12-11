@@ -13,7 +13,12 @@ use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use sqlx::PgPool;
 use tower::ServiceExt;
-use vietnotion_server::{app, auth::DevAuthProvider, pages::UrlFetcher, AppState};
+use vietnotion_server::{
+    app,
+    auth::DevAuthProvider,
+    pages::{PlantUmlRenderer, UrlFetcher},
+    AppState,
+};
 
 pub struct Fixture {
     pub router: Router,
@@ -22,19 +27,32 @@ pub struct Fixture {
 
 impl Fixture {
     pub async fn new(db: PgPool) -> Self {
-        Self::build(db, None).await
+        Self::build(db, None, None).await
     }
 
     pub async fn with_fetcher(db: PgPool, fetcher: Arc<dyn UrlFetcher>) -> Self {
-        Self::build(db, Some(fetcher)).await
+        Self::build(db, Some(fetcher), None).await
     }
 
-    async fn build(db: PgPool, fetcher: Option<Arc<dyn UrlFetcher>>) -> Self {
+    /// Bộ dựng PlantUML giả: bài kiểm chỉ ra một lệnh ngoài, không cần cài Java.
+    pub async fn with_plantuml(db: PgPool, renderer: Arc<PlantUmlRenderer>) -> Self {
+        Self::build(db, None, Some(renderer)).await
+    }
+
+    async fn build(
+        db: PgPool,
+        fetcher: Option<Arc<dyn UrlFetcher>>,
+        plantuml: Option<Arc<PlantUmlRenderer>>,
+    ) -> Self {
         let state = AppState::new(Some(db.clone())).with_auth_provider(Arc::new(
             DevAuthProvider::from_config(db.clone(), true).unwrap(),
         ));
         let state = match fetcher {
             Some(fetcher) => state.with_url_fetcher(fetcher),
+            None => state,
+        };
+        let state = match plantuml {
+            Some(renderer) => state.with_plantuml(renderer),
             None => state,
         };
         Self {

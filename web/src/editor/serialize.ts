@@ -22,6 +22,7 @@ import { parseInlineStyles, type StyledText } from "./markdown";
  * | `codeBlock`        | `code`          |
  * | `math`             | `math`          |
  * | `callout`          | `callout`       |
+ * | `diagram`          | `diagram`       |
  * | `image`            | `image`         |
  * | `divider`          | `divider`       |
  * | `table`            | `table` (mỗi hàng một khối) |
@@ -235,6 +236,16 @@ export function docToBlocks(document: EditorBlock[]): DraftBlock[] {
         blocks.push(withChildren({ type: "math", content: plainText(block.content), props: {} }));
         break;
       }
+      case "diagram": {
+        blocks.push(
+          withChildren({
+            type: "diagram",
+            content: plainText(block.content),
+            props: { engine: (props.engine as string) || "mermaid" },
+          }),
+        );
+        break;
+      }
       case "callout": {
         blocks.push(
           withChildren({
@@ -416,6 +427,20 @@ function convert(blocks: ServerBlock[]): EditorBlock[] {
         document.push(
           withChildren(block, {
             type: "math",
+            content: block.content ? [{ type: "text", text: block.content, styles: {} }] : [],
+          }),
+        );
+        index += 1;
+        break;
+      }
+      case "diagram": {
+        document.push(
+          withChildren(block, {
+            type: "diagram",
+            props: {
+              engine: (block.props?.engine as string) ?? "mermaid",
+              disabled: Boolean(block.props?.disabled),
+            },
             content: block.content ? [{ type: "text", text: block.content, styles: {} }] : [],
           }),
         );

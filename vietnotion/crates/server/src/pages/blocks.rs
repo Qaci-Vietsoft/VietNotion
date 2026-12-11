@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use sqlx::PgConnection;
 
-use super::{code, decode, math, Ctx, Ids, Trash};
+use super::{code, decode, diagram, math, Ctx, Ids, Trash};
 use crate::{permissions::PageRole, ApiError, AppState};
 
 /// Các kiểu khối đợt MVP. Trùng với ràng buộc `page_blocks_type_known` trong di trú 0004.
@@ -30,6 +30,7 @@ pub const BLOCK_TYPES: &[&str] = &[
     "callout",
     "math",
     "embed",
+    "diagram",
 ];
 
 /// Mức nhấn mạnh của khối callout: màu nền và biểu tượng đi kèm.
@@ -167,6 +168,28 @@ pub(crate) fn normalize(
                 }
             }
         }
+        "diagram" => {
+            let engine = props
+                .get("engine")
+                .and_then(Value::as_str)
+                .unwrap_or("mermaid")
+                .to_string();
+            props.insert("engine".into(), json!(engine));
+            match diagram::validate(&engine, content) {
+                Ok(checked) => {
+                    props.remove("error");
+                    props.insert("kind".into(), json!(checked.kind));
+                    props.insert("nodes".into(), json!(checked.nodes));
+                }
+                Err(message) => {
+                    // Sơ đồ sai cú pháp vẫn được lưu nguyên văn: lý do đi kèm để khối tự báo
+                    // lỗi, các khối khác của trang không bị ảnh hưởng.
+                    props.insert("error".into(), json!(message));
+                    props.remove("kind");
+                    props.remove("nodes");
+                }
+            }
+        }
         "image" if props.get("attachment").and_then(Value::as_str).is_none() => {
             return Err(ApiError::Rejected(
                 "Khối ảnh cần tham chiếu tới tệp trong kho tệp".into(),
@@ -267,8 +290,23 @@ pub(crate) async fn list(
     .bind(page.id)
     .fetch_all(ctx.db())
     .await?;
+    let plantuml_enabled = diagram::plantuml_enabled(ctx.db(), page.workspace).await?;
     ctx.commit().await?;
-    let blocks: Vec<Value> = rows.into_iter().map(render).collect();
+    let blocks: Vec<Value> = rows
+        .into_iter()
+        .map(render)
+        .map(|mut block| {
+            // Quản trị viên tắt PlantUML thì khối cũ không biến mất: nó được đánh dấu để máy
+            // khách hiện nguyên văn chữ thay vì dựng hình.
+            if !plantuml_enabled
+                && block["type"] == "diagram"
+                && diagram::engine_of(&block["props"]) == "plantuml"
+            {
+                block["props"]["disabled"] = json!(true);
+            }
+            block
+        })
+        .collect();
     Ok(Json(json!({"count": blocks.len(), "blocks": blocks})))
 }
 
@@ -286,10 +324,37 @@ pub(crate) async fn create(
     Ok(Json(block))
 }
 
+/// Chặn tạo khối PlantUML mới ở một không gian mà quản trị viên đã tắt PlantUML.
+///
+/// Khối PlantUML **đã có** thì không bị xóa hay từ chối: chúng vẫn nằm trong trang và hiện
+/// nguyên văn chữ (xem `disabled` trong [`list`]). Chỉ việc tạo thêm mới bị chặn.
+async fn check_diagram_allowed(
+    db: &mut PgConnection,
+    page: i64,
+    block_type: &str,
+    props: &Value,
+) -> Result<(), ApiError> {
+    if block_type != "diagram" || diagram::engine_of(props) != "plantuml" {
+        return Ok(());
+    }
+    let workspace: i64 = sqlx::query_scalar("SELECT workspace_id FROM pages WHERE id = $1")
+        .bind(page)
+        .fetch_optional(&mut *db)
+        .await?
+        .ok_or(ApiError::NotFound)?;
+    if diagram::plantuml_enabled(db, workspace).await? {
+        return Ok(());
+    }
+    Err(ApiError::Rejected(
+        "Quản trị viên đã tắt khối PlantUML cho không gian này".into(),
+    ))
+}
+
 pub(crate) async fn insert(ctx: &mut Ctx, page: i64, input: NewBlock) -> Result<Value, ApiError> {
     let props = normalize(&input.block_type, &input.content, &input.props)?;
     check_block_parent(ctx.db(), page, input.parent_block_id).await?;
     check_attachment(ctx.db(), page, &props).await?;
+    check_diagram_allowed(ctx.db(), page, &input.block_type, &props).await?;
     let position = next_position(ctx.db(), page, input.parent_block_id, input.after).await?;
     let row: BlockRow = sqlx::query_as(
         "INSERT INTO page_blocks(page_id, block_type, content, props, parent_block_id, position)
@@ -328,6 +393,7 @@ pub(crate) async fn update(
     .ok_or(ApiError::NotFound)?;
     let block_type = patch.block_type.unwrap_or_else(|| current.1.clone());
     let content = patch.content.unwrap_or_else(|| current.2.clone());
+    let was_plantuml = current.1 == "diagram" && diagram::engine_of(&current.3) == "plantuml";
     let mut props = match current.3 {
         Value::Object(map) => map,
         _ => Map::new(),
@@ -339,6 +405,11 @@ pub(crate) async fn update(
     }
     let props = normalize(&block_type, &content, &Value::Object(props))?;
     check_attachment(ctx.db(), page.id, &props).await?;
+    // Đổi một khối sẵn có **thành** PlantUML cũng là tạo mới một khối PlantUML; sửa nội dung
+    // một khối PlantUML vốn đã có thì không.
+    if !was_plantuml {
+        check_diagram_allowed(ctx.db(), page.id, &block_type, &props).await?;
+    }
     let row: BlockRow = sqlx::query_as(
         "UPDATE page_blocks SET block_type = $3, content = $4, props = $5
          WHERE id = $1 AND page_id = $2

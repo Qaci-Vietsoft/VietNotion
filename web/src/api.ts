@@ -129,6 +129,29 @@ export const api = {
   restorePage: (page: number) =>
     request<{ restored: number }>("POST", `/api/pages/${page}/restore`),
 
+  /** Bộ dựng sơ đồ không gian này cho dùng, và PlantUML có đang bật không. */
+  diagramSettings: (workspace: number) =>
+    request<{ plantuml_enabled: boolean; engines: string[]; can_configure: boolean }>(
+      "GET",
+      `/api/workspaces/${workspace}/diagram-settings`,
+    ),
+  setPlantumlEnabled: (workspace: number, enabled: boolean) =>
+    request<{ plantuml_enabled: boolean; engines: string[] }>(
+      "PUT",
+      `/api/workspaces/${workspace}/diagram-settings`,
+      { plantuml_enabled: enabled },
+    ),
+  /**
+   * Dựng một sơ đồ PlantUML ở máy chủ (tiến trình riêng, có hạn thời gian).
+   *
+   * Mermaid **không** đi qua đây: nó dựng ngay trên máy người dùng nên nội dung sơ đồ Mermaid
+   * không rời máy.
+   */
+  renderPlantuml: (page: number, source: string) =>
+    request<{ svg?: string; error?: string }>("POST", `/api/pages/${page}/diagrams/render`, {
+      source,
+    }),
+
   blocks: (page: number) =>
     request<{ blocks: ServerBlock[] }>("GET", `/api/pages/${page}/content`).then(
       (r) => r.blocks,

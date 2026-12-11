@@ -5,6 +5,7 @@ import { PageEditor } from "./components/PageEditor";
 import { SearchBox } from "./components/SearchBox";
 import { Sidebar, buildTree, type TreeNode } from "./components/Sidebar";
 import { SignIn } from "./components/SignIn";
+import { loadDiagramSettings } from "./editor/diagramRuntime";
 
 /**
  * Vỏ ứng dụng: đăng nhập, chọn không gian làm việc, cây trang, trình soạn thảo và tìm kiếm.
@@ -56,6 +57,12 @@ export function App() {
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Không đọc được cây trang");
     }
+  }, [workspace]);
+
+  // Không gian nào tắt PlantUML thì lệnh chèn PlantUML không hiện trong danh sách gạch chéo.
+  useEffect(() => {
+    if (workspace === null) return;
+    void loadDiagramSettings(workspace);
   }, [workspace]);
 
   useEffect(() => {

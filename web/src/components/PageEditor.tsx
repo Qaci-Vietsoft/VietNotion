@@ -5,6 +5,7 @@ import { api } from "../api";
 import { editorOptions } from "../editor/createEditor";
 import { blocksToDoc, docToBlocks, type ServerBlock } from "../editor/serialize";
 import type { VietNotionPartialBlock } from "../editor/schema";
+import { setDiagramPage } from "../editor/diagramRuntime";
 import { savePage } from "../pageSync";
 import { EditorSurface } from "./EditorSurface";
 
@@ -43,6 +44,12 @@ export function PageEditor({ page, title }: { page: number; title: string }) {
       setError(reason instanceof Error ? reason.message : "Lưu không xong");
     }
   }, [editor, page]);
+
+  // Khối sơ đồ PlantUML dựng ở máy chủ nên cần biết nó đang ở trang nào.
+  useEffect(() => {
+    setDiagramPage(page);
+    return () => setDiagramPage(null);
+  }, [page]);
 
   // Nạp nội dung mỗi khi đổi trang.
   useEffect(() => {

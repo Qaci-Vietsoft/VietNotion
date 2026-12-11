@@ -1,0 +1,29 @@
+{
+  "_comment": [
+    "Bộ dựng sơ đồ của VietNotion, kèm giấy phép. Tệp này được nhúng thẳng vào binary máy chủ",
+    "(pages::diagram::RENDERERS_MANIFEST) nên luôn đi cùng bản phát hành, và được công bố ở",
+    "GET /api/renderers.",
+    "",
+    "bundled = true nghĩa là bản phát hành có mang theo bộ dựng hình này. Khi đó giấy phép phải",
+    "nằm trong pages::diagram::BUNDLING_ALLOWED_LICENSES; bài kiểm trong diagram.rs chặn việc",
+    "đóng gói một bộ dựng hình có giấy phép chưa được duyệt."
+  ],
+  "renderers": [
+    {
+      "name": "mermaid",
+      "version": "12.4.1",
+      "license": "MIT",
+      "bundled": true,
+      "runs": "client",
+      "note": "Thư viện JavaScript, dựng hình ngay trên máy người dùng: nội dung sơ đồ không rời máy."
+    },
+    {
+      "name": "plantuml",
+      "version": "do quản trị viên tự cài",
+      "license": "GPL-3.0-or-later",
+      "bundled": false,
+      "runs": "process",
+      "note": "Giấy phép GPL không nằm trong danh sách cho phép đóng gói, nên bản phát hành KHÔNG mang theo PlantUML. Quản trị viên tự cài và trỏ VIETNOTION_PLANTUML_CMD tới nó; máy chủ gọi qua một tiến trình riêng có hạn thời gian."
+    }
+  ]
+}

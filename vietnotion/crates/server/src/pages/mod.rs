@@ -23,15 +23,18 @@ mod attachments;
 mod blocks;
 pub mod code;
 mod copy;
+pub mod diagram;
 pub mod embeds;
 mod links;
 mod markdown;
 pub mod math;
+pub mod plantuml;
 pub mod ssrf;
 mod templates;
 mod tree;
 
 pub use embeds::{FetchError, FetchedPage, UnconfiguredFetcher, UrlFetcher};
+pub use plantuml::Renderer as PlantUmlRenderer;
 pub use ssrf::{Resolver, SystemResolver};
 
 /// Giới hạn kích thước tệp được công bố trước cho người dùng (25 MiB).
@@ -77,6 +80,12 @@ pub fn router() -> Router<AppState> {
         )
         .route("/api/pages/:page/instantiate", post(templates::instantiate))
         .route("/api/pages/:page/embeds", post(embeds::create))
+        .route("/api/pages/:page/diagrams/render", post(diagram::render))
+        .route(
+            "/api/workspaces/:workspace/diagram-settings",
+            get(diagram::settings).put(diagram::configure),
+        )
+        .route("/api/renderers", get(diagram::renderer_list))
         .route("/api/pages/:page/markdown", get(markdown::export))
 }
 

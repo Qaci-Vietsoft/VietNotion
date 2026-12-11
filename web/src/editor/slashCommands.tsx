@@ -1,6 +1,7 @@
 import { insertOrUpdateBlockForSlashMenu } from "@blocknote/core";
 import type { DefaultReactSuggestionItem } from "@blocknote/react";
 
+import { diagramEngines } from "./diagramRuntime";
 import type { VietNotionEditor, VietNotionPartialBlock } from "./schema";
 import { matchesQuery } from "./vietnamese";
 
@@ -143,6 +144,33 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
       icon: icon("ℹ"),
       onItemClick: insert({ type: "callout", props: { level: "note" } }),
     },
+    ...(diagramEngines().includes("mermaid")
+      ? [
+          {
+            id: "diagram-mermaid",
+            title: "Sơ đồ Mermaid",
+            subtext: "Sơ đồ viết bằng chữ, dựng ngay trên máy bạn",
+            aliases: ["mermaid", "so do", "diagram", "flowchart", "bieu do"],
+            group: "Khối",
+            icon: icon("◇"),
+            onItemClick: insert({ type: "diagram", props: { engine: "mermaid" } }),
+          },
+        ]
+      : []),
+    // Quản trị viên tắt PlantUML cho không gian thì lệnh này không còn trong danh sách.
+    ...(diagramEngines().includes("plantuml")
+      ? [
+          {
+            id: "diagram-plantuml",
+            title: "Sơ đồ PlantUML",
+            subtext: "Sơ đồ UML, dựng ở máy chủ",
+            aliases: ["plantuml", "uml", "so do", "diagram"],
+            group: "Khối",
+            icon: icon("◆"),
+            onItemClick: insert({ type: "diagram", props: { engine: "plantuml" } }),
+          },
+        ]
+      : []),
     {
       id: "table",
       title: "Bảng",

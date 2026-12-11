@@ -491,3 +491,58 @@ select {
     border-block-end: 1px solid var(--vn-border);
   }
 }
+
+/* Khối sơ đồ: nguyên văn chữ ở trên, hình dựng ở dưới. */
+.vn-diagram {
+  width: 100%;
+  margin: 0;
+  border: 1px solid var(--vn-border);
+  border-radius: 8px;
+  background: var(--vn-surface);
+  padding: 8px 12px;
+}
+
+.vn-diagram-source {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.vn-diagram-engine {
+  color: var(--vn-muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.vn-diagram-text {
+  flex: 1;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  white-space: pre-wrap;
+}
+
+.vn-diagram-note,
+.vn-diagram-error {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+}
+
+.vn-diagram-note {
+  color: var(--vn-muted);
+}
+
+.vn-diagram-error {
+  color: var(--vn-danger, #b42318);
+}
+
+/* Trống thì không chiếm chỗ, nên khối chưa dựng xong trông vẫn gọn. */
+.vn-diagram-canvas:not(:empty) {
+  margin-top: 8px;
+  overflow-x: auto;
+}
+
+.vn-diagram-canvas svg {
+  max-width: 100%;
+  height: auto;
+}
