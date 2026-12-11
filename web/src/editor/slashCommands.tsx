@@ -172,6 +172,15 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
         ]
       : []),
     {
+      id: "handwriting",
+      title: "Khung viết tay",
+      subtext: "Viết tay bằng bút cảm ứng, lưu theo nét",
+      aliases: ["handwriting", "viet tay", "but", "ink", "ve"],
+      group: "Khối",
+      icon: icon("✒"),
+      onItemClick: insert({ type: "handwriting" }),
+    },
+    {
       id: "table",
       title: "Bảng",
       subtext: "Bảng có hàng tiêu đề",

@@ -1,3 +1,4 @@
+import { parseStrokes } from "./HandwritingBlock";
 import { parseInlineStyles, type StyledText } from "./markdown";
 
 /**
@@ -23,6 +24,7 @@ import { parseInlineStyles, type StyledText } from "./markdown";
  * | `math`             | `math`          |
  * | `callout`          | `callout`       |
  * | `diagram`          | `diagram`       |
+ * | `handwriting`      | `handwriting`   |
  * | `image`            | `image`         |
  * | `divider`          | `divider`       |
  * | `table`            | `table` (mỗi hàng một khối) |
@@ -246,6 +248,19 @@ export function docToBlocks(document: EditorBlock[]): DraftBlock[] {
         );
         break;
       }
+      case "handwriting": {
+        // Khối viết tay không có chữ, nên `content` mang một câu mô tả để bản xuất và tìm
+        // kiếm có cái mà hiện; nét vẽ nằm ở `props.strokes`.
+        const strokes = parseStrokes(props.strokes);
+        blocks.push(
+          withChildren({
+            type: "handwriting",
+            content: `Ghi chép viết tay (${strokes.length} nét)`,
+            props: { strokes },
+          }),
+        );
+        break;
+      }
       case "callout": {
         blocks.push(
           withChildren({
@@ -442,6 +457,16 @@ function convert(blocks: ServerBlock[]): EditorBlock[] {
               disabled: Boolean(block.props?.disabled),
             },
             content: block.content ? [{ type: "text", text: block.content, styles: {} }] : [],
+          }),
+        );
+        index += 1;
+        break;
+      }
+      case "handwriting": {
+        document.push(
+          withChildren(block, {
+            type: "handwriting",
+            props: { strokes: JSON.stringify(block.props?.strokes ?? []) },
           }),
         );
         index += 1;

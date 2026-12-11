@@ -2,6 +2,7 @@ import { BlockNoteSchema, defaultBlockSpecs } from "@blocknote/core";
 
 import { Callout, MathBlock } from "./blocks";
 import { DiagramBlock } from "./DiagramBlock";
+import { HandwritingBlock } from "./HandwritingBlock";
 
 /**
  * Lược đồ khối của VietNotion.
@@ -29,6 +30,7 @@ export const schema = BlockNoteSchema.create({
     math: MathBlock(),
     callout: Callout(),
     diagram: DiagramBlock(),
+    handwriting: HandwritingBlock(),
   },
 });
 

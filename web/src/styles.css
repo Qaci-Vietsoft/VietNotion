@@ -546,3 +546,72 @@ select {
   max-width: 100%;
   height: auto;
 }
+
+/* Khung viết tay: thanh công cụ ở trên, mặt vẽ ở dưới. */
+.vn-ink {
+  width: 100%;
+  border: 1px solid var(--vn-border);
+  border-radius: 8px;
+  background: var(--vn-surface);
+  padding: 6px;
+}
+
+.vn-ink-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 0 4px 6px;
+}
+
+.vn-ink-tool {
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  padding: 2px 8px;
+  cursor: pointer;
+  line-height: 1.6;
+}
+
+.vn-ink-tool[aria-pressed="true"] {
+  border-color: var(--vn-border);
+  background: var(--vn-bg);
+}
+
+.vn-ink-colors {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.vn-ink-color {
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--vn-border);
+  border-radius: 50%;
+  padding: 0;
+  cursor: pointer;
+}
+
+.vn-ink-color[aria-pressed="true"] {
+  outline: 2px solid var(--vn-border);
+  outline-offset: 1px;
+}
+
+.vn-ink-hint {
+  color: var(--vn-muted);
+  font-size: 0.8rem;
+  margin-inline-start: auto;
+}
+
+.vn-ink-surface {
+  display: block;
+  width: 100%;
+  border: 1px dashed var(--vn-border);
+  border-radius: 6px;
+  background: var(--vn-bg);
+}
+
+/* Bật công cụ vẽ thì con trỏ nói rõ khung đang nhận nét. */
+.vn-ink:not([data-tool="off"]) .vn-ink-surface {
+  cursor: crosshair;
+}

@@ -25,6 +25,7 @@ pub mod code;
 mod copy;
 pub mod diagram;
 pub mod embeds;
+pub mod handwriting;
 mod links;
 mod markdown;
 pub mod math;
