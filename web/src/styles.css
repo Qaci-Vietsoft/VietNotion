@@ -909,3 +909,79 @@ select {
   border: 1px solid var(--vn-border);
   border-radius: 4px;
 }
+
+/* Trợ lý AI. */
+.vn-ops {
+  border: 1px solid var(--vn-border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin: 0 0 10px;
+}
+
+.vn-ops legend {
+  padding: 0 4px;
+  font-size: 0.85rem;
+  color: var(--vn-muted);
+}
+
+.vn-ops label {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 3px 0;
+}
+
+.vn-ops small {
+  display: block;
+  color: var(--vn-muted);
+}
+
+.vn-ai-blocks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.vn-ai-blocks label {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 0.9rem;
+}
+
+.vn-ai-blocks span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vn-ai-preview,
+.vn-ai-prompt {
+  white-space: pre-wrap;
+  word-break: break-word;
+  border: 1px solid var(--vn-border);
+  border-radius: 8px;
+  background: var(--vn-bg);
+  padding: 10px 12px;
+  margin: 0 0 10px;
+  font-family: inherit;
+}
+
+.vn-ai-prompt {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 0.85rem;
+}
+
+.vn-link-button {
+  border: none;
+  background: none;
+  padding: 0;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}

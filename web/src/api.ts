@@ -153,6 +153,19 @@ export interface LinkTarget {
   openable: boolean;
 }
 
+export type AiOperation = "write" | "summarize" | "translate";
+
+export interface AiSuggestion {
+  id: number;
+  operation: AiOperation;
+  status: string;
+  preview: string;
+  /** Đúng những gì rời khỏi máy chủ, sau khi định danh đã được thay bằng chỗ giữ. */
+  prompt_sent: string;
+  blocks_sent: number[];
+  blocks_skipped: number[];
+}
+
 export type ImportFormat = "notion" | "word" | "markdown" | "csv";
 export type ColumnKind = "text" | "number" | "date";
 
@@ -246,6 +259,39 @@ export const api = {
     request<{ svg?: string; error?: string }>("POST", `/api/pages/${page}/diagrams/render`, {
       source,
     }),
+
+  /**
+   * Xin một bản nháp từ mô hình. Trang **không** đổi: máy chủ chỉ lưu bản xem trước.
+   *
+   * Văn bản đi qua lớp che định danh trước khi rời máy chủ, và `prompt_sent` là đúng những
+   * gì đã gửi đi, để kiểm chứng được chứ không phải tin lời.
+   */
+  suggest: (
+    page: number,
+    operation: AiOperation,
+    blockIds: number[],
+    targetLanguage?: string,
+  ) =>
+    request<AiSuggestion>("POST", `/api/pages/${page}/ai/suggestions`, {
+      operation,
+      block_ids: blockIds,
+      target_language: targetLanguage ?? null,
+    }),
+  acceptSuggestion: (page: number, suggestion: number) =>
+    request<{ status: string; edit_id: number; inserted_block_ids: number[] }>(
+      "POST",
+      `/api/pages/${page}/ai/suggestions/${suggestion}/accept`,
+    ),
+  rejectSuggestion: (page: number, suggestion: number) =>
+    request<{ status: string }>(
+      "POST",
+      `/api/pages/${page}/ai/suggestions/${suggestion}/reject`,
+    ),
+  undoAiEdit: (page: number, edit: number) =>
+    request<{ status: string; removed_block_ids: number[] }>(
+      "POST",
+      `/api/pages/${page}/ai/edits/${edit}/undo`,
+    ),
 
   /**
    * Bắt đầu nhập một tệp vào làm trang con. Thân yêu cầu là byte thô của tệp, đúng như

@@ -7,6 +7,7 @@ import { blocksToDoc, docToBlocks, type ServerBlock } from "../editor/serialize"
 import type { VietNotionPartialBlock } from "../editor/schema";
 import { setDiagramPage } from "../editor/diagramRuntime";
 import { savePage } from "../pageSync";
+import { AssistantPanel } from "./AssistantPanel";
 import { EditorSurface } from "./EditorSurface";
 import { HistoryPanel } from "./HistoryPanel";
 import { ImportPanel } from "./ImportPanel";
@@ -39,6 +40,8 @@ export function PageEditor({
   const [note, setNote] = useState<string | null>(null);
   const [history, setHistory] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [assistant, setAssistant] = useState(false);
+  const [lastEdit, setLastEdit] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Tải ảnh lên kho tệp của trang. Khối ảnh của BlockNote nhận lại chính tham chiếu đó, nên nội
@@ -52,6 +55,13 @@ export function PageEditor({
 
   const options = useMemo(() => editorOptions({ upload }), [upload]);
   const editor = useCreateBlockNote(options, [options]);
+
+  /** Nạp lại khối từ máy chủ: dùng sau khôi phục phiên bản và sau khi AI chèn hoặc hoàn tác. */
+  const reloadBlocks = useCallback(async () => {
+    const blocks = await api.blocks(page);
+    saved.current = blocks;
+    editor.replaceBlocks(editor.document, blocksToDoc(blocks) as VietNotionPartialBlock[]);
+  }, [editor, page]);
 
   const flush = useCallback(async () => {
     setState("saving");
@@ -163,6 +173,26 @@ export function PageEditor({
           <button type="button" onClick={() => void download("pdf")}>
             Xuất PDF
           </button>
+          <button type="button" onClick={() => setAssistant(true)}>
+            Trợ lý AI
+          </button>
+          {lastEdit !== null ? (
+            <button
+              type="button"
+              onClick={() => {
+                api
+                  .undoAiEdit(page, lastEdit)
+                  .then((result) => {
+                    setLastEdit(null);
+                    setNote(`Đã bỏ ${result.removed_block_ids.length} khối do AI chèn.`);
+                    return reloadBlocks();
+                  })
+                  .catch((reason: Error) => setError(reason.message));
+              }}
+            >
+              Hoàn tác gợi ý
+            </button>
+          ) : null}
           <button type="button" onClick={() => setImporting(true)}>
             Nhập tệp
           </button>
@@ -198,6 +228,19 @@ export function PageEditor({
         <EditorSurface editor={editor} className="vn-editor" />
       </div>
       <LinksPanel page={page} pages={pages} onOpen={onOpen} />
+      {assistant ? (
+        <AssistantPanel
+          page={page}
+          blocks={saved.current}
+          onClose={() => setAssistant(false)}
+          onApplied={(message, edit) => {
+            setAssistant(false);
+            setNote(message);
+            setLastEdit(edit);
+            void reloadBlocks();
+          }}
+        />
+      ) : null}
       {importing ? (
         <ImportPanel
           page={page}
@@ -217,13 +260,7 @@ export function PageEditor({
             setHistory(false);
             setNote(message);
             // Nội dung trang vừa đổi dưới máy chủ, nên nạp lại thay vì tin vào bản trong tay.
-            void api.blocks(page).then((blocks) => {
-              saved.current = blocks;
-              editor.replaceBlocks(
-                editor.document,
-                blocksToDoc(blocks) as VietNotionPartialBlock[],
-              );
-            });
+            void reloadBlocks();
           }}
         />
       ) : null}
