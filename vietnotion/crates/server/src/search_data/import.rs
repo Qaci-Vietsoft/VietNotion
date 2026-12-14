@@ -216,7 +216,7 @@ pub fn parse_notion(bytes: &[u8]) -> Result<Parsed, ArchiveError> {
 ///
 /// Mỗi dòng không trống là một khối, trừ khối mã (```` ``` ````) và công thức (`$$`) nhiều dòng:
 /// cả rào được giữ chung một khối để [`markdown_line_block`] nhận ra.
-fn markdown_blocks(text: &str, skip_first_heading: bool) -> Vec<String> {
+pub(crate) fn markdown_blocks(text: &str, skip_first_heading: bool) -> Vec<String> {
     let mut blocks = Vec::new();
     let mut skipped_heading = !skip_first_heading;
     let mut fence: Option<(&str, Vec<&str>)> = None;

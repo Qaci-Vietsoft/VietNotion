@@ -81,8 +81,11 @@ Bản chạy ở máy không đặt biến này nên vẫn dùng đăng nhập g
 ## Chưa có trên bản mạng
 
 - Trợ lý AI chạy bằng mô hình giả định trước (`VIETNOTION_FAKE_AI=true`): chưa nối mô hình thật.
-- Sơ đồ PlantUML cần Java + `plantuml` trong ảnh Docker; ảnh hiện không có, nên khối PlantUML báo
-  không dựng được. Mermaid chạy trong trình duyệt nên vẫn dùng được.
+- Sơ đồ PlantUML đã có trong ảnh Docker (Java + `plantuml-1.2025.4.jar` cố định mã băm, chế độ
+  `PLANTUML_SECURITY_PROFILE=SANDBOX`). Không dùng gói `plantuml` của Debian: bản 2020 đó không có
+  chế độ bảo mật, `!include /etc/passwd` đọc được tệp máy chủ. Ảnh to thêm khoảng 300 MB; lần dựng
+  đầu mỗi lần khởi động máy mất vài giây. Bản jar là GPL, chạy như lệnh ngoài chứ không liên kết
+  vào máy chủ; nếu cần phát hành ảnh cho bên khác thì xem lại giấy phép ở `renderers.json`.
 
 ## Bản đang chạy (2026-12-14)
 

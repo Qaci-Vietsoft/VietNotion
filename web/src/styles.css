@@ -2590,3 +2590,351 @@ textarea {
   0%, 40% { background: var(--vn-tint-yellow); }
   100% { background: transparent; }
 }
+
+/* Lịch, thư viện, dòng thời gian ---------------------------------------------- */
+
+.vn-calendar-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 8px;
+}
+
+.vn-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius);
+  overflow: hidden;
+}
+
+.vn-calendar-head {
+  padding: 6px 8px;
+  background: var(--vn-surface);
+  color: var(--vn-muted);
+  font-size: 0.8rem;
+}
+
+.vn-calendar-day {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  min-height: 92px;
+  padding: 4px 6px;
+  border-block-start: 1px solid var(--vn-border);
+  border-inline-start: 1px solid var(--vn-border);
+}
+
+.vn-calendar-day[data-outside="true"] {
+  background: var(--vn-surface);
+  color: var(--vn-muted);
+}
+
+.vn-calendar-day[data-today="true"] .vn-calendar-num {
+  background: var(--vn-accent, #2563eb);
+  color: #fff;
+  border-radius: 999px;
+  padding-inline: 6px;
+}
+
+.vn-calendar-num {
+  font-size: 0.8rem;
+  justify-self: start;
+}
+
+.vn-calendar-chip {
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius-sm);
+  background: var(--vn-bg);
+  padding: 1px 6px;
+  text-align: start;
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vn-calendar-add {
+  border: none;
+  color: var(--vn-muted);
+  opacity: 0;
+  justify-self: start;
+}
+
+.vn-calendar-day:hover .vn-calendar-add,
+.vn-calendar-add:focus-visible {
+  opacity: 1;
+}
+
+.vn-calendar-undated {
+  margin-block: 8px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  color: var(--vn-muted);
+}
+
+.vn-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.vn-gallery-card {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius);
+  background: var(--vn-bg);
+}
+
+.vn-gallery-card p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.vn-gallery-title {
+  border: none;
+  padding: 0;
+  text-align: start;
+  font-weight: 600;
+}
+
+.vn-gallery-new {
+  color: var(--vn-muted);
+  place-content: center;
+  border-style: dashed;
+}
+
+.vn-timeline-scroll {
+  overflow-x: auto;
+  padding-block-end: 8px;
+}
+
+.vn-timeline-axis,
+.vn-timeline-row {
+  display: grid;
+  gap: 0;
+  width: max-content;
+}
+
+.vn-timeline-tick {
+  font-size: 0.72rem;
+  color: var(--vn-muted);
+  text-align: center;
+  border-inline-start: 1px solid var(--vn-border);
+}
+
+.vn-timeline-tick small {
+  opacity: 0.8;
+}
+
+.vn-timeline-row {
+  margin-block-start: 4px;
+}
+
+.vn-timeline-bar {
+  border: none;
+  border-radius: var(--vn-radius-sm);
+  background: var(--vn-accent, #2563eb);
+  color: #fff;
+  padding: 3px 8px;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Quan hệ, tổng hợp, công thức -------------------------------------------------- */
+
+.vn-db-relation {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.vn-db-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.vn-db-chip button {
+  border: none;
+  padding: 0 2px;
+  background: transparent;
+}
+
+.vn-db-chip-add {
+  border: 1px dashed var(--vn-border);
+  border-radius: var(--vn-radius-sm);
+  color: var(--vn-muted);
+  padding: 0 6px;
+}
+
+.vn-db-formula-error {
+  color: var(--vn-danger, #b4332a);
+  font-weight: 600;
+  cursor: help;
+}
+
+/* Nhật ký kiểm toán ------------------------------------------------------------ */
+
+.vn-audit-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 10px;
+}
+
+.vn-audit-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.vn-audit-table th,
+.vn-audit-table td {
+  text-align: start;
+  padding: 6px 8px;
+  border-block-end: 1px solid var(--vn-border);
+}
+
+.vn-audit-page {
+  border: none;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  text-decoration: underline;
+  text-align: start;
+}
+
+/* Chế độ đọc ------------------------------------------------------------------- */
+
+/* Thanh bên nằm ngoài trang nên ẩn qua :has() — trình duyệt cũ chưa hỗ trợ thì chế độ đọc vẫn
+   hiện đúng nội dung, chỉ còn thanh bên. */
+.vn-app:has(.vn-page[data-reading="true"]) .vn-side {
+  display: none;
+}
+
+.vn-page[data-reading="true"] .vn-topbar,
+.vn-page[data-reading="true"] .vn-links,
+.vn-page[data-reading="true"] .vn-readonly-note,
+.vn-page[data-reading="true"] .vn-banner,
+.vn-page[data-reading="true"] .vn-notice,
+.vn-page[data-reading="true"] .vn-error {
+  display: none;
+}
+
+.vn-page[data-reading="true"] .vn-note,
+.vn-page[data-reading="true"] .vn-editor-shell {
+  max-width: 44rem;
+  margin-inline: auto;
+}
+
+.vn-page[data-reading="true"] .vn-editor-shell {
+  font-size: 1.12rem;
+  line-height: 1.8;
+}
+
+.vn-page[data-reading="true"] .vn-title-input {
+  pointer-events: none;
+}
+
+.vn-reading-exit {
+  position: fixed;
+  inset-block-start: 12px;
+  inset-inline-end: 16px;
+  z-index: 40;
+  opacity: 0.55;
+}
+
+.vn-reading-exit:hover,
+.vn-reading-exit:focus-visible {
+  opacity: 1;
+}
+
+.vn-pii-warning {
+  padding: 10px 12px;
+  border: 1px solid var(--vn-danger, #b4332a);
+  border-radius: var(--vn-radius);
+  background: color-mix(in srgb, var(--vn-danger, #b4332a) 8%, transparent);
+}
+
+.vn-approval-chip {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  border: 1px solid var(--vn-border);
+}
+
+.vn-approval-chip[data-status="approved"] {
+  color: #166534;
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.vn-approval-chip[data-status="pending"] {
+  color: #92400e;
+  border-color: #fcd34d;
+  background: #fffbeb;
+}
+
+.vn-approval-chip[data-status="returned"] {
+  color: #991b1b;
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+@media (prefers-color-scheme: dark) {
+  .vn-approval-chip[data-status="approved"] { color: #86efac; background: transparent; }
+  .vn-approval-chip[data-status="pending"] { color: #fcd34d; background: transparent; }
+  .vn-approval-chip[data-status="returned"] { color: #fca5a5; background: transparent; }
+}
+
+/* Tích hợp ----------------------------------------------------------------------- */
+
+.vn-token {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.vn-pre {
+  padding: 10px 12px;
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius);
+  background: var(--vn-surface);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+}
+
+.vn-clipper-link {
+  display: inline-block;
+  padding: 6px 12px;
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius);
+  background: var(--vn-bg);
+  cursor: grab;
+}
+
+.vn-webhook-row {
+  padding-block: 8px;
+  border-block-end: 1px solid var(--vn-border);
+}
+
+.vn-events {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-block: 8px;
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius);
+}

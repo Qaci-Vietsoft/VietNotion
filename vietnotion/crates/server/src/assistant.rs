@@ -113,8 +113,9 @@ fn passages(question: &str, sources: &[Source]) -> Vec<Value> {
         .iter()
         .filter(|word| word.chars().count() >= 2 && !STOPWORDS.contains(&word.as_str()))
         .collect();
-    let mut out = Vec::new();
-    for source in sources {
+    // (điểm xếp hạng, thứ tự gốc của tầng truy xuất, kết quả) — xếp lại ở cuối.
+    let mut out: Vec<(f64, usize, Value)> = Vec::new();
+    for (position, source) in sources.iter().enumerate() {
         let title = syllables(&source.title);
         let mut scored: Vec<(usize, usize, &Option<i64>, &String)> = Vec::new();
         for (order, (block, text)) in source.blocks.iter().enumerate() {
@@ -156,10 +157,11 @@ fn passages(question: &str, sources: &[Source]) -> Vec<Value> {
             }
         }
         scored.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+        let rank = page_rank(&title, &pairs, &words, &scored);
         scored.truncate(PASSAGES_PER_PAGE);
         // Hiện theo thứ tự trong trang, không theo điểm: đọc liền mạch hơn.
         scored.sort_by_key(|item| item.1);
-        out.push(json!({
+        out.push((rank, position, json!({
             "page_id": source.page,
             "title": source.title,
             "workspace_id": source.workspace,
@@ -171,9 +173,37 @@ fn passages(question: &str, sources: &[Source]) -> Vec<Value> {
                 "score": score,
                 "marks": marks(text, &words),
             })).collect::<Vec<_>>(),
-        }));
+        })));
     }
-    out
+    // Trang đúng chủ đề lên trước: điểm xếp hạng giảm dần, bằng nhau thì giữ thứ tự của tầng truy xuất.
+    out.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    out.into_iter().map(|(_, _, value)| value).collect()
+}
+
+/// Điểm xếp hạng một trang theo mức "đúng chủ đề", không chỉ "có chữ trùng".
+///
+/// Tên trang khớp câu hỏi là dấu hiệu mạnh nhất (trang nói về đúng điều đang hỏi); rồi tới đoạn
+/// khớp nhất và số đoạn khớp — một trang có nhiều đoạn khớp hơn một trang chỉ có một dòng trùng.
+/// Dòng ô của bảng dữ liệu (không có mã khối) chỉ tính nửa điểm: một hàng khớp ngẫu nhiên trong
+/// một bảng dài không đáng đứng trên trang viết riêng về chủ đề đó.
+fn page_rank(
+    title: &[String],
+    pairs: &[(String, String)],
+    words: &[&String],
+    scored: &[(usize, usize, &Option<i64>, &String)],
+) -> f64 {
+    let title_pairs = title
+        .windows(2)
+        .filter(|w| pairs.iter().any(|(a, b)| &w[0] == a && &w[1] == b))
+        .count();
+    let title_words = title.iter().filter(|w| words.contains(w)).count();
+    let weighted = |(score, _, block, _): &(usize, usize, &Option<i64>, &String)| {
+        let base = *score as f64;
+        if block.is_none() { base * 0.5 } else { base }
+    };
+    let best = scored.iter().map(weighted).fold(0.0, f64::max);
+    let breadth = scored.iter().filter(|item| item.2.is_some()).count().min(PASSAGES_PER_PAGE) as f64;
+    title_pairs as f64 * 6.0 + title_words as f64 * 3.0 + best + breadth
 }
 
 /// Vị trí `[đầu, cuối)` (đơn vị UTF-16) của các từ trong `text` trùng một từ của câu hỏi.
@@ -427,4 +457,51 @@ fn syllables(text: &str) -> Vec<String> {
         .filter(|word| !word.is_empty())
         .map(str::to_string)
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn source(page: i64, title: &str, blocks: Vec<(Option<i64>, &str)>) -> Source {
+        Source {
+            page,
+            title: title.into(),
+            workspace: 1,
+            workspace_name: "KG".into(),
+            text: String::new(),
+            blocks: blocks.into_iter().map(|(id, t)| (id, t.to_string())).collect(),
+            score: None,
+        }
+    }
+
+    fn order(question: &str, sources: &[Source]) -> Vec<i64> {
+        passages(question, sources)
+            .iter()
+            .map(|r| r["page_id"].as_i64().unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn trang_dung_chu_de_len_tren_trang_chi_co_mot_dong_bang_khop() {
+        // Tầng truy xuất đưa trang bảng lên trước; trang viết riêng về chủ đề phải đứng trên.
+        let sources = vec![
+            source(1, "Danh bạ nhân sự", vec![(None, "Nghỉ phép năm: Bình, 12 ngày")]),
+            source(
+                2,
+                "Quy trình nghỉ phép",
+                vec![(Some(7), "Nghỉ phép năm được duyệt bởi quản lý trực tiếp.")],
+            ),
+        ];
+        assert_eq!(order("quy trình nghỉ phép năm", &sources), vec![2, 1]);
+    }
+
+    #[test]
+    fn diem_bang_nhau_thi_giu_thu_tu_cua_tang_truy_xuat() {
+        let sources = vec![
+            source(1, "Ghi chú A", vec![(Some(1), "Chính sách làm việc từ xa")]),
+            source(2, "Ghi chú B", vec![(Some(2), "Chính sách làm việc từ xa")]),
+        ];
+        assert_eq!(order("chính sách làm việc từ xa", &sources), vec![1, 2]);
+    }
 }

@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "VietNotion Web Clipper",
+  "version": "0.1.0",
+  "description": "Lưu trang web đang xem (hoặc phần đang bôi đen) vào một không gian VietNotion.",
+  "action": { "default_popup": "popup.html", "default_title": "Lưu vào VietNotion" },
+  "permissions": ["activeTab", "scripting", "storage"]
+}

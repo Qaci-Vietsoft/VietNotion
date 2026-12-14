@@ -289,6 +289,8 @@ fn the_gateway_builds_its_own_shield_and_nobody_can_swap_it() {
 const KEY_FETCH_CRATE: &str = "server";
 const KEY_FETCH_CLIENT: &str = "reqwest";
 const KEY_FETCH_FILE: &str = "crates/server/src/google_keys.rs";
+/// Đường ra thứ hai, có chủ ý: webhook gửi siêu dữ liệu sự kiện tới địa chỉ do quản trị đăng ký.
+const WEBHOOK_FILE: &str = "crates/server/src/webhooks.rs";
 const KEY_FETCH_URL_LINE: &str =
     "\"https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com\";";
 
@@ -441,8 +443,8 @@ fn key_fetch_stays_a_single_fixed_get() {
         .collect();
     assert_eq!(
         mentions,
-        vec![KEY_FETCH_FILE.to_string()],
-        "chỉ {KEY_FETCH_FILE} được dùng {KEY_FETCH_CLIENT}"
+        vec![KEY_FETCH_FILE.to_string(), WEBHOOK_FILE.to_string()],
+        "chỉ {KEY_FETCH_FILE} và {WEBHOOK_FILE} được dùng {KEY_FETCH_CLIENT}"
     );
 
     // 2. File đó chỉ GET đúng địa chỉ khóa cố định của Google, không gửi dữ liệu nào đi.
@@ -474,4 +476,35 @@ fn key_fetch_stays_a_single_fixed_get() {
         "chỉ được đọc JSON trả về (`.json()`), không gửi JSON đi"
     );
     assert!(!code.contains("reqwest::get("), "không dùng lối tắt reqwest::get");
+}
+
+/// Webhook là đường ra mạng duy nhất ngoài việc tải khóa Google và nhà cung cấp mô hình. Nó chỉ
+/// được **báo tin** (siêu dữ liệu sự kiện), không bao giờ mang nội dung trang, và phải qua kiểm SSRF.
+#[test]
+fn webhook_egress_is_narrow() {
+    let root = workspace_root();
+    let source = std::fs::read_to_string(root.join(WEBHOOK_FILE)).unwrap();
+    let code = without_comments(&source);
+
+    // 1. Chỉ POST; không GET hay các phương thức khác.
+    for method in ["get", "put", "patch", "delete", "head", "request"] {
+        assert!(
+            call_arguments(&code, method).is_empty(),
+            "{WEBHOOK_FILE} không được gọi `.{method}(` tới mạng"
+        );
+    }
+    assert!(!call_arguments(&code, "post").is_empty(), "webhook phải dùng POST");
+
+    // 2. Không đụng tới nội dung trang: gói tin chỉ là siêu dữ liệu sự kiện.
+    for forbidden in [
+        "page_blocks", "searchable_text", "snapshot", "to_markdown", "markdown", "block_type", "db_cells", "attachments",
+        "export::", "retrieval::",
+    ] {
+        assert!(!code.contains(forbidden), "{WEBHOOK_FILE} không được đọc nội dung trang ({forbidden})");
+    }
+
+    // 3. Phải qua kiểm SSRF, ghim địa chỉ đã kiểm, không theo chuyển hướng, có hạn thời gian.
+    for required in ["ssrf::check_url", "ssrf::resolve", ".resolve(", "redirect::Policy::none()", "Duration::from_secs(5)", ".no_proxy()"] {
+        assert!(code.contains(required), "{WEBHOOK_FILE} phải có `{required}`");
+    }
 }

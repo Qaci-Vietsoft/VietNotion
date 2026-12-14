@@ -88,8 +88,76 @@ impl Harness {
         (status, value)
     }
 
+    /// Phản hồi thô (không giả định JSON): trạng thái, tiêu đề `content-type`, thân dạng chữ.
+    pub async fn get_raw(&self, uri: &str, user: i64) -> (StatusCode, String, String) {
+        let request = Request::builder()
+            .method(Method::GET)
+            .uri(uri)
+            .header("authorization", format!("Bearer {user}"))
+            .body(Body::empty())
+            .unwrap();
+        let response = self.router.clone().oneshot(request).await.unwrap();
+        let status = response.status();
+        let kind = response
+            .headers()
+            .get("content-type")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("")
+            .to_string();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        (status, kind, String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    /// Gửi với chuỗi bearer tuỳ ý (token API `vnt_…`, hoặc chuỗi sai).
+    pub async fn send_bearer(&self, method: Method, uri: &str, bearer: &str, body: Option<Value>) -> (StatusCode, Value) {
+        let request = Request::builder()
+            .method(method)
+            .uri(uri)
+            .header("authorization", format!("Bearer {bearer}"))
+            .header("content-type", "application/json");
+        let request = match body {
+            Some(body) => request.body(Body::from(body.to_string())).unwrap(),
+            None => request.body(Body::empty()).unwrap(),
+        };
+        let response = self.router.clone().oneshot(request).await.unwrap();
+        let status = response.status();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    }
+
+    /// Như `send_bearer` nhưng trả cả tiêu đề phản hồi (để kiểm CORS); `bearer = None` là không xác thực.
+    pub async fn send_full(&self, method: Method, uri: &str, bearer: Option<&str>, body: Option<Value>) -> (StatusCode, axum::http::HeaderMap, String) {
+        let mut request = Request::builder().method(method).uri(uri).header("content-type", "application/json");
+        if let Some(bearer) = bearer {
+            request = request.header("authorization", format!("Bearer {bearer}"));
+        }
+        let request = match body {
+            Some(body) => request.body(Body::from(body.to_string())).unwrap(),
+            None => request.body(Body::empty()).unwrap(),
+        };
+        let response = self.router.clone().oneshot(request).await.unwrap();
+        let status = response.status();
+        let headers = response.headers().clone();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        (status, headers, String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    /// Yêu cầu không có tiêu đề xác thực (người ngoài, như trang công khai).
+    pub async fn get_anon(&self, uri: &str) -> (StatusCode, axum::http::HeaderMap, String) {
+        let request = Request::builder().method(Method::GET).uri(uri).body(Body::empty()).unwrap();
+        let response = self.router.clone().oneshot(request).await.unwrap();
+        let status = response.status();
+        let headers = response.headers().clone();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        (status, headers, String::from_utf8_lossy(&bytes).into_owned())
+    }
+
     pub async fn get(&self, uri: &str, user: i64) -> (StatusCode, Value) {
         self.send(Method::GET, uri, user, None).await
+    }
+
+    pub async fn send_put(&self, uri: &str, user: i64, body: Value) -> (StatusCode, Value) {
+        self.send(Method::PUT, uri, user, Some(body)).await
     }
 
     pub async fn post(&self, uri: &str, user: i64, body: Value) -> (StatusCode, Value) {

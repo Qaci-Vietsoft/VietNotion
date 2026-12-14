@@ -92,9 +92,17 @@ impl<'a> RowQuery<'a> {
         self.sorts
             .iter()
             .map(|sort| {
-                self.columns.get(&sort.column).copied().ok_or_else(|| {
+                let column = self.columns.get(&sort.column).copied().ok_or_else(|| {
                     DbError::invalid(json!({"error": "unknown_column", "column_id": sort.column}))
-                })
+                })?;
+                if !column.kind.filterable() {
+                    return Err(DbError::invalid(json!({
+                        "error": "column_not_sortable",
+                        "column_id": column.id,
+                        "column_kind": column.kind.as_str(),
+                    })));
+                }
+                Ok(column)
             })
             .collect()
     }

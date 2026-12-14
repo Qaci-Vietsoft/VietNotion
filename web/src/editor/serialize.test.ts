@@ -145,3 +145,17 @@ it("noi_dung_khoi_la_mot_dong_markdown_may_chu_doc_duoc", () => {
   expect(drafts[13].content).toBe("| --- | --- |");
   expect(drafts[14].content).toBe("| Trang | 12 |");
 });
+
+it("khung viết tay: chú thích thành chữ để tìm kiếm, và về lại đúng chú thích", () => {
+  const strokes = JSON.stringify([{ tool: "pen", color: "#000", width: 2.5, points: [[1, 1], [2, 2]] }]);
+  const drafts = docToBlocks([
+    { type: "handwriting", props: { strokes, caption: "  Sơ đồ luồng duyệt nghỉ phép " }, children: [] },
+    { type: "handwriting", props: { strokes, caption: "" }, children: [] },
+  ] as unknown as EditorBlock[]);
+  expect(drafts[0].content).toBe("Sơ đồ luồng duyệt nghỉ phép");
+  // Không có chú thích thì rơi về câu mô tả cũ, không để trống.
+  expect(drafts[1].content).toBe("Ghi chép viết tay (1 nét)");
+  const back = blocksToDoc(asServerBlocks(drafts));
+  expect((back[0].props as { caption: string }).caption).toBe("Sơ đồ luồng duyệt nghỉ phép");
+  expect((back[1].props as { caption: string }).caption).toBe("");
+});

@@ -233,3 +233,84 @@ async fn databases_views__keo_the_sang_cot_kanban_khac() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn databases_views__lich_thu_vien_va_dong_thoi_gian() {
+    support::with_database(|pool| async move {
+        let api = Harness::new(pool).await;
+        let table = api
+            .create_table(json!([
+                {"name": "Việc", "kind": "text"},
+                {"name": "Bắt đầu", "kind": "date"},
+                {"name": "Hạn", "kind": "date"},
+            ]))
+            .await;
+        let title = api.column(&table, "Việc").await;
+        let start = api.column(&table, "Bắt đầu").await;
+        let due = api.column(&table, "Hạn").await;
+        let row = api
+            .add_row(json!({
+                title.to_string(): "Soạn đề cương",
+                start.to_string(): "2026-12-10",
+                due.to_string(): "2026-12-14",
+            }))
+            .await;
+
+        // Lịch và dòng thời gian không có cột ngày thì bị từ chối kèm gợi ý các cột ngày.
+        for kind in ["calendar", "timeline"] {
+            let (code, detail) = api
+                .post(
+                    "/api/databases/1/views",
+                    OWNER,
+                    json!({"name": kind, "kind": kind}),
+                )
+                .await;
+            assert_eq!(code, StatusCode::BAD_REQUEST, "{kind}");
+            assert_eq!(detail["error"], "date_field_required");
+            assert_eq!(detail["suitable_columns"].as_array().unwrap().len(), 2);
+        }
+        // Cột chữ không làm cột ngày được.
+        let (code, detail) = api
+            .post(
+                "/api/databases/1/views",
+                OWNER,
+                json!({"name": "x", "kind": "calendar", "date_column": title}),
+            )
+            .await;
+        assert_eq!(code, StatusCode::BAD_REQUEST);
+        assert_eq!(detail["error"], "date_field_unsuitable");
+
+        let calendar = api
+            .create_view(json!({"name": "Lịch", "kind": "calendar", "date_column": start}))
+            .await;
+        assert_eq!(calendar["date_column"], start);
+        let timeline = api
+            .create_view(json!({
+                "name": "Tiến độ", "kind": "timeline", "date_column": start, "end_column": due,
+            }))
+            .await;
+        assert_eq!(timeline["end_column"], due);
+        let gallery = api
+            .create_view(json!({"name": "Thẻ", "kind": "gallery"}))
+            .await;
+
+        // Cả ba cùng một dữ liệu: hàng hiện ở mọi dạng xem.
+        for view in [&calendar, &timeline, &gallery] {
+            let rows = api.view_rows(view["id"].as_i64().unwrap(), OWNER, "").await;
+            assert_eq!(ids(&rows), vec![row]);
+            assert_eq!(cell(&rows, row, start), Some(&json!("2026-12-10")));
+        }
+
+        // Xoá cột ngày thì cột trong dạng xem về rỗng, không để dạng xem trỏ vào cột đã mất.
+        api.ok(
+            Method::DELETE,
+            &format!("/api/databases/1/columns/{start}?confirm=true"),
+            OWNER,
+            None,
+        )
+        .await;
+        let rows = api.view_rows(calendar["id"].as_i64().unwrap(), OWNER, "").await;
+        assert!(rows["view"]["date_column"].is_null());
+    })
+    .await;
+}

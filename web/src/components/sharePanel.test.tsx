@@ -31,6 +31,9 @@ vi.mock("../api", () => ({
   api: { permissions, members, grant, revoke, setInheritance, me },
 }));
 
+// Phần xuất bản công khai có bài kiểm riêng (publishSection.test.tsx); ở đây chỉ kiểm quyền.
+vi.mock("./PublishSection", () => ({ PublishSection: () => null }));
+
 const INHERITING: PagePermissions = {
   inherit: true,
   grants: [{ id: 1, subject: "dev:chủ", role: "owner" }],
