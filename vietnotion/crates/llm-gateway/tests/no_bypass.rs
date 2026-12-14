@@ -47,6 +47,7 @@ const GATEWAY_MODULES: &[&str] = &[
     "fake.rs",
     "gateway.rs",
     "lib.rs",
+    "local_model.rs",
     "provider.rs",
     "sealed.rs",
 ];
@@ -310,6 +311,11 @@ fn no_crate_can_open_its_own_way_out() {
             if name == KEY_FETCH_CRATE && *client == KEY_FETCH_CLIENT {
                 continue;
             }
+            // Gateway là nơi duy nhất được nói chuyện với mô hình; khách HTTP của nó chỉ dùng
+            // trong `local_model.rs` và chỉ gửi SealedPrompt (xem `local_model_only_sends_the_sealed_prompt`).
+            if name == "llm-gateway" && *client == KEY_FETCH_CLIENT {
+                continue;
+            }
             if source.lines().any(|line| {
                 let line = line.trim_start();
                 !line.starts_with('#') && line.starts_with(client)
@@ -551,4 +557,37 @@ fn notion_link_is_read_only_and_fixed() {
     for required in ["redirect::Policy::none()", ".no_proxy()", "Duration::from_secs(15)", "MAX_RESPONSE_BYTES"] {
         assert!(code.contains(required), "{NOTION_FILE} phải có `{required}`");
     }
+}
+
+/// Mô hình thật (llama.cpp nội bộ) là đường ra của gateway. Chỉ `local_model.rs` được dùng khách
+/// HTTP, và văn bản duy nhất nó gửi đi là `prompt.masked_text()` của một SealedPrompt; lời gọi còn
+/// lại (hỏi `/health`) không mang văn bản nào.
+#[test]
+fn local_model_only_sends_the_sealed_prompt() {
+    let root = workspace_root();
+    let dir = root.join("crates/llm-gateway/src");
+    for entry in std::fs::read_dir(&dir).unwrap().flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let code = without_comments(&std::fs::read_to_string(entry.path()).unwrap());
+        if name != "local_model.rs" {
+            assert!(!code.contains("reqwest"), "{name}: chỉ local_model.rs được dùng khách HTTP");
+        }
+    }
+    let code = without_comments(&std::fs::read_to_string(dir.join("local_model.rs")).unwrap());
+    assert_eq!(
+        call_arguments(&code, "post"),
+        vec!["format!(\"{}/v1/chat/completions\", self.base"],
+        "chỉ POST tới điểm cuối sinh chữ cố định"
+    );
+    assert_eq!(
+        call_arguments(&code, "get").into_iter().filter(|a| a.starts_with("format!")).collect::<Vec<_>>(),
+        vec!["format!(\"{}/health\", self.base"],
+    );
+    // Văn bản người dùng chỉ đi ra qua SealedPrompt.
+    assert_eq!(code.matches("masked_text()").count(), 1, "chỉ một chỗ đọc văn bản đã che");
+    assert!(code.contains("prompt: SealedPrompt"), "complete phải nhận SealedPrompt");
+    for method in ["put", "patch", "delete", "multipart", "form", "query"] {
+        assert!(call_arguments(&code, method).is_empty(), "local_model.rs không được gọi `.{method}(`");
+    }
+    assert!(code.contains(".no_proxy()"), "không đi qua proxy");
 }

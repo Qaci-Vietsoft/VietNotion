@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { api, type ChatPassage, type ChatReply, type ChatResult, type ChatScope } from "../api";
+import { api, type ChatPassage, type ChatReply, type ChatResult, type ChatScope, type ChatSource } from "../api";
+import { ModelBadge, modelName, useModelStatus, waitingText } from "./modelStatus";
 
 /**
  * Khung chat AI: hỏi đáp trên nội dung VietNotion, có dẫn nguồn.
@@ -54,6 +55,7 @@ export function ChatPanel({
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const model = useModelStatus();
   const log = useRef<HTMLDivElement>(null);
   const nextId = useRef(1);
 
@@ -170,6 +172,7 @@ export function ChatPanel({
       <header className="vn-chat-head">
         <span className="vn-ai-mark" aria-hidden="true">✦</span>
         <strong>Hỏi VietNotion</strong>
+        <ModelBadge status={model} />
         <button
           type="button"
           title="Cuộc trò chuyện mới"
@@ -272,6 +275,12 @@ export function ChatPanel({
               <span className="vn-ai-mark" aria-hidden="true">✦</span>
               <div className="vn-msg-ai-body">
                 <span className="vn-scope-tag">Đã đọc: {message.read}</span>
+                {model?.kind === "model" && reply.answer && results.length > 0 ? (
+                  <div className="vn-answer">
+                    <p className="vn-answer-head">Trả lời ({modelName(model.model)}, dựa trên các nguồn bên dưới)</p>
+                    <Answer text={reply.answer} sources={reply.sources} onOpen={(source) => onOpen(source.page_id, source.workspace_id)} />
+                  </div>
+                ) : null}
                 {results.length === 0 ? (
                   <p>Không tìm thấy đoạn nào khớp câu hỏi trong phạm vi này.</p>
                 ) : (
@@ -295,7 +304,7 @@ export function ChatPanel({
             </div>
           );
         })}
-        {busy ? <p className="vn-typing">Đang đọc tài liệu…</p> : null}
+        {busy ? <p className="vn-typing">{model?.kind === "model" ? waitingText(model, "Đang đọc tài liệu và trả lời") : "Đang đọc tài liệu…"}</p> : null}
       </div>
 
       <form
@@ -403,3 +412,37 @@ export function highlight(passage: ChatPassage): ReactNode[] {
   if (at < text.length) parts.push(text.slice(at));
   return parts;
 }
+
+/** Câu trả lời của mô hình; số nguồn [n] thành nút mở đúng trang nguồn. */
+function Answer({
+  text,
+  sources,
+  onOpen,
+}: {
+  text: string;
+  sources: ChatSource[];
+  onOpen: (source: ChatSource) => void;
+}) {
+  // Số nguồn: "[2]" hoặc gộp "[1, 6]" — mỗi số thành một nút mở đúng trang.
+  const parts = text.split(/(\[\d+(?:\s*,\s*\d+)*\])/g);
+  return (
+    <p className="vn-answer-text">
+      {parts.map((part, index) => {
+        const match = /^\[(\d+(?:\s*,\s*\d+)*)\]$/.exec(part);
+        if (!match) return <span key={index}>{part}</span>;
+        const numbers = match[1].split(",").map((item) => Number(item.trim()));
+        return numbers.map((n) => {
+          const source = sources.find((item) => item.n === n);
+          return source ? (
+            <button key={`${index}-${n}`} type="button" className="vn-cite" title={source.title} onClick={() => onOpen(source)}>
+              [{n}]
+            </button>
+          ) : (
+            <span key={`${index}-${n}`}>[{n}]</span>
+          );
+        });
+      })}
+    </p>
+  );
+}
+

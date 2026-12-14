@@ -1039,6 +1039,8 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "pii-shield",
+ "reqwest",
+ "serde_json",
  "tokio",
  "vn-text",
 ]

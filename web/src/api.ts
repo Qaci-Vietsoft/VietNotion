@@ -514,7 +514,17 @@ export interface ChatReply {
   prompt_sent: string;
 }
 
+/** Trạng thái Copilot: mô hình thật (Gemma), mô hình giả để chạy thử, hay chưa cấu hình. */
+export interface AiStatus {
+  kind: "model" | "fake" | "none";
+  model?: string;
+  ready: boolean;
+}
+
 export const api = {
+  aiStatus: () => request<AiStatus>("GET", "/api/ai/status"),
+  /** Nạp sẵn mô hình (máy chạy mô hình tự tắt khi không dùng); trả về ngay. */
+  aiWarmup: () => request<{ started: boolean }>("POST", "/api/ai/warmup", {}),
   login: (subject: string) => request<{ token: string }>("POST", "/api/auth/login", { subject }),
   /** Đổi ID token của Firebase lấy phiên của máy chủ (bản đưa lên mạng). */
   loginWithFirebase: (idToken: string) =>

@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { api, type AiOperation, type AiSuggestion } from "../api";
 import type { ServerBlock } from "../editor/serialize";
+import { ModelBadge, useModelStatus, waitingText } from "./modelStatus";
 import { Panel } from "./Panel";
 
 /**
@@ -42,6 +43,7 @@ export function AssistantPanel({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showPrompt, setShowPrompt] = useState(false);
+  const model = useModelStatus();
 
   const ask = () => {
     setBusy(true);
@@ -101,11 +103,13 @@ export function AssistantPanel({
           </>
         ) : (
           <button type="button" onClick={ask} disabled={busy || chosen.length === 0}>
-            {busy ? "Đang hỏi mô hình…" : "Tạo bản nháp"}
+            {busy ? "Đang viết…" : "Tạo bản nháp"}
           </button>
         )
       }
     >
+      <ModelBadge status={model} />
+      {busy && !suggestion ? <p className="vn-typing" role="status">{waitingText(model, "Đang viết")}</p> : null}
       {error ? <p className="vn-error">{error}</p> : null}
 
       {!suggestion ? (

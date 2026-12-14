@@ -31,6 +31,8 @@ use crate::{
 
 /// Thời gian chờ mặc định cho một lần gọi mô hình.
 pub const DEFAULT_MODEL_TIMEOUT: Duration = Duration::from_secs(20);
+/// Mô hình thật chạy trên CPU: một lần gọi có thể mất vài chục giây, cộng thời gian khởi động.
+pub const REAL_MODEL_TIMEOUT: Duration = Duration::from_secs(180);
 
 pub(crate) fn router() -> Router<AppState> {
     Router::new()
