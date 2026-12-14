@@ -2,6 +2,7 @@ use std::{sync::Arc, time::Duration};
 
 mod assistant;
 pub mod auth;
+pub mod google_keys;
 pub mod collab;
 mod data;
 pub mod databases;

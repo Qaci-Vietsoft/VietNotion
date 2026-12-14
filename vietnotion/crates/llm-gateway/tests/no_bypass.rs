@@ -283,6 +283,15 @@ fn the_gateway_builds_its_own_shield_and_nobody_can_swap_it() {
     }
 }
 
+/// Ngoại lệ duy nhất, có chủ ý (quyết định 2026-12-14): máy chủ tải khóa công khai của Google
+/// để kiểm ID token Firebase khi đăng nhập. Chỉ được làm đúng việc đó, ở đúng một file; bài kiểm
+/// [`key_fetch_stays_a_single_fixed_get`] canh điều kiện này.
+const KEY_FETCH_CRATE: &str = "server";
+const KEY_FETCH_CLIENT: &str = "reqwest";
+const KEY_FETCH_FILE: &str = "crates/server/src/google_keys.rs";
+const KEY_FETCH_URL_LINE: &str =
+    "\"https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com\";";
+
 #[test]
 fn no_crate_can_open_its_own_way_out() {
     let root = workspace_root();
@@ -292,12 +301,16 @@ fn no_crate_can_open_its_own_way_out() {
         let Ok(source) = std::fs::read_to_string(&manifest) else {
             continue;
         };
+        let name = entry.file_name().to_string_lossy().to_string();
         for client in HTTP_CLIENTS {
+            if name == KEY_FETCH_CRATE && *client == KEY_FETCH_CLIENT {
+                continue;
+            }
             if source.lines().any(|line| {
                 let line = line.trim_start();
                 !line.starts_with('#') && line.starts_with(client)
             }) {
-                offenders.push(format!("{}: {client}", entry.file_name().to_string_lossy()));
+                offenders.push(format!("{name}: {client}"));
             }
         }
     }
@@ -400,4 +413,65 @@ async fn the_fake_provider_is_deterministic() {
 
     assert_eq!(a.text, b.text);
     assert_eq!(a.text.lines().count(), 3);
+}
+
+/// Đối số của mọi lời gọi `.<method>(` trong mã (đã bỏ chú thích).
+fn call_arguments<'a>(code: &'a str, method: &str) -> Vec<&'a str> {
+    let needle = format!(".{method}(");
+    code.match_indices(&needle)
+        .map(|(at, _)| {
+            let rest = &code[at + needle.len()..];
+            rest[..rest.find(')').unwrap_or(rest.len())].trim()
+        })
+        .collect()
+}
+
+#[test]
+fn key_fetch_stays_a_single_fixed_get() {
+    let root = workspace_root();
+
+    // 1. Chỉ một file của máy chủ được nhắc tới khách HTTP.
+    let mentions: Vec<String> = rust_sources(&root.join("crates").join(KEY_FETCH_CRATE))
+        .into_iter()
+        .filter(|path| {
+            let source = std::fs::read_to_string(path).unwrap_or_default();
+            without_comments(&source).contains(KEY_FETCH_CLIENT)
+        })
+        .map(|path| path.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/"))
+        .collect();
+    assert_eq!(
+        mentions,
+        vec![KEY_FETCH_FILE.to_string()],
+        "chỉ {KEY_FETCH_FILE} được dùng {KEY_FETCH_CLIENT}"
+    );
+
+    // 2. File đó chỉ GET đúng địa chỉ khóa cố định của Google, không gửi dữ liệu nào đi.
+    let source = std::fs::read_to_string(root.join(KEY_FETCH_FILE)).unwrap();
+    let code = without_comments(&source);
+    assert!(
+        code.contains(KEY_FETCH_URL_LINE),
+        "địa chỉ khóa phải là hằng số cố định của Google"
+    );
+    assert_eq!(
+        call_arguments(&code, "get")
+            .into_iter()
+            .filter(|argument| *argument != "kid")
+            .collect::<Vec<_>>(),
+        vec!["GOOGLE_JWKS"],
+        "chỉ được một yêu cầu GET tới GOOGLE_JWKS (`.get(kid)` là tra bảng khóa trong bộ nhớ)"
+    );
+    for method in [
+        "post", "put", "patch", "delete", "head", "request", "body", "query", "form", "header",
+        "headers", "bearer_auth", "basic_auth", "multipart",
+    ] {
+        assert!(
+            call_arguments(&code, method).is_empty(),
+            "{KEY_FETCH_FILE} không được gọi `.{method}(`: không gửi dữ liệu nào ra ngoài"
+        );
+    }
+    assert!(
+        call_arguments(&code, "json").iter().all(|argument| argument.is_empty()),
+        "chỉ được đọc JSON trả về (`.json()`), không gửi JSON đi"
+    );
+    assert!(!code.contains("reqwest::get("), "không dùng lối tắt reqwest::get");
 }
