@@ -375,6 +375,9 @@ export interface ChatReply {
 
 export const api = {
   login: (subject: string) => request<{ token: string }>("POST", "/api/auth/login", { subject }),
+  /** Đổi ID token của Firebase lấy phiên của máy chủ (bản đưa lên mạng). */
+  loginWithFirebase: (idToken: string) =>
+    request<{ token: string }>("POST", "/api/auth/login", { id_token: idToken }),
   me: (token?: string) => request<{ id: number }>("GET", "/api/auth/me", undefined, token),
   logout: () => request<void>("POST", "/api/auth/logout"),
 

@@ -9,6 +9,7 @@ import { SearchBox } from "./components/SearchBox";
 import { Sidebar, buildTree, type TreeNode } from "./components/Sidebar";
 import { SignIn } from "./components/SignIn";
 import { TemplatePicker } from "./components/TemplatePicker";
+import { firebaseSignOut } from "./firebase";
 import { forgetAll } from "./offline";
 import { loadDiagramSettings } from "./editor/diagramRuntime";
 
@@ -113,6 +114,7 @@ export function App() {
    */
   const signOut = useCallback(() => {
     void forgetAll();
+    void firebaseSignOut().catch(() => undefined);
     storeToken(null);
     setToken(null);
     setWorkspaces(null);

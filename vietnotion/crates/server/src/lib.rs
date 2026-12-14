@@ -110,9 +110,26 @@ impl AppState {
             .ok()
             .and_then(|url| PgPoolOptions::new().connect_lazy(&url).ok());
         let enabled = std::env::var("VIETNOTION_DEV_AUTH").as_deref() == Ok("true");
-        let provider = db
-            .clone()
-            .and_then(|pool| auth::DevAuthProvider::from_config(pool, enabled));
+        // Có FIREBASE_PROJECT_ID thì chỉ đăng nhập qua Firebase; đăng nhập theo tên (không mật
+        // khẩu) không bao giờ bật song song trên bản đưa lên mạng.
+        let firebase = std::env::var("FIREBASE_PROJECT_ID")
+            .ok()
+            .filter(|id| !id.trim().is_empty());
+        let provider: Option<Arc<dyn auth::AuthProvider>> = match (db.clone(), firebase) {
+            (Some(pool), Some(project)) => {
+                if enabled {
+                    eprintln!("FIREBASE_PROJECT_ID đã đặt: bỏ qua VIETNOTION_DEV_AUTH");
+                }
+                Some(Arc::new(auth::FirebaseAuthProvider::new(
+                    pool,
+                    project.trim(),
+                    Arc::new(auth::GoogleSigningKeys::new()),
+                )))
+            }
+            (Some(pool), None) => auth::DevAuthProvider::from_config(pool, enabled)
+                .map(|provider| Arc::new(provider) as Arc<dyn auth::AuthProvider>),
+            (None, _) => None,
+        };
         let fake_ai = std::env::var("VIETNOTION_FAKE_AI").as_deref() == Ok("true");
         let state = Self::new(db);
         let state = if fake_ai {
@@ -128,7 +145,7 @@ impl AppState {
             None => state,
         };
         match provider {
-            Some(provider) => state.with_auth_provider(Arc::new(provider)),
+            Some(provider) => state.with_auth_provider(provider),
             None => state,
         }
     }

@@ -146,6 +146,16 @@ textarea {
   font-size: 1.3rem;
 }
 
+.vn-signin p {
+  margin: 0;
+}
+
+.vn-signin-or {
+  color: var(--vn-muted);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
 /* Vỏ ứng dụng -------------------------------------------------------------- */
 
 

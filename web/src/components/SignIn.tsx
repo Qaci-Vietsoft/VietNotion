@@ -1,12 +1,32 @@
 import { useState } from "react";
 
 import { api, storeToken } from "../api";
+import {
+  firebaseEnabled,
+  firebaseMessage,
+  recheckVerification,
+  resendVerification,
+  resetPassword,
+  signInWithEmail,
+  signInWithGoogle,
+  signUpWithEmail,
+  type FirebaseOutcome,
+} from "../firebase";
 
 /**
- * Đăng nhập phát triển: máy chủ nhận `{"subject"}` và trả `{"token"}`, dùng tiếp ở tiêu đề
- * `Authorization: Bearer`. Chỉ hoạt động khi máy chủ chạy với `VIETNOTION_DEV_AUTH=true`.
+ * Màn đăng nhập. Bản đưa lên mạng (có cấu hình Firebase) đăng nhập bằng Google hoặc email +
+ * mật khẩu; bản chạy ở máy dùng đăng nhập phát triển gõ tên, chỉ hoạt động khi máy chủ chạy với
+ * `VIETNOTION_DEV_AUTH=true`.
  */
 export function SignIn({ onSignedIn }: { onSignedIn: (token: string) => void }) {
+  return firebaseEnabled ? (
+    <FirebaseSignIn onSignedIn={onSignedIn} />
+  ) : (
+    <DevSignIn onSignedIn={onSignedIn} />
+  );
+}
+
+function DevSignIn({ onSignedIn }: { onSignedIn: (token: string) => void }) {
   const [subject, setSubject] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,6 +66,171 @@ export function SignIn({ onSignedIn }: { onSignedIn: (token: string) => void }) 
         <button type="submit" disabled={busy || subject.trim() === ""}>
           {busy ? "Đang vào…" : "Vào không gian làm việc"}
         </button>
+        {error ? <p className="vn-error">{error}</p> : null}
+      </form>
+    </main>
+  );
+}
+
+function FirebaseSignIn({ onSignedIn }: { onSignedIn: (token: string) => void }) {
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [pending, setPending] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  /** Chạy một bước Firebase; có ID token thì đổi lấy phiên của máy chủ VietNotion. */
+  async function run(step: () => Promise<FirebaseOutcome | null | void>) {
+    setBusy(true);
+    setError(null);
+    setInfo(null);
+    try {
+      const result = await step();
+      if (!result) return;
+      if (result.kind === "unverified") {
+        setPending(result.email);
+        return;
+      }
+      const { token } = await api.loginWithFirebase(result.idToken);
+      storeToken(token);
+      onSignedIn(token);
+    } catch (reason) {
+      setError(firebaseMessage(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (pending !== null) {
+    return (
+      <main className="vn-signin">
+        <form onSubmit={(event) => event.preventDefault()}>
+          <h1>Xác minh email</h1>
+          <p>
+            Đã gửi thư xác minh tới <strong>{pending}</strong>. Bấm link trong thư (xem cả mục
+            Spam), rồi quay lại đây.
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                const result = await recheckVerification();
+                if (result?.kind === "unverified") {
+                  setError("Email vẫn chưa được xác minh. Bấm link trong thư rồi thử lại.");
+                  return null;
+                }
+                return result;
+              })
+            }
+          >
+            {busy ? "Đang kiểm…" : "Tôi đã xác minh"}
+          </button>
+          <button
+            type="button"
+            className="vn-link-button"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                await resendVerification();
+                setInfo("Đã gửi lại thư xác minh.");
+              })
+            }
+          >
+            Gửi lại thư
+          </button>
+          <button
+            type="button"
+            className="vn-link-button"
+            disabled={busy}
+            onClick={() => {
+              setPending(null);
+              setError(null);
+              setInfo(null);
+            }}
+          >
+            Dùng tài khoản khác
+          </button>
+          {info ? <p role="status">{info}</p> : null}
+          {error ? <p className="vn-error">{error}</p> : null}
+        </form>
+      </main>
+    );
+  }
+
+  const signup = mode === "signup";
+  return (
+    <main className="vn-signin">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(() =>
+            signup
+              ? signUpWithEmail(email.trim(), password)
+              : signInWithEmail(email.trim(), password),
+          );
+        }}
+      >
+        <h1>VietNotion</h1>
+        <button type="button" disabled={busy} onClick={() => void run(signInWithGoogle)}>
+          Đăng nhập bằng Google
+        </button>
+        <p className="vn-signin-or">hoặc dùng email</p>
+        <label htmlFor="email">Email</label>
+        <input
+          id="email"
+          type="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          autoComplete="email"
+          required
+        />
+        <label htmlFor="password">Mật khẩu</label>
+        <input
+          id="password"
+          type="password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete={signup ? "new-password" : "current-password"}
+          minLength={6}
+          required
+        />
+        <button type="submit" disabled={busy || email.trim() === "" || password === ""}>
+          {busy ? "Đang xử lý…" : signup ? "Tạo tài khoản" : "Đăng nhập"}
+        </button>
+        <button
+          type="button"
+          className="vn-link-button"
+          onClick={() => {
+            setMode(signup ? "signin" : "signup");
+            setError(null);
+            setInfo(null);
+          }}
+        >
+          {signup ? "Đã có tài khoản? Đăng nhập" : "Chưa có tài khoản? Tạo tài khoản"}
+        </button>
+        {signup ? null : (
+          <button
+            type="button"
+            className="vn-link-button"
+            disabled={busy}
+            onClick={() => {
+              if (email.trim() === "") {
+                setError("Nhập email trước, rồi bấm Quên mật khẩu.");
+                return;
+              }
+              void run(async () => {
+                await resetPassword(email.trim());
+                setInfo(`Nếu ${email.trim()} có tài khoản, thư đặt lại mật khẩu đã được gửi.`);
+              });
+            }}
+          >
+            Quên mật khẩu
+          </button>
+        )}
+        {info ? <p role="status">{info}</p> : null}
         {error ? <p className="vn-error">{error}</p> : null}
       </form>
     </main>
