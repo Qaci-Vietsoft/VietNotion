@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { PageNode } from "../api";
+import { ChevronDown, ChevronRight, Database, Eye, Icon, MessageSquare, Plus, Trash2 } from "./icons";
 
 export interface TreeNode extends PageNode {
   children: TreeNode[];
@@ -75,10 +76,10 @@ function Row({
           onClick={() => setOpen(!open)}
           disabled={!hasChildren}
         >
-          {hasChildren ? (open ? "▾" : "▸") : "·"}
+          {hasChildren ? <Icon as={open ? ChevronDown : ChevronRight} size={14} /> : <span className="vn-twisty-dot" aria-hidden="true" />}
         </button>
         <button type="button" className="vn-tree-title" onClick={() => props.onSelect(node.id)}>
-          {node.is_database ? <span className="vn-db-mark" aria-label="Bảng dữ liệu">▤ </span> : null}
+          {node.is_database ? <span className="vn-db-mark" role="img" aria-label="Bảng dữ liệu"><Icon as={Database} size={14} /> </span> : null}
           {node.title}
         </button>
         {canEdit ? (
@@ -86,17 +87,23 @@ function Row({
             <button
               type="button"
               title="Thêm trang con"
+              aria-label="Thêm trang con"
               onClick={() => props.onCreateChild(node.id)}
             >
-              ＋
+              <Icon as={Plus} size={14} />
             </button>
-            <button type="button" title="Bỏ vào thùng rác" onClick={() => props.onTrash(node.id)}>
-              🗑
+            <button type="button" title="Bỏ vào thùng rác" aria-label="Bỏ vào thùng rác" onClick={() => props.onTrash(node.id)}>
+              <Icon as={Trash2} size={14} />
             </button>
           </span>
         ) : (
-          <span className="vn-tree-role" title="Bạn chỉ có quyền xem trang này">
-            {node.role === "commenter" ? "💬" : "👁"}
+          <span
+            className="vn-tree-role"
+            role="img"
+            title={node.role === "commenter" ? "Bạn có quyền bình luận trang này" : "Bạn chỉ có quyền xem trang này"}
+            aria-label={node.role === "commenter" ? "Bình luận" : "Chỉ xem"}
+          >
+            <Icon as={node.role === "commenter" ? MessageSquare : Eye} size={14} />
           </span>
         )}
       </div>
@@ -117,7 +124,7 @@ export function Sidebar(props: SidebarProps) {
       <div className="vn-sidebar-head">
         <h2>Trang</h2>
         <button type="button" title="Trang mới" aria-label="Trang mới" onClick={props.onCreateRoot}>
-          ＋
+          <Icon as={Plus} size={16} />
         </button>
       </div>
       <ul

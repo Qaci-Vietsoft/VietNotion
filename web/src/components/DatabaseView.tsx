@@ -16,6 +16,8 @@ import {
 import { cellText, ColumnConfigFields, ComputedCell, isComputed, RelationCell, type NewConfig } from "./DbComputed";
 import { AutomationPanel } from "./AutomationPanel";
 import { CalendarView, GalleryView, TimelineView } from "./DbExtraViews";
+import type { LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Calendar, CalendarDays, CircleDot, Columns3, FunctionSquare, GalleryHorizontal, GanttChart, Hash, Icon, Sigma, SquareCheck, Table, Type, Zap } from "./icons";
 
 /**
  * Bảng dữ liệu của một trang (NOT-07.1): xem dạng bảng hoặc Kanban, lọc, sắp, nhóm, sửa ô theo
@@ -28,15 +30,15 @@ import { CalendarView, GalleryView, TimelineView } from "./DbExtraViews";
  * Mỗi hàng là một trang con: bấm vào tên hàng để mở trang đó.
  */
 
-const KINDS: Array<{ value: DbColumnKind; label: string; icon: string }> = [
-  { value: "text", label: "Chữ", icon: "Aa" },
-  { value: "number", label: "Số", icon: "#" },
-  { value: "select", label: "Lựa chọn", icon: "◉" },
-  { value: "date", label: "Ngày", icon: "▦" },
-  { value: "checkbox", label: "Ô đánh dấu", icon: "☑" },
-  { value: "relation", label: "Quan hệ", icon: "⇄" },
-  { value: "rollup", label: "Tổng hợp", icon: "Σ" },
-  { value: "formula", label: "Công thức", icon: "ƒ" },
+const KINDS: Array<{ value: DbColumnKind; label: string; icon: LucideIcon }> = [
+  { value: "text", label: "Chữ", icon: Type },
+  { value: "number", label: "Số", icon: Hash },
+  { value: "select", label: "Lựa chọn", icon: CircleDot },
+  { value: "date", label: "Ngày", icon: Calendar },
+  { value: "checkbox", label: "Ô đánh dấu", icon: SquareCheck },
+  { value: "relation", label: "Quan hệ", icon: ArrowLeftRight },
+  { value: "rollup", label: "Tổng hợp", icon: Sigma },
+  { value: "formula", label: "Công thức", icon: FunctionSquare },
 ];
 /** Kiểu đổi qua lại được; quan hệ, tổng hợp và công thức có cấu hình riêng nên chỉ chọn lúc thêm cột. */
 const PLAIN_KINDS = KINDS.filter((k) => !isComputed(k.value) && k.value !== "relation");
@@ -68,14 +70,14 @@ function message(reason: unknown): string {
   return ERRORS[text] ?? text;
 }
 
-const VIEW_ICON: Record<string, string> = {
-  kanban: "▥",
-  calendar: "▦",
-  gallery: "▣",
-  timeline: "≣",
+const VIEW_ICON: Record<string, LucideIcon> = {
+  kanban: Columns3,
+  calendar: CalendarDays,
+  gallery: GalleryHorizontal,
+  timeline: GanttChart,
 };
 
-const kindIcon = (kind: DbColumnKind) => KINDS.find((k) => k.value === kind)?.icon ?? "Aa";
+const kindIcon = (kind: DbColumnKind) => <Icon as={KINDS.find((k) => k.value === kind)?.icon ?? Type} size={14} />;
 const display = cellText;
 
 export function DatabaseView({
@@ -250,7 +252,7 @@ export function DatabaseView({
             aria-selected={item.id === view.id}
             onClick={() => setViewId(item.id)}
           >
-            {VIEW_ICON[item.kind] ?? "▤"} {item.name}
+            <Icon as={VIEW_ICON[item.kind] ?? Table} size={14} /> {item.name}
           </button>
         ))}
         {canEdit ? (
@@ -326,7 +328,7 @@ export function DatabaseView({
         <span className="vn-spacer" />
         {canEdit && workspace !== undefined ? (
           <button type="button" onClick={() => setAutomating(true)}>
-            ⚡ Tự động hóa
+            <Icon as={Zap} size={14} /> Tự động hóa
           </button>
         ) : null}
         <button type="button" aria-pressed={panel === "filter"} onClick={() => setPanel(panel === "filter" ? null : "filter")}>
@@ -638,7 +640,7 @@ function NewColumn({
       <select aria-label="Kiểu cột" value={kind} onChange={(e) => setKind(e.target.value as DbColumnKind)}>
         {KINDS.map((k) => (
           <option key={k.value} value={k.value}>
-            {k.icon} {k.label}
+            {k.label}
           </option>
         ))}
       </select>
@@ -821,7 +823,7 @@ function TableGrid({
                       >
                         {PLAIN_KINDS.map((k) => (
                           <option key={k.value} value={k.value}>
-                            {k.icon} {k.label}
+                            {k.label}
                           </option>
                         ))}
                       </select>

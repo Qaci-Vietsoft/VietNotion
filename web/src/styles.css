@@ -30,8 +30,12 @@
   --vn-tint-red: #fdebec;
   --vn-tint-green: #edf3ec;
   --vn-tint-purple: #f3eef9;
-  font-family: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   color-scheme: light dark;
+  /* Thang lớp chồng cố định, thay cho các z-index tuỳ tiện. */
+  --vn-z-fab: 30;
+  --vn-z-drawer: 50;
+  --vn-focus: var(--vn-accent);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -125,7 +129,7 @@ textarea {
 /* Đăng nhập ---------------------------------------------------------------- */
 
 .vn-signin {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   place-items: center;
   padding: 16px;
@@ -1050,7 +1054,7 @@ textarea {
 .vn-app {
   display: flex;
   flex-direction: row;
-  height: 100vh;
+  height: 100dvh;
   min-height: 0;
   overflow: hidden;
 }
@@ -3161,4 +3165,213 @@ textarea {
   background: var(--vn-primary);
   color: var(--vn-primary-fg);
   border-color: var(--vn-primary);
+}
+
+
+/* ============================================================================
+ * Lượt chỉnh giao diện theo ui-ux-pro-max / baseline-ui:
+ * biểu tượng SVG, chữ xuống dòng đẹp, vòng focus rõ, vùng bấm đủ lớn, giảm chuyển động,
+ * thanh bên dạng ngăn kéo trên điện thoại.
+ * ========================================================================== */
+
+/* Chữ: tiêu đề cân dòng, đoạn văn tránh chữ mồ côi, số trong bảng thẳng cột. */
+h1,
+h2,
+h3,
+.vn-note-title {
+  text-wrap: balance;
+}
+
+p,
+li,
+.vn-hint {
+  text-wrap: pretty;
+}
+
+table,
+.vn-db,
+.vn-badge,
+.vn-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Focus: một vòng nhìn thấy được cho mọi thứ bấm được bằng bàn phím. */
+:where(button, a, input, select, textarea, summary, [role="tab"], [role="menuitem"], [tabindex]):focus-visible {
+  outline: 2px solid var(--vn-focus);
+  outline-offset: 2px;
+}
+
+/* Biểu tượng SVG thẳng hàng với chữ. */
+.vn-nav-icon,
+.vn-quick-icon {
+  display: inline-grid;
+  place-items: center;
+}
+
+.vn-nav-icon svg,
+.vn-quick-icon svg,
+.vn-inline-icon {
+  flex: none;
+  vertical-align: -2px;
+}
+
+/* Nút chỉ có biểu tượng: vuông, tối thiểu 32px trên chuột. */
+.vn-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+
+.vn-count {
+  font-size: 0.75rem;
+}
+
+.vn-ai-fab {
+  z-index: var(--vn-z-fab);
+}
+
+button:not(:disabled),
+[role="tab"],
+[role="menuitem"],
+summary {
+  cursor: pointer;
+}
+
+/* Màn cảm ứng: vùng bấm tối thiểu 44px. */
+@media (pointer: coarse) {
+  .vn-nav-item,
+  .vn-icon-button,
+  .vn-tree-row,
+  .vn-menu [role="menuitem"] {
+    min-height: 44px;
+  }
+
+  .vn-icon-button {
+    min-width: 44px;
+  }
+}
+
+/* Thanh trên cùng cho điện thoại: nút mở thanh bên + tên không gian. */
+.vn-mobile-bar {
+  display: none;
+}
+
+.vn-scrim {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .vn-mobile-bar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    padding-block-start: max(6px, env(safe-area-inset-top));
+    background: var(--vn-bg);
+    border-block-end: 1px solid var(--vn-border);
+  }
+
+  .vn-mobile-bar .vn-icon-button {
+    border: none;
+  }
+
+  .vn-mobile-title {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .vn-side {
+    display: flex;
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: var(--vn-z-drawer);
+    width: min(300px, 86vw);
+    padding-block-start: env(safe-area-inset-top);
+    padding-block-end: env(safe-area-inset-bottom);
+    box-shadow: var(--vn-shadow);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform 200ms ease-out,
+      visibility 0s linear 200ms;
+  }
+
+  .vn-side[data-open="true"] {
+    transform: none;
+    visibility: visible;
+    transition: transform 200ms ease-out;
+  }
+
+  .vn-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--vn-z-drawer) - 1);
+    background: rgb(0 0 0 / 40%);
+  }
+
+  .vn-ai-fab {
+    inset-block-end: max(20px, env(safe-area-inset-bottom));
+  }
+}
+
+/* Người dùng xin giảm chuyển động: bỏ hiệu ứng, giữ nguyên kết quả. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.vn-twisty {
+  display: inline-grid;
+  place-items: center;
+}
+
+.vn-twisty-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.5;
+}
+
+.vn-tree-actions button,
+.vn-sidebar-head button,
+.vn-tree-role {
+  display: inline-grid;
+  place-items: center;
+}
+
+/* Thẻ thao tác nhanh ở Trang chủ: nội dung bám mép trên để các thẻ thẳng hàng. */
+.vn-quick button {
+  align-content: start;
+  justify-content: start;
+}
+
+/* Màn hẹp: nội dung trang thẳng hàng với tiêu đề (16px), không chừa lề cho tay nắm kéo khối
+ * vốn chỉ hiện khi rê chuột. */
+@media (max-width: 640px) {
+  .vn-editor .bn-editor {
+    padding-inline: 16px;
+  }
+
+  .vn-note .vn-links {
+    margin-inline: 16px;
+  }
 }

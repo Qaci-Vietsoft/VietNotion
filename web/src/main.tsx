@@ -4,6 +4,12 @@ import { App } from "./App";
 // Dáng vẻ sẵn có của BlockNote phải vào trước `styles.css`, để phần tùy biến của VietNotion
 // (bảng màu, hai kiểu khối riêng, danh sách lệnh) đè lên được.
 import "@blocknote/mantine/style.css";
+// Be Vietnam Pro: thiết kế cho tiếng Việt (dấu chồng không đè dòng trên), tự lưu trữ để chạy
+// được cả khi ngoại tuyến và trong ứng dụng máy tính. Trình duyệt chỉ tải phần chữ cần dùng.
+import "@fontsource/be-vietnam-pro/400.css";
+import "@fontsource/be-vietnam-pro/500.css";
+import "@fontsource/be-vietnam-pro/600.css";
+import "@fontsource/be-vietnam-pro/700.css";
 import "./styles.css";
 
 const container = document.getElementById("root");

@@ -18,6 +18,7 @@ import { firebaseSignOut } from "./firebase";
 import { forgetAll } from "./offline";
 import { startBackgroundSync } from "./offlineSync";
 import { loadDiagramSettings } from "./editor/diagramRuntime";
+import { Archive, Bell, House, Icon, LayoutTemplate, Menu, PenLine, Plug, ScrollText, Sparkles, Stamp, Users, Zap } from "./components/icons";
 
 /**
  * Vỏ ứng dụng: đăng nhập, chọn không gian làm việc, cây trang, trình soạn thảo và tìm kiếm.
@@ -90,7 +91,19 @@ export function App() {
    * trước — "đã tạo trang từ mẫu"… — không còn nói về trang đang xem nữa, nên bỏ đi. Luồng tạo
    * từ mẫu vẫn gọi thẳng `setSelected`, để thông báo vừa đặt không bị xoá ngay.
    */
+  // Thanh bên dạng ngăn kéo trên màn hẹp (điện thoại): mở bằng nút ☰, tự đóng khi đổi trang.
+  const [navOpen, setNavOpen] = useState(false);
+  useEffect(() => {
+    if (!navOpen) return;
+    const close = (event: KeyboardEvent) => event.key === "Escape" && setNavOpen(false);
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [navOpen]);
+
+  useEffect(() => setNavOpen(false), [selected]);
+
   const openPage = useCallback((page: number) => {
+    setNavOpen(false);
     setNotice(null);
     setFocusComment(null);
     setFocusBlock(null);
@@ -343,7 +356,8 @@ export function App() {
 
   return (
     <div className="vn-app">
-      <aside className="vn-side" aria-label="Thanh bên">
+      {navOpen ? <div className="vn-scrim" aria-hidden="true" onClick={() => setNavOpen(false)} /> : null}
+      <aside id="vn-side" className="vn-side" data-open={navOpen} aria-label="Thanh bên">
         <div className="vn-side-top">
           <div className="vn-side-brand">
             <span className="vn-logo" aria-hidden="true">V</span>
@@ -379,15 +393,16 @@ export function App() {
             onClick={() => {
               setNotice(null);
               setSelected(null);
+              setNavOpen(false);
             }}
           >
-            <span className="vn-nav-icon">⌂</span>Trang chủ
+            <span className="vn-nav-icon"><Icon as={House} /></span>Trang chủ
           </button>
           <button type="button" className="vn-nav-item" onClick={newRootPage}>
-            <span className="vn-nav-icon">✎</span>Trang mới
+            <span className="vn-nav-icon"><Icon as={PenLine} /></span>Trang mới
           </button>
           <button type="button" className="vn-nav-item" onClick={() => setPicking(true)}>
-            <span className="vn-nav-icon">▦</span>Thư viện mẫu
+            <span className="vn-nav-icon"><Icon as={LayoutTemplate} /></span>Thư viện mẫu
           </button>
           <button
             type="button"
@@ -395,7 +410,7 @@ export function App() {
             aria-pressed={chat}
             onClick={() => setChat((open) => !open)}
           >
-            <span className="vn-nav-icon is-ai">✦</span>Hỏi VietNotion
+            <span className="vn-nav-icon is-ai"><Icon as={Sparkles} /></span>Hỏi VietNotion
           </button>
           <button
             type="button"
@@ -406,7 +421,7 @@ export function App() {
               loadInbox();
             }}
           >
-            <span className="vn-nav-icon">🔔</span>Thông báo
+            <span className="vn-nav-icon"><Icon as={Bell} /></span>Thông báo
             {inbox.unread ? <span className="vn-badge" aria-label={`${inbox.unread} chưa đọc`}>{inbox.unread}</span> : null}
           </button>
           {bell ? (
@@ -422,7 +437,7 @@ export function App() {
                 >
                   {item.message ? (
                     <>
-                      ⚡ {item.message} <span className="vn-hint">— {item.page_title}</span>
+                      <Icon as={Zap} size={14} className="vn-inline-icon" /> {item.message} <span className="vn-hint">— {item.page_title}</span>
                     </>
                   ) : (
                     <>
@@ -435,24 +450,24 @@ export function App() {
             </div>
           ) : null}
           <button type="button" className="vn-nav-item" onClick={() => setPeople(true)}>
-            <span className="vn-nav-icon">👥</span>Thành viên
+            <span className="vn-nav-icon"><Icon as={Users} /></span>Thành viên
           </button>
           {reviews.length ? (
             <button type="button" className="vn-nav-item" onClick={() => setReviewList(true)}>
-              <span className="vn-nav-icon">✔</span>Chờ tôi duyệt ({reviews.length})
+              <span className="vn-nav-icon"><Icon as={Stamp} /></span>Chờ tôi duyệt ({reviews.length})
             </button>
           ) : null}
           {workspaces?.find((item) => item.id === workspace)?.role === "admin" ? (
             <button type="button" className="vn-nav-item" onClick={() => setAuditing(true)}>
-              <span className="vn-nav-icon">🧾</span>Nhật ký
+              <span className="vn-nav-icon"><Icon as={ScrollText} /></span>Nhật ký
             </button>
           ) : null}
           <button type="button" className="vn-nav-item" onClick={() => setIntegrating(true)}>
-            <span className="vn-nav-icon">🔌</span>Tích hợp
+            <span className="vn-nav-icon"><Icon as={Plug} /></span>Tích hợp
           </button>
           {workspaces?.find((item) => item.id === workspace)?.role === "admin" ? (
             <button type="button" className="vn-nav-item" onClick={() => setBackingUp(true)}>
-              <span className="vn-nav-icon">🗄</span>Sao lưu
+              <span className="vn-nav-icon"><Icon as={Archive} /></span>Sao lưu
             </button>
           ) : null}
         </nav>
@@ -560,6 +575,19 @@ export function App() {
       ) : null}
 
       <main className="vn-main">
+        <div className="vn-mobile-bar">
+          <button
+            type="button"
+            className="vn-icon-button"
+            aria-label="Mở thanh bên"
+            aria-controls="vn-side"
+            aria-expanded={navOpen}
+            onClick={() => setNavOpen(true)}
+          >
+            <Icon as={Menu} size={20} />
+          </button>
+          <span className="vn-mobile-title">{workspaceName}</span>
+        </div>
         {offline !== null ? (
           <p className="vn-banner vn-offline" role="status">
             <span>
@@ -664,7 +692,7 @@ export function App() {
           title="Hỏi VietNotion"
           onClick={() => setChat(true)}
         >
-          ✦
+          <Icon as={Sparkles} size={20} />
         </button>
       )}
 

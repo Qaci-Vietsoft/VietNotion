@@ -14,6 +14,7 @@
     "@blocknote/mantine": "^0.57.1",
     "@blocknote/react": "^0.57.1",
     "@excalidraw/excalidraw": "^0.18.1",
+    "@fontsource/be-vietnam-pro": "^5.3.1",
     "@mantine/core": "^8.3.18",
     "@mantine/hooks": "^8.3.18",
     "@tiptap/core": "2.27.3",
@@ -30,6 +31,7 @@
     "@tiptap/starter-kit": "2.27.3",
     "@tiptap/suggestion": "2.27.3",
     "firebase": "^11.10.0",
+    "lucide-react": "^1.91.0",
     "mermaid": "^12.4.1",
     "react": "18.3.1",
     "react-dom": "18.3.1"
