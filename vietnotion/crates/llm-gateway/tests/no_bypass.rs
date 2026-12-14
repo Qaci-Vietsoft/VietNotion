@@ -291,6 +291,8 @@ const KEY_FETCH_CLIENT: &str = "reqwest";
 const KEY_FETCH_FILE: &str = "crates/server/src/google_keys.rs";
 /// Đường ra thứ hai, có chủ ý: webhook gửi siêu dữ liệu sự kiện tới địa chỉ do quản trị đăng ký.
 const WEBHOOK_FILE: &str = "crates/server/src/webhooks.rs";
+/// Đường ra thứ ba, có chủ ý (2026-12-15): **đọc** trang mẫu Notion công khai theo link người dùng dán.
+const NOTION_FILE: &str = "crates/server/src/notion_link.rs";
 const KEY_FETCH_URL_LINE: &str =
     "\"https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com\";";
 
@@ -443,8 +445,8 @@ fn key_fetch_stays_a_single_fixed_get() {
         .collect();
     assert_eq!(
         mentions,
-        vec![KEY_FETCH_FILE.to_string(), WEBHOOK_FILE.to_string()],
-        "chỉ {KEY_FETCH_FILE} và {WEBHOOK_FILE} được dùng {KEY_FETCH_CLIENT}"
+        vec![KEY_FETCH_FILE.to_string(), NOTION_FILE.to_string(), WEBHOOK_FILE.to_string()],
+        "chỉ {KEY_FETCH_FILE}, {NOTION_FILE} và {WEBHOOK_FILE} được dùng {KEY_FETCH_CLIENT}"
     );
 
     // 2. File đó chỉ GET đúng địa chỉ khóa cố định của Google, không gửi dữ liệu nào đi.
@@ -506,5 +508,47 @@ fn webhook_egress_is_narrow() {
     // 3. Phải qua kiểm SSRF, ghim địa chỉ đã kiểm, không theo chuyển hướng, có hạn thời gian.
     for required in ["ssrf::check_url", "ssrf::resolve", ".resolve(", "redirect::Policy::none()", "Duration::from_secs(5)", ".no_proxy()"] {
         assert!(code.contains(required), "{WEBHOOK_FILE} phải có `{required}`");
+    }
+}
+
+/// Nhập mẫu Notion: chỉ **đọc** từ hai địa chỉ cố định của Notion. Link người dùng dán không bao giờ
+/// được gọi thẳng (chỉ tách lấy mã trang), và tệp này không chạm tới dữ liệu của VietNotion, nên
+/// không có nội dung nào của người dùng đi ra theo đường này.
+#[test]
+fn notion_link_is_read_only_and_fixed() {
+    let root = workspace_root();
+    let source = std::fs::read_to_string(root.join(NOTION_FILE)).unwrap();
+    let code = without_comments(&source);
+
+    // 1. Hai địa chỉ gốc là hằng số cố định của Notion; mọi lời gọi ghép từ đúng hai hằng số đó.
+    assert!(code.contains("const NOTION_API: &str = \"https://www.notion.so/api/v3/\";"));
+    assert!(code.contains("const NOTION_GALLERY: &str = \"https://www.notion.com/templates/\";"));
+    assert_eq!(
+        call_arguments(&code, "post"),
+        vec!["format!(\"{NOTION_API}{endpoint}\""],
+        "POST chỉ tới NOTION_API"
+    );
+    assert_eq!(
+        call_arguments(&code, "get")
+            .into_iter()
+            .filter(|argument| argument.starts_with("format!"))
+            .collect::<Vec<_>>(),
+        vec!["format!(\"{NOTION_GALLERY}{slug}\""],
+        "GET chỉ tới NOTION_GALLERY"
+    );
+    // Các điểm cuối được gọi là hằng chuỗi, không lấy từ đầu vào.
+    assert!(code.contains("endpoint: &'static str"));
+
+    // 2. Không đụng tới cơ sở dữ liệu hay nội dung trang: không có gì của người dùng đi ra.
+    for forbidden in ["sqlx", "PgConnection", "Ctx", "page_blocks", "db_cells", "export::", "retrieval::", "AppState"] {
+        assert!(!code.contains(forbidden), "{NOTION_FILE} không được đọc dữ liệu VietNotion ({forbidden})");
+    }
+    for method in ["put", "patch", "delete", "head", "request", "multipart", "form", "bearer_auth", "basic_auth"] {
+        assert!(call_arguments(&code, method).is_empty(), "{NOTION_FILE} không được gọi `.{method}(`");
+    }
+
+    // 3. Không theo chuyển hướng, không qua proxy, có hạn thời gian và giới hạn kích thước.
+    for required in ["redirect::Policy::none()", ".no_proxy()", "Duration::from_secs(15)", "MAX_RESPONSE_BYTES"] {
+        assert!(code.contains(required), "{NOTION_FILE} phải có `{required}`");
     }
 }

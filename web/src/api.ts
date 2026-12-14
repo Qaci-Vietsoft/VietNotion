@@ -910,6 +910,13 @@ export const api = {
   /** Thêm các mẫu dựng sẵn còn thiếu vào không gian (không ghi đè mẫu cùng tên đã có). */
   addStarterTemplates: (workspace: number) =>
     request<{ added: number; total: number }>("POST", `/api/workspaces/${workspace}/templates/starter`, {}),
+  /** Nhập một mẫu Notion công khai từ link (notion.com/templates/… hoặc *.notion.site/…) thành mẫu. */
+  importNotionTemplate: (workspace: number, url: string) =>
+    request<{ template: number; title: string; pages: number; databases: number; skipped: string[] }>(
+      "POST",
+      `/api/workspaces/${workspace}/templates/notion`,
+      { url },
+    ),
   instantiateTemplate: (template: number, parent?: number | null) =>
     request<{ page: number; skipped: number; message: string }>(
       "POST",

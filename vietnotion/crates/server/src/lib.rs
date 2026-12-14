@@ -14,6 +14,7 @@ mod integrations;
 mod invitations;
 mod error;
 mod mcp;
+mod notion_link;
 pub mod pages;
 pub mod permissions;
 mod publish;

@@ -17,6 +17,8 @@
   --vn-primary: #171717;
   --vn-primary-fg: #fafafa;
   --vn-accent: #2563eb;
+  /* Chữ trên nền màu nhấn: đủ tương phản 4.5:1 ở cả hai chế độ. */
+  --vn-on-accent: #ffffff;
   --vn-ai: #7c3aed;
   --vn-danger: #dc2626;
   --vn-danger-bg: #fef2f2;
@@ -53,6 +55,7 @@
     --vn-primary: #e5e5e5;
     --vn-primary-fg: #171717;
     --vn-accent: #7aa2ff;
+    --vn-on-accent: #0a0a0a;
     --vn-ai: #a78bfa;
     --vn-danger: #f87171;
     --vn-danger-bg: #2a1414;
@@ -2363,7 +2366,7 @@ textarea {
   padding: 0 5px;
   border-radius: 9px;
   background: var(--vn-danger);
-  color: #fff;
+  color: var(--vn-on-accent);
   font-size: 0.7rem;
   font-weight: 700;
   text-align: center;
@@ -2478,7 +2481,7 @@ textarea {
   margin-inline-start: -6px;
   border: 2px solid var(--vn-bg);
   background: var(--vn-ai);
-  color: #fff;
+  color: var(--vn-on-accent);
 }
 
 .vn-presence .vn-avatar:first-child {
@@ -2638,7 +2641,7 @@ textarea {
 
 .vn-calendar-day[data-today="true"] .vn-calendar-num {
   background: var(--vn-accent, #2563eb);
-  color: #fff;
+  color: var(--vn-on-accent);
   border-radius: 999px;
   padding-inline: 6px;
 }
@@ -2746,7 +2749,7 @@ textarea {
   border: none;
   border-radius: var(--vn-radius-sm);
   background: var(--vn-accent, #2563eb);
-  color: #fff;
+  color: var(--vn-on-accent);
   padding: 3px 8px;
   text-align: start;
   overflow: hidden;
@@ -3113,7 +3116,7 @@ textarea {
 .vn-template-chips button[aria-selected="true"] {
   background: var(--vn-accent, #2563eb);
   border-color: var(--vn-accent, #2563eb);
-  color: #fff;
+  color: var(--vn-on-accent);
 }
 
 .vn-template-chips button[aria-selected="true"] .vn-hint {
@@ -3374,4 +3377,48 @@ summary {
   .vn-note .vn-links {
     margin-inline: 16px;
   }
+}
+
+/* Nhập mẫu từ Notion ------------------------------------------------------- */
+
+.vn-notion-import {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  margin-block-end: 14px;
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius);
+  background: var(--vn-surface);
+}
+
+.vn-notion-import label {
+  font-weight: 600;
+}
+
+.vn-notion-import-row {
+  display: flex;
+  gap: 8px;
+  margin-block-start: 6px;
+}
+
+.vn-notion-import-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.vn-notion-import .vn-primary {
+  background: var(--vn-primary);
+  color: var(--vn-primary-fg);
+  border-color: var(--vn-primary);
+}
+
+.vn-notion-import-result p {
+  margin: 0;
+}
+
+.vn-notion-import-result ul {
+  margin: 4px 0 0;
+  padding-inline-start: 18px;
+  color: var(--vn-muted);
+  font-size: 0.85rem;
 }
