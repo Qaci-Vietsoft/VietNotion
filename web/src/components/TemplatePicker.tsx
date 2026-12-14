@@ -7,7 +7,8 @@ import { Panel } from "./Panel";
 const ALL = "Tất cả";
 const MINE = "Của tôi";
 /** Thứ tự nhóm trong thư viện mẫu. */
-const ORDER = ["Công việc", "Dự án", "Kỹ thuật & Sản phẩm", "Marketing & Bán hàng", "Nhân sự", "Thiết kế", "Học tập", "Cuộc sống", "Làm tự do", MINE];
+const FROM_NOTION = "Từ Notion";
+const ORDER = [FROM_NOTION, "Công việc", "Dự án", "Kỹ thuật & Sản phẩm", "Marketing & Bán hàng", "Nhân sự", "Thiết kế", "Học tập", "Cuộc sống", "Làm tự do", MINE];
 
 /**
  * Chọn một mẫu rồi tạo trang mới từ nó.
@@ -92,6 +93,14 @@ export function TemplatePicker({
         </p>
       ) : (
         <>
+        <NotionImport
+          workspace={workspace}
+          onImported={async () => {
+            await load();
+            setCategory(FROM_NOTION);
+            setQuery("");
+          }}
+        />
         <div className="vn-template-tools">
           <input
             type="search"
@@ -178,3 +187,87 @@ function plain(text: string | null | undefined): string {
   const clean = text.replace(/^(#+|[-*>]|\d+\.)\s*/, "").replace(/[*_`]/g, "").trim();
   return clean.length > 110 ? `${clean.slice(0, 107)}…` : clean;
 }
+
+/**
+ * Nhập mẫu Notion bằng link: người dùng chọn mẫu trên thư viện của Notion (mở ở tab khác), dán
+ * link vào đây, máy chủ kéo nội dung về thành một mẫu trong nhóm "Từ Notion".
+ */
+function NotionImport({ workspace, onImported }: { workspace: number; onImported: () => Promise<void> }) {
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ title: string; summary: string; skipped: string[] } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = () => {
+    const link = url.trim();
+    if (!link) return;
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    api
+      .importNotionTemplate(workspace, link)
+      .then(async (imported) => {
+        const parts = [`${imported.pages} trang`];
+        if (imported.databases) parts.push(`${imported.databases} bảng dữ liệu`);
+        setResult({ title: imported.title, summary: parts.join(", "), skipped: imported.skipped });
+        setUrl("");
+        await onImported();
+      })
+      .catch((reason: Error) => setError(reason.message))
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <section className="vn-notion-import" aria-label="Nhập mẫu từ Notion">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+      >
+        <label htmlFor="vn-notion-url">Nhập mẫu từ Notion</label>
+        <div className="vn-notion-import-row">
+          <input
+            id="vn-notion-url"
+            type="url"
+            inputMode="url"
+            placeholder="Dán link mẫu, ví dụ https://www.notion.com/templates/…"
+            value={url}
+            disabled={busy}
+            onChange={(event) => setUrl(event.target.value)}
+          />
+          <button type="submit" className="vn-primary" disabled={busy || !url.trim()}>
+            {busy ? "Đang kéo về…" : "Nhập"}
+          </button>
+        </div>
+      </form>
+      <p className="vn-hint">
+        Chọn mẫu ở{" "}
+        <a href="https://www.notion.com/templates" target="_blank" rel="noreferrer noopener">
+          thư viện mẫu của Notion
+        </a>{" "}
+        rồi dán link vào đây. Dùng được link trang mẫu (notion.com/templates/…) hoặc trang Notion đã bật chia sẻ công
+        khai (…notion.site/…). Mẫu trả phí không nhập được.
+      </p>
+      {error ? <p className="vn-error" role="alert">{error}</p> : null}
+      {result ? (
+        <div role="status" className="vn-notion-import-result">
+          <p>
+            Đã nhập “{result.title}” ({result.summary}) vào nhóm “{FROM_NOTION}”. Bấm vào mẫu bên dưới để tạo trang.
+          </p>
+          {result.skipped.length ? (
+            <details>
+              <summary>{result.skipped.length} phần chưa chuyển được</summary>
+              <ul>
+                {result.skipped.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+

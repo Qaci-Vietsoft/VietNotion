@@ -16,10 +16,12 @@
 
 mod fake;
 mod gateway;
+mod local_model;
 mod provider;
 mod sealed;
 
 pub use fake::{DeterministicFakeProvider, NOT_FOUND};
 pub use gateway::{Completion, Gateway, GatewayError};
+pub use local_model::LocalModelProvider;
 pub use provider::{ModelProvider, ProviderError, RealModelProvider};
 pub use sealed::{ModelReply, SealedPrompt, Task};

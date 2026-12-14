@@ -251,6 +251,27 @@ export interface PagePermissions {
 
 export type WorkspaceRole = "admin" | "member";
 
+/** Một lời mời đang chờ: vào không gian, hoặc xem một trang (khi có `page_id`). */
+export interface Invitation {
+  id: number;
+  /** Người được mời: email (bản mạng) hoặc tên đăng nhập. */
+  subject: string;
+  workspace_id: number;
+  workspace_name: string;
+  workspace_role: WorkspaceRole;
+  page_id: number | null;
+  page_title: string | null;
+  page_role: PageRole | null;
+  /** Định danh của người mời. */
+  invited_by: string;
+  created_at: string;
+}
+
+export type InviteResult =
+  | { status: "invited"; invitation: Invitation }
+  /** Người đã ở trong không gian: được cấp quyền trang ngay, không cần chấp nhận. */
+  | { status: "granted"; user: number; role: PageRole };
+
 export type AutomationTrigger = { type: "row_created" } | { type: "cell_changed"; column: number; to?: unknown; from?: unknown };
 export type AutomationAction =
   | { type: "set_cell"; column: number; value: unknown }
@@ -493,7 +514,17 @@ export interface ChatReply {
   prompt_sent: string;
 }
 
+/** Trạng thái Copilot: mô hình thật (Gemma), mô hình giả để chạy thử, hay chưa cấu hình. */
+export interface AiStatus {
+  kind: "model" | "fake" | "none";
+  model?: string;
+  ready: boolean;
+}
+
 export const api = {
+  aiStatus: () => request<AiStatus>("GET", "/api/ai/status"),
+  /** Nạp sẵn mô hình (máy chạy mô hình tự tắt khi không dùng); trả về ngay. */
+  aiWarmup: () => request<{ started: boolean }>("POST", "/api/ai/warmup", {}),
   login: (subject: string) => request<{ token: string }>("POST", "/api/auth/login", { subject }),
   /** Đổi ID token của Firebase lấy phiên của máy chủ (bản đưa lên mạng). */
   loginWithFirebase: (idToken: string) =>
@@ -754,6 +785,23 @@ export const api = {
   removeMember: (workspace: number, user: number) =>
     request<void>("DELETE", `/api/workspaces/${workspace}/members/${user}`),
 
+  /** Lời mời đang chờ dành cho mình. */
+  myInvitations: () =>
+    request<{ count: number; invitations: Invitation[] }>("GET", "/api/invitations").then((r) => r.invitations),
+  acceptInvitation: (id: number) =>
+    request<{ workspace: number; workspace_name: string; page: number | null }>("POST", `/api/invitations/${id}/accept`, {}),
+  declineInvitation: (id: number) => request<{ status: string }>("POST", `/api/invitations/${id}/decline`, {}),
+  revokeInvitation: (id: number) => request<{ status: string }>("DELETE", `/api/invitations/${id}`),
+  /** Quản trị mời người vào không gian; người đó phải chấp nhận mới vào. */
+  inviteToWorkspace: (workspace: number, subject: string, role: WorkspaceRole) =>
+    request<InviteResult>("POST", `/api/workspaces/${workspace}/invitations`, { subject, role }),
+  workspaceInvitations: (workspace: number) =>
+    request<Invitation[]>("GET", `/api/workspaces/${workspace}/invitations`),
+  /** Chủ trang chia sẻ trang cho một người (kể cả người ngoài không gian) bằng email/tên. */
+  inviteToPage: (page: number, subject: string, role: PageRole) =>
+    request<InviteResult>("POST", `/api/pages/${page}/invitations`, { subject, role }),
+  pageInvitations: (page: number) => request<Invitation[]>("GET", `/api/pages/${page}/invitations`),
+
   /** Bộ dựng sơ đồ không gian này cho dùng, và PlantUML có đang bật không. */
   diagramSettings: (workspace: number) =>
     request<{ plantuml_enabled: boolean; engines: string[]; can_configure: boolean }>(
@@ -872,6 +920,13 @@ export const api = {
   /** Thêm các mẫu dựng sẵn còn thiếu vào không gian (không ghi đè mẫu cùng tên đã có). */
   addStarterTemplates: (workspace: number) =>
     request<{ added: number; total: number }>("POST", `/api/workspaces/${workspace}/templates/starter`, {}),
+  /** Nhập một mẫu Notion công khai từ link (notion.com/templates/… hoặc *.notion.site/…) thành mẫu. */
+  importNotionTemplate: (workspace: number, url: string) =>
+    request<{ template: number; title: string; pages: number; databases: number; skipped: string[] }>(
+      "POST",
+      `/api/workspaces/${workspace}/templates/notion`,
+      { url },
+    ),
   instantiateTemplate: (template: number, parent?: number | null) =>
     request<{ page: number; skipped: number; message: string }>(
       "POST",

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { Icon, X } from "./icons";
 
 /**
  * Hộp thoại dùng chung cho các màn hình phụ: mẫu trang, lịch sử, nhập tệp, trợ lý AI.
@@ -45,8 +46,8 @@ export function Panel({
     >
       <header className="vn-panel-head">
         <h2>{title}</h2>
-        <button type="button" onClick={onClose} aria-label="Đóng">
-          ✕
+        <button type="button" className="vn-icon-button" onClick={onClose} aria-label="Đóng">
+          <Icon as={X} />
         </button>
       </header>
       <div className="vn-panel-body">{children}</div>

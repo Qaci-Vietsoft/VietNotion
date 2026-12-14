@@ -28,6 +28,8 @@ pub fn router() -> Router<AppState> {
         )
         .route("/api/workspaces/:workspace/trash", get(trashed_pages))
         .route("/api/workspaces/:workspace/shared", get(shared_pages))
+        // Lời mời vào không gian / chia sẻ trang: mỗi handler tự kiểm quyền như ở đây.
+        .merge(crate::invitations::router())
 }
 
 #[derive(Deserialize)]

@@ -15,6 +15,16 @@ const config = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID as string | undefined,
 };
 
+/**
+ * Trong vỏ ứng dụng máy tính (Tauri) cửa sổ phụ bị chặn nên Google đăng nhập kiểu chuyển trang, mà
+ * kết quả nằm ở bộ nhớ của `<project>.firebaseapp.com` — khác nguồn với trang nên WebView2 không
+ * cho đọc, đăng nhập xong vẫn quay về màn đăng nhập. Cách Firebase khuyến nghị: dùng chính tên
+ * miền của trang làm `authDomain` và chuyển `/__/auth/*` sang Firebase (xem `deploy/pages/functions`).
+ * Chỉ áp dụng cho vỏ máy tính, để trình duyệt thường giữ nguyên cấu hình cũ.
+ */
+const inDesktopShell = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+if (inDesktopShell && config.authDomain) config.authDomain = window.location.host;
+
 export const firebaseEnabled = Boolean(config.apiKey && config.authDomain && config.projectId);
 
 type AuthModule = typeof import("firebase/auth");

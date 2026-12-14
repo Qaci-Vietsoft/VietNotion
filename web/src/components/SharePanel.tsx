@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import {
   api,
+  type Invitation,
   type PageGrant,
   type PagePermissions,
   type PageRole,
@@ -9,6 +10,7 @@ import {
 } from "../api";
 import { Panel } from "./Panel";
 import { PublishSection } from "./PublishSection";
+import { displayName, PAGE_ROLES as ROLES } from "./roles";
 
 /**
  * Màn hình chia sẻ một trang: ai đang có quyền gì, cấp và thu quyền, và chọn giữa thừa
@@ -17,18 +19,6 @@ import { PublishSection } from "./PublishSection";
  * Chỉ chủ trang mở được màn hình này — máy chủ từ chối người khác — nên khi nhận lỗi thì
  * hiện nguyên câu từ chối chứ không đoán hộ lý do.
  */
-
-const ROLES: { value: PageRole; label: string; hint: string }[] = [
-  { value: "viewer", label: "Xem", hint: "Chỉ đọc nội dung" },
-  { value: "commenter", label: "Nhận xét", hint: "Đọc và để lại nhận xét" },
-  { value: "editor", label: "Sửa", hint: "Đọc, nhận xét và sửa nội dung" },
-  { value: "owner", label: "Quản lý", hint: "Toàn quyền, kể cả chia sẻ cho người khác" },
-];
-
-/** Bỏ tiền tố của tầng xác thực để người dùng đọc ra tên quen thuộc. */
-function displayName(subject: string): string {
-  return subject.startsWith("dev:") ? subject.slice(4) : subject;
-}
 
 export function SharePanel({
   page,
@@ -50,12 +40,16 @@ export function SharePanel({
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState("");
   const [addingRole, setAddingRole] = useState<PageRole>("viewer");
+  const [email, setEmail] = useState("");
+  const [emailRole, setEmailRole] = useState<PageRole>("viewer");
+  const [pending, setPending] = useState<Invitation[]>([]);
 
   function reload(): Promise<void> {
-    return Promise.all([api.permissions(page), api.members(workspace)])
-      .then(([seen, list]) => {
+    return Promise.all([api.permissions(page), api.members(workspace), api.pageInvitations(page)])
+      .then(([seen, list, waiting]) => {
         setPermissions(seen);
         setMembers(list);
+        setPending(waiting);
         setError(null);
       })
       .catch((reason: Error) => setError(reason.message));
@@ -63,12 +57,13 @@ export function SharePanel({
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.permissions(page), api.members(workspace), api.me()])
-      .then(([seen, list, self]) => {
+    Promise.all([api.permissions(page), api.members(workspace), api.me(), api.pageInvitations(page)])
+      .then(([seen, list, self, waiting]) => {
         if (cancelled) return;
         setPermissions(seen);
         setMembers(list);
         setMe(self.id);
+        setPending(waiting);
       })
       .catch((reason: Error) => !cancelled && setError(reason.message));
     return () => {
@@ -83,6 +78,28 @@ export function SharePanel({
       .then(() => reload())
       .then(() => onChanged(message))
       .catch((reason: Error) => setError(reason.message))
+      .finally(() => setBusy(false));
+  }
+
+  function invite() {
+    const wanted = email.trim();
+    if (!wanted) return;
+    setBusy(true);
+    api
+      .inviteToPage(page, wanted, emailRole)
+      .then((result) => {
+        setEmail("");
+        return reload().then(() =>
+          onChanged(
+            result.status === "granted"
+              ? `Đã chia sẻ trang cho ${displayName(wanted)}.`
+              : `Đã gửi lời mời tới ${displayName(wanted)}. Người đó sẽ thấy trang sau khi bấm chấp nhận.`,
+          ),
+        );
+      })
+      .catch((reason: unknown) =>
+        setError(reason instanceof Error ? reason.message : String(reason)),
+      )
       .finally(() => setBusy(false));
   }
 
@@ -182,7 +199,66 @@ export function SharePanel({
           </section>
 
           <section>
-            <h3>Thêm người</h3>
+            <h3>Chia sẻ qua email</h3>
+            <form
+              className="vn-share-add"
+              onSubmit={(event) => {
+                event.preventDefault();
+                invite();
+              }}
+            >
+              <input
+                aria-label="Email người nhận"
+                placeholder="Email, ví dụ: binh@vnu.edu.vn"
+                value={email}
+                disabled={busy}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+              <select
+                aria-label="Quyền cho người nhận"
+                value={emailRole}
+                disabled={busy}
+                onChange={(event) => setEmailRole(event.target.value as PageRole)}
+              >
+                {ROLES.map((role) => (
+                  <option key={role.value} value={role.value} title={role.hint}>
+                    {role.label}
+                  </option>
+                ))}
+              </select>
+              <button type="submit" disabled={busy || !email.trim()}>
+                Mời
+              </button>
+            </form>
+            <p className="vn-hint">
+              Người ngoài không gian nhận lời mời và phải bấm chấp nhận; họ chỉ thấy trang này (và
+              trang con), không thấy phần còn lại của không gian. Người trong không gian được chia sẻ ngay.
+            </p>
+            {pending.length > 0 ? (
+              <ul className="vn-share-list" aria-label="Lời mời đang chờ">
+                {pending.map((invitation) => (
+                  <li key={invitation.id}>
+                    <span>{displayName(invitation.subject)}</span>
+                    <span className="vn-hint">
+                      Chờ chấp nhận · {ROLES.find((role) => role.value === invitation.page_role)?.label}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        act(api.revokeInvitation(invitation.id), `Đã huỷ lời mời tới ${displayName(invitation.subject)}.`)
+                      }
+                    >
+                      Huỷ lời mời
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </section>
+
+          <section>
+            <h3>Chia sẻ cho người trong không gian</h3>
             {candidates.length === 0 ? (
               <p className="vn-hint">
                 Mọi thành viên trong không gian đều đã có quyền riêng ở trang này.
@@ -231,10 +307,6 @@ export function SharePanel({
                 </button>
               </div>
             )}
-            <p className="vn-hint">
-              Chỉ chia sẻ được cho người đã là thành viên không gian. Người ngoài không gian
-              không mở được trang nào, kể cả khi được cấp quyền riêng.
-            </p>
           </section>
         </>
       )}

@@ -13,7 +13,9 @@ import { ChatPanel } from "./ChatPanel";
  */
 
 const chat = vi.hoisted(() => vi.fn());
-vi.mock("../api", () => ({ api: { chat } }));
+const aiStatus = vi.hoisted(() => vi.fn());
+const aiWarmup = vi.hoisted(() => vi.fn());
+vi.mock("../api", () => ({ api: { chat, aiStatus, aiWarmup } }));
 
 function reply(scope: ChatScope, overrides: Partial<ChatReply> = {}): ChatReply {
   return {
@@ -75,7 +77,12 @@ function ask(text: string) {
 }
 
 describe("Khung chat AI — xin quyền trước khi đọc rộng hơn", () => {
-  beforeEach(() => chat.mockReset());
+  beforeEach(() => {
+    chat.mockReset();
+    // Mặc định: mô hình chạy thử, khung chỉ hiện đoạn tìm được như trước.
+    aiStatus.mockResolvedValue({ kind: "fake", ready: true });
+    aiWarmup.mockResolvedValue({ started: false });
+  });
 
   it("mac_dinh_chi_doc_trang_dang_mo", async () => {
     chat.mockResolvedValue(reply("page"));
@@ -174,4 +181,17 @@ describe("Khung chat AI — xin quyền trước khi đọc rộng hơn", () => 
     ask("abc");
     expect(await screen.findByText("Không tìm thấy đoạn nào khớp câu hỏi trong phạm vi này.")).toBeTruthy();
   });
+
+  it("mo_hinh_that_hien_cau_tra_loi_kem_so_nguon_bam_duoc", async () => {
+    aiStatus.mockResolvedValue({ kind: "model", model: "gemma3:4b", ready: true });
+    chat.mockResolvedValue(FOUND);
+    const { onOpen } = mount({ page: null });
+    expect(await screen.findByText("Gemma 3 4B · sẵn sàng")).toBeTruthy();
+    ask("quý 1 chia sẻ quyền");
+    expect(await screen.findByText(/Trả lời \(Gemma 3 4B/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "[2]" }));
+    expect(onOpen).toHaveBeenCalledWith(5, 2);
+    expect(aiWarmup).toHaveBeenCalled();
+  });
 });
+

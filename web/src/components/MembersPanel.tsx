@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 
-import { api, ApiError, type WorkspaceMember, type WorkspaceRole } from "../api";
+import { api, ApiError, type Invitation, type WorkspaceMember, type WorkspaceRole } from "../api";
 import { Panel } from "./Panel";
 
 /**
- * Thành viên của một không gian: ai đang ở trong, và (với quản trị) thêm hay mời ra.
+ * Thành viên của một không gian: ai đang ở trong, ai đang được mời, và (với quản trị) mời thêm
+ * hay mời ra. Thêm người là gửi lời mời: người đó phải tự bấm chấp nhận mới vào không gian.
  *
  * Chia sẻ trang chỉ cấp được cho người đã là thành viên, nên thiếu màn này thì không có cách
  * nào đưa người mới vào làm việc chung. Quyền do máy chủ quyết: thành viên thường chỉ xem danh
@@ -19,9 +20,9 @@ const ROLE_LABEL: Record<WorkspaceRole, string> = { admin: "Quản trị", membe
 
 function reason(error: unknown, name: string): string {
   if (error instanceof ApiError) {
-    if (error.status === 404) return `Chưa có tài khoản nào tên “${name}”. Người đó cần đăng nhập VietNotion một lần trước.`;
-    if (error.status === 400) return `“${name}” đã là thành viên không gian này.`;
-    if (error.status === 403) return "Chỉ quản trị không gian mới thêm hoặc mời người ra được.";
+    if (error.status === 422) return error.message || `“${name}” đã là thành viên không gian này.`;
+    if (error.status === 400) return `“${name}” không hợp lệ.`;
+    if (error.status === 403) return "Chỉ quản trị không gian mới mời hoặc mời người ra được.";
   }
   return error instanceof Error ? error.message : String(error);
 }
@@ -45,12 +46,13 @@ export function MembersPanel({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<Invitation[]>([]);
 
   const load = () =>
-    api
-      .members(workspace)
-      .then(setMembers)
-      .catch((failure: Error) => setError(failure.message));
+    Promise.all([
+      api.members(workspace).then(setMembers),
+      isAdmin ? api.workspaceInvitations(workspace).then(setPending) : Promise.resolve(),
+    ]).catch((failure: Error) => setError(failure.message));
 
   useEffect(() => {
     void load();
@@ -64,10 +66,10 @@ export function MembersPanel({
     setError(null);
     setNotice(null);
     api
-      .addMember(workspace, wanted, role)
-      .then((added) => {
+      .inviteToWorkspace(workspace, wanted, role)
+      .then(() => {
         setName("");
-        setNotice(`Đã thêm ${displayName(added.subject)} vào “${workspaceName}”.`);
+        setNotice(`Đã gửi lời mời tới ${displayName(wanted)}. Người đó sẽ vào “${workspaceName}” sau khi bấm chấp nhận.`);
         return load();
       })
       .catch((failure: unknown) => setError(reason(failure, wanted)))
@@ -86,6 +88,19 @@ export function MembersPanel({
         return load();
       })
       .catch((failure: unknown) => setError(reason(failure, who)))
+      .finally(() => setBusy(false));
+  }
+
+  function cancel(invitation: Invitation) {
+    setBusy(true);
+    setError(null);
+    api
+      .revokeInvitation(invitation.id)
+      .then(() => {
+        setNotice(`Đã huỷ lời mời tới ${displayName(invitation.subject)}.`);
+        return load();
+      })
+      .catch((failure: unknown) => setError(reason(failure, invitation.subject)))
       .finally(() => setBusy(false));
   }
 
@@ -117,9 +132,26 @@ export function MembersPanel({
         )}
       </section>
 
+      {isAdmin && pending.length > 0 ? (
+        <section>
+          <h3>Đang chờ chấp nhận</h3>
+          <ul className="vn-share-list">
+            {pending.map((invitation) => (
+              <li key={invitation.id}>
+                <span>{displayName(invitation.subject)}</span>
+                <span className="vn-hint">Mời làm {ROLE_LABEL[invitation.workspace_role]}</span>
+                <button type="button" disabled={busy} onClick={() => cancel(invitation)}>
+                  Huỷ lời mời
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {isAdmin ? (
         <section>
-          <h3>Thêm người</h3>
+          <h3>Mời người</h3>
           <form
             className="vn-share-add"
             onSubmit={(event) => {
@@ -128,8 +160,8 @@ export function MembersPanel({
             }}
           >
             <input
-              aria-label="Tên người cần thêm"
-              placeholder="Tên đăng nhập, ví dụ: Bình"
+              aria-label="Email người cần mời"
+              placeholder="Email, ví dụ: binh@vnu.edu.vn"
               value={name}
               disabled={busy}
               onChange={(event) => setName(event.target.value)}
@@ -144,15 +176,17 @@ export function MembersPanel({
               <option value="admin">Quản trị</option>
             </select>
             <button type="submit" disabled={busy || !name.trim()}>
-              Thêm
+              Gửi lời mời
             </button>
           </form>
           <p className="vn-hint">
-            Thành viên mới chưa xem được trang nào cho tới khi được chia sẻ (nút Chia sẻ trên từng trang).
+            Người được mời thấy lời mời khi đăng nhập (chưa có tài khoản cũng mời được) và phải bấm
+            chấp nhận mới vào. Thành viên chỉ thấy những trang được chia sẻ; chỉ chọn “Quản trị” cho
+            người cùng quản lý không gian. Muốn cho ai xem một ghi chú thì dùng nút Chia sẻ trên trang đó.
           </p>
         </section>
       ) : (
-        <p className="vn-hint">Chỉ quản trị không gian mới thêm được người.</p>
+        <p className="vn-hint">Chỉ quản trị không gian mới mời được người.</p>
       )}
     </Panel>
   );

@@ -146,10 +146,150 @@ pub(crate) async fn copy_tree(
         .await?;
     }
 
+    copy_databases(ctx, &pages).await?;
+
     Ok(Copied {
         root: pages[&source],
         skipped: total - pages.len() as i64,
     })
+}
+
+/// Đổi mã cột/bảng/hàng cũ sang mã mới trong cấu hình JSON (quan hệ, tổng hợp, lọc, sắp xếp).
+fn remap_json(value: &Value, columns: &HashMap<i64, i64>, pages: &HashMap<i64, i64>) -> Value {
+    match value {
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .map(|(key, inner)| {
+                    let mapped = match (key.as_str(), inner.as_i64()) {
+                        ("relation" | "target" | "column" | "column_id", Some(id)) => {
+                            json!(columns.get(&id).copied().unwrap_or(id))
+                        }
+                        ("target_table", Some(id)) => json!(pages.get(&id).copied().unwrap_or(id)),
+                        _ => remap_json(inner, columns, pages),
+                    };
+                    (key.clone(), mapped)
+                })
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.iter().map(|item| remap_json(item, columns, pages)).collect()),
+        other => other.clone(),
+    }
+}
+
+type ColumnRow = (i64, String, String, bool, i32, Value);
+type ViewRow = (String, String, Option<i64>, Vec<i64>, Vec<i64>, Option<Value>, Value, Option<i64>, Option<i64>);
+
+/// Trang nào trong cây là bảng dữ liệu thì bản sao cũng là bảng: cột, chế độ xem, hàng và ô được
+/// chép theo, mã cột/hàng trong cấu hình được đổi sang mã mới.
+async fn copy_databases(ctx: &mut Ctx, pages: &HashMap<i64, i64>) -> Result<(), ApiError> {
+    let sources: Vec<i64> = pages.keys().copied().collect();
+    let tables: Vec<i64> = sqlx::query_scalar("SELECT page_id FROM db_tables WHERE page_id = ANY($1) ORDER BY page_id")
+        .bind(&sources)
+        .fetch_all(ctx.db())
+        .await?;
+    if tables.is_empty() {
+        return Ok(());
+    }
+    let mut columns: HashMap<i64, i64> = HashMap::new();
+    let mut table_columns: Vec<(i64, Vec<ColumnRow>)> = Vec::new();
+    for table in &tables {
+        let new_table = pages[table];
+        sqlx::query("INSERT INTO db_tables(page_id) VALUES ($1)").bind(new_table).execute(ctx.db()).await?;
+        let rows: Vec<ColumnRow> = sqlx::query_as(
+            "SELECT id, name, kind::text, required, position, config FROM db_columns WHERE table_id = $1 ORDER BY position, id",
+        )
+        .bind(table)
+        .fetch_all(ctx.db())
+        .await?;
+        for (id, name, kind, required, position, _) in &rows {
+            let copy: i64 = sqlx::query_scalar(
+                "INSERT INTO db_columns(table_id, name, kind, required, position) VALUES ($1, $2, $3::db_column_kind, $4, $5) RETURNING id",
+            )
+            .bind(new_table)
+            .bind(name)
+            .bind(kind)
+            .bind(required)
+            .bind(position)
+            .fetch_one(ctx.db())
+            .await?;
+            columns.insert(*id, copy);
+        }
+        table_columns.push((*table, rows));
+    }
+    // Cấu hình cột (quan hệ, tổng hợp) đọc mã của cột khác: ghi sau khi mọi cột đã có mã mới.
+    for (_, rows) in &table_columns {
+        for (id, _, _, _, _, config) in rows {
+            sqlx::query("UPDATE db_columns SET config = $2 WHERE id = $1")
+                .bind(columns[id])
+                .bind(remap_json(config, &columns, pages))
+                .execute(ctx.db())
+                .await?;
+        }
+    }
+    for table in &tables {
+        let new_table = pages[table];
+        let views: Vec<ViewRow> = sqlx::query_as(
+            "SELECT name, kind, group_by, hidden_columns, column_order, filter, sorts, date_column, end_column
+               FROM db_views WHERE table_id = $1 ORDER BY id",
+        )
+        .bind(table)
+        .fetch_all(ctx.db())
+        .await?;
+        let map = |id: i64| columns.get(&id).copied();
+        for (name, kind, group_by, hidden, order, filter, sorts, date_column, end_column) in views {
+            sqlx::query(
+                "INSERT INTO db_views(table_id, name, kind, group_by, hidden_columns, column_order, filter, sorts, date_column, end_column)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+            )
+            .bind(new_table)
+            .bind(&name)
+            .bind(&kind)
+            .bind(group_by.and_then(map))
+            .bind(hidden.iter().filter_map(|id| map(*id)).collect::<Vec<_>>())
+            .bind(order.iter().filter_map(|id| map(*id)).collect::<Vec<_>>())
+            .bind(filter.map(|f| remap_json(&f, &columns, pages)))
+            .bind(remap_json(&sorts, &columns, pages))
+            .bind(date_column.and_then(map))
+            .bind(end_column.and_then(map))
+            .execute(ctx.db())
+            .await?;
+        }
+        let rows: Vec<(i64, f64)> = sqlx::query_as("SELECT page_id, position FROM db_rows WHERE table_id = $1")
+            .bind(table)
+            .fetch_all(ctx.db())
+            .await?;
+        for (row, position) in rows {
+            // Hàng người sao chép không xem được thì đã không được chép trang, bỏ luôn hàng.
+            let Some(&new_row) = pages.get(&row) else { continue };
+            sqlx::query("INSERT INTO db_rows(page_id, table_id, position) VALUES ($1, $2, $3)")
+                .bind(new_row)
+                .bind(new_table)
+                .bind(position)
+                .execute(ctx.db())
+                .await?;
+            let cells: Vec<(i64, Value)> = sqlx::query_as("SELECT column_id, value FROM db_cells WHERE row_id = $1")
+                .bind(row)
+                .fetch_all(ctx.db())
+                .await?;
+            for (column, value) in cells {
+                let Some(&new_column) = columns.get(&column) else { continue };
+                // Ô quan hệ chứa mã hàng: hàng trong cùng cây trỏ sang bản sao.
+                let value = match value.as_array() {
+                    Some(ids) if ids.iter().all(Value::is_i64) => {
+                        json!(ids.iter().filter_map(Value::as_i64).map(|id| pages.get(&id).copied().unwrap_or(id)).collect::<Vec<_>>())
+                    }
+                    _ => value,
+                };
+                sqlx::query("INSERT INTO db_cells(row_id, column_id, value) VALUES ($1, $2, $3)")
+                    .bind(new_row)
+                    .bind(new_column)
+                    .bind(&value)
+                    .execute(ctx.db())
+                    .await?;
+            }
+        }
+    }
+    Ok(())
 }
 
 async fn copy_blocks(

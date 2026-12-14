@@ -19,6 +19,8 @@ import { ImportPanel } from "./ImportPanel";
 import { LinksPanel } from "./LinksPanel";
 import { ApprovalPanel } from "./ApprovalPanel";
 import { SharePanel } from "./SharePanel";
+import type { LucideIcon } from "lucide-react";
+import { ArrowDownToLine, BookOpen, Database, History, Icon, LayoutTemplate, MessageSquare, MoreHorizontal, Save, Sparkles, Stamp, Undo2, Upload } from "./icons";
 
 type SaveState = "idle" | "saving" | "saved" | "error" | "local";
 
@@ -344,7 +346,7 @@ export function PageEditor({
   }, [editor]);
 
   /** Mục trong menu "⋯": đóng menu rồi mới làm việc. */
-  const item = (icon: string, label: string, run: () => void) => (
+  const item = (icon: LucideIcon, label: string, run: () => void) => (
     <button
       type="button"
       role="menuitem"
@@ -353,7 +355,7 @@ export function PageEditor({
         run();
       }}
     >
-      <span className="vn-nav-icon">{icon}</span>
+      <span className="vn-nav-icon"><Icon as={icon} /></span>
       {label}
     </button>
   );
@@ -447,9 +449,12 @@ export function PageEditor({
             type="button"
             aria-pressed={commenting}
             title="Nhận xét"
+            aria-label={openComments.length ? `Nhận xét (${openComments.length} đang mở)` : "Nhận xét"}
+            className="vn-icon-button"
             onClick={() => setCommenting((open) => !open)}
           >
-            💬{openComments.length ? ` ${openComments.length}` : ""}
+            <Icon as={MessageSquare} />
+            {openComments.length ? <span className="vn-count">{openComments.length}</span> : null}
           </button>
         ) : null}
         {canManage ? (
@@ -457,8 +462,8 @@ export function PageEditor({
             Chia sẻ
           </button>
         ) : null}
-        <button type="button" title="Lịch sử phiên bản" aria-label="Lịch sử" onClick={() => setHistory(true)}>
-          ◷
+        <button type="button" className="vn-icon-button" title="Lịch sử phiên bản" aria-label="Lịch sử" onClick={() => setHistory(true)}>
+          <Icon as={History} />
         </button>
         <div className="vn-menu-anchor" ref={menuRef}>
           <button
@@ -466,15 +471,16 @@ export function PageEditor({
             aria-label="Thêm thao tác"
             aria-haspopup="menu"
             aria-expanded={menu}
+            className="vn-icon-button"
             onClick={() => setMenu((open) => !open)}
           >
-            ⋯
+            <Icon as={MoreHorizontal} />
           </button>
           {menu ? (
             <div className="vn-menu" role="menu">
-              {canEdit ? item("✦", "Trợ lý AI: viết, tóm tắt, dịch", () => setAssistant(true)) : null}
+              {canEdit ? item(Sparkles, "Trợ lý AI: viết, tóm tắt, dịch", () => setAssistant(true)) : null}
               {canEdit && lastEdit !== null
-                ? item("↶", "Hoàn tác gợi ý", () => {
+                ? item(Undo2, "Hoàn tác gợi ý", () => {
                     api
                       .undoAiEdit(page, lastEdit)
                       .then((result) => {
@@ -485,9 +491,9 @@ export function PageEditor({
                       .catch((reason: Error) => setError(reason.message));
                   })
                 : null}
-              {canEdit ? item("⇪", "Nhập tệp", () => setImporting(true)) : null}
+              {canEdit ? item(Upload, "Nhập tệp", () => setImporting(true)) : null}
               {canEdit
-                ? item("▤", "Tạo bảng dữ liệu con", () => {
+                ? item(Database, "Tạo bảng dữ liệu con", () => {
                     api
                       .createChild(page, "Bảng dữ liệu không tên")
                       .then(async (child) => {
@@ -501,22 +507,22 @@ export function PageEditor({
                       .catch((reason: Error) => setError(reason.message));
                   })
                 : null}
-              {isDatabase ? null : item("📖", "Chế độ đọc", () => setReading(true))}
-              {isDatabase ? null : item("✔", "Duyệt tài liệu", () => setApproving(true))}
-              {item("◷", "Lịch sử", () => setHistory(true))}
+              {isDatabase ? null : item(BookOpen, "Chế độ đọc", () => setReading(true))}
+              {isDatabase ? null : item(Stamp, "Duyệt tài liệu", () => setApproving(true))}
+              {item(History, "Lịch sử", () => setHistory(true))}
               {canEdit
-                ? item("▦", "Đánh dấu làm mẫu", () => {
+                ? item(LayoutTemplate, "Đánh dấu làm mẫu", () => {
                     api
                       .markTemplate(page, true)
                       .then((result) => setNote(`Đã đánh dấu ${result.marked} trang làm mẫu.`))
                       .catch((reason: Error) => setError(reason.message));
                   })
                 : null}
-              {canEdit ? item("✓", "Lưu ngay", () => void flush()) : null}
+              {canEdit ? item(Save, "Lưu ngay", () => void flush()) : null}
               <hr />
-              {item("⤓", "Xuất Markdown", () => void download("markdown"))}
-              {item("⤓", "Xuất HTML", () => void download("html"))}
-              {item("⤓", "Xuất PDF", () => void download("pdf"))}
+              {item(ArrowDownToLine, "Xuất Markdown", () => void download("markdown"))}
+              {item(ArrowDownToLine, "Xuất HTML", () => void download("html"))}
+              {item(ArrowDownToLine, "Xuất PDF", () => void download("pdf"))}
             </div>
           ) : null}
         </div>

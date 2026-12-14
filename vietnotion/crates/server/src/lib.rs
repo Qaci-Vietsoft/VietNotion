@@ -11,8 +11,10 @@ pub mod collab;
 mod data;
 pub mod databases;
 mod integrations;
+mod invitations;
 mod error;
 mod mcp;
+mod notion_link;
 pub mod pages;
 pub mod permissions;
 mod publish;
@@ -50,6 +52,9 @@ pub struct AppState {
     collab: Arc<collab::Registry>,
     /// Bộ dựng PlantUML ở tiến trình riêng. Không cấu hình thì khối PlantUML hiện nguyên văn.
     plantuml: Option<Arc<pages::PlantUmlRenderer>>,
+    /// Mô hình thật (llama.cpp nội bộ), để hỏi trạng thái và đánh thức máy mô hình. Văn bản người dùng vẫn chỉ đi
+    /// qua `ai` (gateway); bản này không có cách nào gửi văn bản tới mô hình.
+    model: Option<Arc<llm_gateway::LocalModelProvider>>,
 }
 
 impl AppState {
@@ -62,6 +67,7 @@ impl AppState {
             fetcher: Arc::new(pages::UnconfiguredFetcher),
             collab: Arc::new(collab::Registry::default()),
             plantuml: None,
+            model: None,
         }
     }
 
@@ -98,6 +104,18 @@ impl AppState {
     }
 
     /// Cắm cửa gọi mô hình ngôn ngữ. Mọi văn bản đi qua cửa này đều được che định danh.
+    /// Mô hình thật (llama.cpp nội bộ): gateway gọi nó để sinh chữ, máy chủ giữ thêm một tham chiếu
+    /// để hỏi trạng thái và đánh thức máy mô hình.
+    pub fn with_local_model(mut self, provider: Arc<llm_gateway::LocalModelProvider>) -> Self {
+        self.ai = Some(Arc::new(llm_gateway::Gateway::new(provider.clone(), writing::REAL_MODEL_TIMEOUT)));
+        self.model = Some(provider);
+        self
+    }
+
+    pub(crate) fn model(&self) -> Option<&llm_gateway::LocalModelProvider> {
+        self.model.as_deref()
+    }
+
     pub fn with_model_gateway(mut self, gateway: Arc<llm_gateway::Gateway>) -> Self {
         self.ai = Some(gateway);
         self
@@ -141,8 +159,20 @@ impl AppState {
             (None, _) => None,
         };
         let fake_ai = std::env::var("VIETNOTION_FAKE_AI").as_deref() == Ok("true");
+        let llm_url = std::env::var("VIETNOTION_LLM_URL").ok().filter(|url| !url.trim().is_empty());
+        let llm_model = std::env::var("VIETNOTION_LLM_MODEL").unwrap_or_else(|_| "gemma3:4b".to_string());
         let state = Self::new(db);
-        let state = if fake_ai {
+        let real = llm_url.and_then(|url| match llm_gateway::LocalModelProvider::new(&url, &llm_model) {
+            Ok(provider) => Some(Arc::new(provider)),
+            Err(error) => {
+                eprintln!("không dựng được kết nối tới mô hình ({error}); dùng cấu hình AI còn lại");
+                None
+            }
+        });
+        let state = if let Some(provider) = real {
+            eprintln!("Copilot dùng mô hình {llm_model}");
+            state.with_local_model(provider)
+        } else if fake_ai {
             state.with_model_gateway(Arc::new(llm_gateway::Gateway::new(
                 Arc::new(llm_gateway::DeterministicFakeProvider),
                 writing::DEFAULT_MODEL_TIMEOUT,

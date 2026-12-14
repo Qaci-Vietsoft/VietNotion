@@ -29,6 +29,7 @@ pub mod embeds;
 pub mod handwriting;
 mod links;
 mod markdown;
+mod notion_import;
 pub mod math;
 pub mod plantuml;
 pub mod ssrf;
@@ -82,6 +83,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/pages/:page/template", post(templates::mark))
         .route("/api/workspaces/:workspace/templates", get(templates::list))
         .route("/api/workspaces/:workspace/templates/starter", post(templates::add_starters))
+        .route("/api/workspaces/:workspace/templates/notion", post(notion_import::import_link))
         .route("/api/pages/:page/instantiate", post(templates::instantiate))
         .route("/api/pages/:page/embeds", post(embeds::create))
         .route("/api/pages/:page/diagrams/render", post(diagram::render))

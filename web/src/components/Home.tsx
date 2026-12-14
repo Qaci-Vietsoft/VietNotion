@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { PageNode } from "../api";
+import { ArrowDownToLine, FileText, Icon, LayoutTemplate, PenLine, Sparkles } from "./icons";
 
 /**
  * Trang chủ của một không gian: lời chào, vài lối tắt, và thư viện mọi trang đang xem được.
@@ -52,17 +53,17 @@ export function Home({
 
       <div className="vn-quick">
         <button type="button" onClick={onNewPage}>
-          <span className="vn-quick-icon">✎</span>
+          <span className="vn-quick-icon"><Icon as={PenLine} size={18} /></span>
           <strong>Trang mới</strong>
           <span>Bắt đầu từ một trang trống</span>
         </button>
         <button type="button" onClick={onTemplates}>
-          <span className="vn-quick-icon">▦</span>
+          <span className="vn-quick-icon"><Icon as={LayoutTemplate} size={18} /></span>
           <strong>Thư viện mẫu</strong>
           <span>Biên bản họp, kế hoạch, onboarding…</span>
         </button>
         <button type="button" onClick={onAsk}>
-          <span className="vn-quick-icon is-ai">✦</span>
+          <span className="vn-quick-icon is-ai"><Icon as={Sparkles} size={18} /></span>
           <strong>Hỏi VietNotion</strong>
           <span>Hỏi đáp trên tài liệu, có dẫn nguồn</span>
         </button>
@@ -79,7 +80,7 @@ export function Home({
                 .finally(() => setExporting(false));
             }}
           >
-            <span className="vn-quick-icon">⤓</span>
+            <span className="vn-quick-icon"><Icon as={ArrowDownToLine} size={18} /></span>
             <strong>{exporting ? "Đang xuất…" : "Xuất toàn bộ"}</strong>
             <span>Tệp .zip Markdown kèm tệp đính kèm, chỉ phần bạn xem được</span>
           </button>
@@ -96,7 +97,7 @@ export function Home({
             {pages.map((page) => (
               <li key={page.id}>
                 <button type="button" onClick={() => onOpen(page.id)}>
-                  <span aria-hidden="true">📄</span>
+                  <Icon as={FileText} />
                   <span>{page.title}</span>
                   {page.path ? <span className="vn-path">{page.path}</span> : null}
                 </button>

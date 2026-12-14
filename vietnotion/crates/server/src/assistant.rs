@@ -18,7 +18,7 @@
 //!
 //! Hội thoại không lưu: không có bảng, không ghi nhật ký nội dung.
 
-use axum::{extract::State, http::HeaderMap, routing::post, Json, Router};
+use axum::{extract::State, http::HeaderMap, routing::{get, post}, Json, Router};
 use llm_gateway::{Gateway, Task};
 use pii_shield::ShieldSession;
 use serde::Deserialize;
@@ -36,7 +36,35 @@ const PAGE_CHARS: usize = 1_500;
 const MAX_SOURCES: usize = 6;
 
 pub(crate) fn router() -> Router<AppState> {
-    Router::new().route("/api/ai/chat", post(chat))
+    Router::new()
+        .route("/api/ai/chat", post(chat))
+        .route("/api/ai/status", get(status))
+        .route("/api/ai/warmup", post(warm_up))
+}
+
+/// Trạng thái Copilot cho giao diện: mô hình nào, đã nạp sẵn chưa. Không gửi văn bản nào.
+async fn status(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
+    state.user(&headers).await?;
+    let Some(model) = state.model() else {
+        let kind = if state.ai.is_some() { "fake" } else { "none" };
+        return Ok(Json(json!({"kind": kind, "ready": state.ai.is_some()})));
+    };
+    let ready = model.status().await.unwrap_or(false);
+    Ok(Json(json!({"kind": "model", "model": model.model(), "ready": ready})))
+}
+
+/// Đánh thức máy mô hình (có thể đang tắt): trả về ngay, lời gọi chạy nền.
+async fn warm_up(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
+    state.user(&headers).await?;
+    if state.model().is_some() {
+        let state = state.clone();
+        tokio::spawn(async move {
+            if let Some(model) = state.model() {
+                let _ = model.status().await;
+            }
+        });
+    }
+    Ok(Json(json!({"started": state.model().is_some()})))
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -282,6 +310,19 @@ async fn chat(
 
     // Không trang nào trong phạm vi: không gọi mô hình — không có gì để gửi.
     if sources.is_empty() {
+        return Ok(Json(reply(
+            &input,
+            llm_gateway::NOT_FOUND.to_string(),
+            &sources,
+            String::new(),
+            false,
+            &question,
+        )));
+    }
+
+    // Không đoạn nào khớp câu hỏi: trả "không tìm thấy" ngay, không đưa tài liệu không liên quan cho
+    // mô hình (mô hình nhỏ dễ ghép ý từ nguồn lạc đề thành câu trả lời sai).
+    if passages(&question, &sources).is_empty() {
         return Ok(Json(reply(
             &input,
             llm_gateway::NOT_FOUND.to_string(),
