@@ -1,6 +1,6 @@
 {
   "name": "vietnotion-desktop",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "description": "Vỏ ứng dụng máy tính (Mac, Windows) mở bản VietNotion trên mạng",
   "scripts": {

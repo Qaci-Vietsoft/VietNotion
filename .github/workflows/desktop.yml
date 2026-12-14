@@ -60,3 +60,16 @@ jobs:
         with:
           files: out/*
           name: VietNotion Desktop ${{ github.ref_name }}
+          body: |
+            **Dùng ngay trên web (không cần cài):** https://vietnotion-qaci.pages.dev
+
+            Ứng dụng máy tính mở cùng bản web đó trong một cửa sổ riêng.
+
+            | Máy | Tệp |
+            |---|---|
+            | Mac chip Apple (M1 trở lên) | `VietNotion_*_aarch64.dmg` |
+            | Mac chip Intel | `VietNotion_*_x64.dmg` |
+            | Windows | `VietNotion_*_x64-setup.exe` (hoặc `.msi`) |
+
+            Các bản chưa ký số: Windows sẽ báo "Unknown publisher" (bấm *More info → Run anyway*),
+            Mac cần chuột phải → *Open* ở lần mở đầu.
