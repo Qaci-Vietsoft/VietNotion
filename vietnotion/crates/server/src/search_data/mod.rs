@@ -13,7 +13,7 @@ use axum::Router;
 use crate::AppState;
 
 mod archive;
-mod blocks;
+pub(crate) mod blocks;
 pub mod export;
 pub mod import;
 pub mod offline;

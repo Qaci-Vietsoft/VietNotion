@@ -63,11 +63,15 @@ const COMMIT_KEYS = new Set(["Enter", "Tab", "Escape", "NumpadEnter"]);
  * nếu không chặn thì Enter chốt chữ của bộ gõ sẽ tách khối đang soạn.
  */
 export function keyBelongsToIme(view: EditorView, event: KeyboardEvent): boolean {
+  // Chỉ phím chốt mới thuộc về bộ gõ. Chặn mọi phím trong lúc ghép chữ là quá tay: Telex và
+  // VNI không dùng bảng chọn ứng viên nên mũi tên không phải của bộ gõ, mà chặn mũi tên thì
+  // không di chuyển được trong danh sách lệnh gạch chéo — đúng lỗi người dùng gặp.
+  if (!COMMIT_KEYS.has(event.key)) return false;
   if (event.isComposing) return true;
   const state = states.get(view);
   if (state?.composing || view.composing) return true;
   if (!state) return false;
-  return COMMIT_KEYS.has(event.key) && Date.now() - state.endedAt < COMPOSITION_TAIL_MS;
+  return Date.now() - state.endedAt < COMPOSITION_TAIL_MS;
 }
 
 /**

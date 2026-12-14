@@ -32,6 +32,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::PgConnection;
 
+use crate::search_data::blocks::{self, blocks_json_sql, StoredBlock};
 use crate::{ApiError, AppState};
 
 /// Khoảng thời gian tối đa giữa hai lần dựng lại chỉ mục.
@@ -128,29 +129,43 @@ pub(crate) const ROW_CELLS_SQL: &str = "(SELECT string_agg(
      FROM db_cells v JOIN db_columns c ON c.id = v.column_id
      WHERE v.row_id = p.id)";
 
-/// Mọi trang chưa bị bỏ vào thùng rác của một không gian, kèm nội dung khối đã nối lại.
+/// Mọi trang chưa bị bỏ vào thùng rác của một không gian, kèm chữ đưa vào chỉ mục.
+///
+/// Chữ đó là **Markdown của trang** dựng bằng đúng bộ chuyển mà bản xuất dùng
+/// ([`blocks::searchable_text`]), đã gỡ dấu cú pháp. Nhờ vậy chữ chỉ nằm trong thuộc tính khối —
+/// ngôn ngữ của khối mã, alt và chú thích của ảnh, tiêu đề khối nhúng — cũng tìm được.
 async fn workspace_documents(
     db: &mut PgConnection,
     workspace: i64,
 ) -> Result<InMemoryPageSource, ApiError> {
-    let sql = format!(
-        "SELECT p.id, p.title,
-                COALESCE(string_agg(b.content, E'\\n' ORDER BY b.id), '')
-                || COALESCE(E'\\n' || {ROW_CELLS_SQL}, '')
-           FROM pages p
-           LEFT JOIN page_blocks b ON b.page_id = p.id
-          WHERE p.workspace_id = $1
-            AND NOT EXISTS (SELECT 1 FROM page_trash t WHERE t.page_id = p.id)
-          GROUP BY p.id, p.title"
-    );
-    let rows: Vec<(i64, String, String)> =
-        sqlx::query_as(&sql).bind(workspace).fetch_all(db).await?;
+    // Trang là một hàng của bảng dữ liệu thì thêm các ô của hàng (ROW_CELLS_SQL), để tìm theo
+    // giá trị cột ra được hàng đó.
+    type Row = (i64, String, sqlx::types::Json<Vec<StoredBlock>>, Option<String>);
+    let rows: Vec<Row> = sqlx::query_as(&format!(
+        "SELECT p.id, p.title, {}, {ROW_CELLS_SQL}
+               FROM pages p
+              WHERE p.workspace_id = $1
+                AND NOT EXISTS (SELECT 1 FROM page_trash t WHERE t.page_id = p.id)",
+        blocks_json_sql("p.id")
+    ))
+    .bind(workspace)
+    .fetch_all(db)
+    .await?;
     Ok(InMemoryPageSource::new(
         rows.into_iter()
-            .map(|(id, title, body)| PageDocument {
-                page_id: PageId(id),
-                title,
-                body,
+            .map(|(id, title, stored, cells)| {
+                let mut body = blocks::searchable_text(&blocks::tree(&stored));
+                if let Some(cells) = cells.filter(|cells| !cells.is_empty()) {
+                    if !body.is_empty() {
+                        body.push('\n');
+                    }
+                    body.push_str(&cells);
+                }
+                PageDocument {
+                    page_id: PageId(id),
+                    title,
+                    body,
+                }
             })
             .collect(),
     ))

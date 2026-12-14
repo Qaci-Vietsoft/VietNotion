@@ -30,6 +30,7 @@ import {
   type Harness,
 } from "../test/editorHarness";
 import { stubLayout, type LayoutStub } from "../test/layoutStub";
+import { scrolledIntoView } from "../test/setup";
 
 let harness: Harness | null = null;
 let layout: LayoutStub | null = null;
@@ -108,6 +109,27 @@ describe("pages/block-input — lệnh gạch chéo", () => {
     // Con trỏ phải nằm trong chính khối vừa đổi kiểu.
     expect(editor.getTextCursorPosition().block.id).toBe(editor.document[0].id);
     expect(menuShown(harness!)).toBe(false);
+  });
+
+  /**
+   * Hồi quy: danh sách lệnh cao hơn khung (`max-height: 52vh; overflow: auto`), nên mục đang
+   * chọn có thể nằm ngoài tầm nhìn. Trước khi sửa, bấm mũi tên có đổi `selectedIndex` nhưng
+   * màn hình không nhúc nhích, người dùng tưởng phím mũi tên hỏng và phải lăn chuột.
+   */
+  it("mui ten keo muc dang chon vao tam nhin", async () => {
+    const { view, container } = await mount();
+    scrolledIntoView.length = 0;
+    typePlain(view, "/");
+    await settle();
+
+    for (let step = 0; step < 6; step += 1) {
+      pressKey(view, "ArrowDown");
+      await settle();
+    }
+
+    const selected = container.querySelector<HTMLElement>('.vn-slash-item[aria-selected="true"]');
+    expect(selected).not.toBeNull();
+    expect(scrolledIntoView).toContain(selected);
   });
 
   it("pages_block_input__khong_co_lenh_nao_khop", async () => {

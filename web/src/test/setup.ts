@@ -115,3 +115,10 @@ if (typeof Document.prototype.elementFromPoint !== "function") {
     value: () => null,
   });
 }
+
+// jsdom không hiện thực `scrollIntoView`. Ghi lại lời gọi để bài kiểm khẳng định danh sách
+// lệnh có kéo mục đang chọn vào tầm nhìn — thiếu việc đó thì bấm mũi tên trông như vô tác dụng.
+export const scrolledIntoView: Element[] = [];
+Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
+  scrolledIntoView.push(this);
+};
