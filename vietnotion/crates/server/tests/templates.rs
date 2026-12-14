@@ -37,14 +37,23 @@ async fn pages_templates__bo_danh_dau_mau() {
     support::with_database(|db| async move {
         let (f, owner, _, workspace) = setup(db).await;
         let template = f.root_page(workspace, "Mẫu của tôi", 1).await;
-        f.block(template, &owner, json!({"type": "paragraph", "content": "Khung sẵn"}))
-            .await;
+        f.block(
+            template,
+            &owner,
+            json!({"type": "paragraph", "content": "Khung sẵn"}),
+        )
+        .await;
         mark(&f, template, &owner, true).await;
 
         let mut created = Vec::new();
         for _ in 0..5 {
             let made = f
-                .ok("POST", &format!("/api/pages/{template}/instantiate"), &owner, json!({}))
+                .ok(
+                    "POST",
+                    &format!("/api/pages/{template}/instantiate"),
+                    &owner,
+                    json!({}),
+                )
                 .await;
             created.push(made["page"].as_i64().unwrap());
         }
@@ -87,21 +96,33 @@ async fn pages_templates__mau_co_nhieu_cap() {
         let mut source_blocks = Vec::new();
         for page in &source_pages {
             source_blocks.push(
-                f.block(*page, &owner, json!({"type": "paragraph", "content": "Nội dung"}))
-                    .await,
+                f.block(
+                    *page,
+                    &owner,
+                    json!({"type": "paragraph", "content": "Nội dung"}),
+                )
+                .await,
             );
         }
         mark(&f, root, &owner, true).await;
 
         let made = f
-            .ok("POST", &format!("/api/pages/{root}/instantiate"), &owner, json!({}))
+            .ok(
+                "POST",
+                &format!("/api/pages/{root}/instantiate"),
+                &owner,
+                json!({}),
+            )
             .await;
         assert_eq!(made["skipped"], 0);
         let copy_root = made["page"].as_i64().unwrap();
         let tree = f.tree(copy_root, &owner).await;
         assert_eq!(tree.len(), 4, "toàn bộ cấu trúc được sao chép");
         for (id, _, _) in &tree {
-            assert!(!source_pages.contains(id), "trang {id} phải mang định danh mới");
+            assert!(
+                !source_pages.contains(id),
+                "trang {id} phải mang định danh mới"
+            );
         }
         for (id, _, _) in &tree {
             for block in f.blocks(*id, &owner).await {
@@ -122,12 +143,21 @@ async fn pages_templates__sua_trang_tao_tu_mau_khong_dung_toi_mau() {
         let (f, owner, _, workspace) = setup(db).await;
         let template = f.root_page(workspace, "Mẫu", 1).await;
         let original = f
-            .block(template, &owner, json!({"type": "paragraph", "content": "Nguyên bản"}))
+            .block(
+                template,
+                &owner,
+                json!({"type": "paragraph", "content": "Nguyên bản"}),
+            )
             .await;
         mark(&f, template, &owner, true).await;
 
         let made = f
-            .ok("POST", &format!("/api/pages/{template}/instantiate"), &owner, json!({}))
+            .ok(
+                "POST",
+                &format!("/api/pages/{template}/instantiate"),
+                &owner,
+                json!({}),
+            )
             .await;
         let page = made["page"].as_i64().unwrap();
         let block = f.blocks(page, &owner).await[0]["id"].as_i64().unwrap();
@@ -161,7 +191,12 @@ async fn pages_templates__mau_co_cho_danh_dau() {
         mark(&f, template, &owner, true).await;
 
         let made = f
-            .ok("POST", &format!("/api/pages/{template}/instantiate"), &owner, json!({}))
+            .ok(
+                "POST",
+                &format!("/api/pages/{template}/instantiate"),
+                &owner,
+                json!({}),
+            )
             .await;
         let page = made["page"].as_i64().unwrap();
         let today: String = sqlx::query_scalar("SELECT current_date::text")
@@ -173,7 +208,10 @@ async fn pages_templates__mau_co_cho_danh_dau() {
             .unwrap()
             .to_string();
         assert!(content.contains(&today), "phải có ngày hôm đó: {content}");
-        assert!(content.contains("Lan"), "phải có tên người vừa tạo: {content}");
+        assert!(
+            content.contains("Lan"),
+            "phải có tên người vừa tạo: {content}"
+        );
         assert!(!content.contains("{{"), "không còn chỗ đánh dấu: {content}");
         let title: String = sqlx::query_scalar("SELECT title FROM pages WHERE id = $1")
             .bind(page)
@@ -197,12 +235,22 @@ async fn pages_templates__mau_chua_trang_bi_gioi_han() {
         mark(&f, root, &owner, true).await;
 
         let made = f
-            .ok("POST", &format!("/api/pages/{root}/instantiate"), &owner, json!({}))
+            .ok(
+                "POST",
+                &format!("/api/pages/{root}/instantiate"),
+                &owner,
+                json!({}),
+            )
             .await;
         assert_eq!(made["skipped"], 0, "chủ thấy hết nên không bỏ qua gì");
 
         let made = f
-            .ok("POST", &format!("/api/pages/{root}/instantiate"), &mate, json!({}))
+            .ok(
+                "POST",
+                &format!("/api/pages/{root}/instantiate"),
+                &mate,
+                json!({}),
+            )
             .await;
         assert_eq!(made["skipped"], 1, "bỏ qua đúng một trang");
         assert!(
@@ -216,7 +264,10 @@ async fn pages_templates__mau_chua_trang_bi_gioi_han() {
             .into_iter()
             .map(|page| page.2)
             .collect();
-        assert_eq!(copied, vec!["Mẫu chung".to_string(), "Phần chung".to_string()]);
+        assert_eq!(
+            copied,
+            vec!["Mẫu chung".to_string(), "Phần chung".to_string()]
+        );
         assert!(!copied.contains(&"Phần riêng".to_string()));
         // Cây mẫu gốc không bị đụng tới.
         assert_eq!(f.tree(root, &owner).await.len(), 3);
@@ -242,7 +293,10 @@ async fn pages_templates__khong_gian_moi_da_co_mau_de_dung() {
             "Kế hoạch học kỳ",
             "Biên bản họp",
         ] {
-            assert!(listed.contains(&wanted.to_string()), "thiếu mẫu {wanted}: {listed:?}");
+            assert!(
+                listed.contains(&wanted.to_string()),
+                "thiếu mẫu {wanted}: {listed:?}"
+            );
         }
 
         // Dùng được ngay: tạo trang từ một trong bốn mẫu.
@@ -254,9 +308,17 @@ async fn pages_templates__khong_gian_moi_da_co_mau_de_dung() {
             .as_i64()
             .unwrap();
         let made = f
-            .ok("POST", &format!("/api/pages/{meeting}/instantiate"), &owner, json!({}))
+            .ok(
+                "POST",
+                &format!("/api/pages/{meeting}/instantiate"),
+                &owner,
+                json!({}),
+            )
             .await;
-        assert!(!f.blocks(made["page"].as_i64().unwrap(), &owner).await.is_empty());
+        assert!(!f
+            .blocks(made["page"].as_i64().unwrap(), &owner)
+            .await
+            .is_empty());
     })
     .await;
 }
@@ -280,7 +342,9 @@ async fn pages_templates__sua_mau_san_khong_anh_huong_khong_gian_khac() {
         assert_ne!(mine_meeting, theirs_meeting, "mỗi không gian có bản riêng");
         let before = f.blocks(theirs_meeting, &owner).await;
 
-        let block = f.blocks(mine_meeting, &owner).await[0]["id"].as_i64().unwrap();
+        let block = f.blocks(mine_meeting, &owner).await[0]["id"]
+            .as_i64()
+            .unwrap();
         f.ok(
             "PATCH",
             &format!("/api/pages/{mine_meeting}/content/{block}"),

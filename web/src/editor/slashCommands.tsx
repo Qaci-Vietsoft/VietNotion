@@ -181,6 +181,15 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
       onItemClick: insert({ type: "handwriting" }),
     },
     {
+      id: "embed",
+      title: "Nhúng",
+      subtext: "YouTube, Figma, Google Docs hay một trang web; chỉ tải khi bấm",
+      aliases: ["embed", "nhung", "youtube", "figma", "video", "link"],
+      group: "Chèn",
+      icon: icon("▶"),
+      onItemClick: insert({ type: "embed" }),
+    },
+    {
       id: "table",
       title: "Bảng",
       subtext: "Bảng có hàng tiêu đề",

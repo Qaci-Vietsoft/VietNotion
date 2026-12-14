@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { api, type LinkTarget, type PageRef } from "../api";
 import { Panel } from "./Panel";
+import { matchesWords } from "../editor/vietnamese";
 
 /**
  * Liên kết của một trang: trang này trỏ tới đâu, và trang nào trỏ tới đây.
@@ -14,8 +15,11 @@ export function LinksPanel({
   page,
   pages,
   onOpen,
+  canEdit = true,
 }: {
   page: number;
+  /** Thêm liên kết là sửa trang; người chỉ xem vẫn thấy và bấm được các liên kết sẵn có. */
+  canEdit?: boolean;
   /** Mọi trang trong không gian, để chọn đích khi thêm liên kết. */
   pages: PageRef[];
   onOpen: (page: number) => void;
@@ -55,16 +59,19 @@ export function LinksPanel({
     (item) =>
       item.id !== page &&
       !linked.has(item.id) &&
-      item.title.toLowerCase().includes(query.trim().toLowerCase()),
+      // Không dấu và theo từng từ: "quy trinh" ra "Quy trình", "mau bao cao" ra "Mẫu: Báo cáo tuần".
+      matchesWords(query, item.title),
   );
 
   return (
     <section className="vn-links">
       <div className="vn-links-head">
         <h2>Liên kết</h2>
-        <button type="button" onClick={() => setAdding(true)}>
-          Liên kết tới trang…
-        </button>
+        {canEdit ? (
+          <button type="button" onClick={() => setAdding(true)}>
+            Liên kết tới trang…
+          </button>
+        ) : null}
       </div>
       {error ? <p className="vn-error">{error}</p> : null}
       <div className="vn-links-grid">

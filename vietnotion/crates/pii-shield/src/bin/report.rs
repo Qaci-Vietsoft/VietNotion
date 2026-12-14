@@ -1,6 +1,6 @@
+use pii_shield::PiiShield;
 use pii_shield::dataset::synthetic_dataset;
 use pii_shield::eval::evaluate;
-use pii_shield::PiiShield;
 
 fn main() {
     let shield = PiiShield::new();

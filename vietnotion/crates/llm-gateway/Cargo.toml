@@ -8,6 +8,7 @@ publish = false
 [dependencies]
 async-trait = "0.1"
 pii-shield = { path = "../pii-shield" }
+vn-text = { path = "../vn-text" }
 tokio = { version = "1", features = ["time"] }
 
 [dev-dependencies]

@@ -33,6 +33,9 @@ pub struct Cursor {
     pub keys: Vec<Option<String>>,
     #[serde(rename = "r")]
     pub row: i64,
+    /// Vị trí do người dùng đặt của hàng cuối — khóa xếp ngay trước khóa chính.
+    #[serde(rename = "p", default)]
+    pub position: Option<f64>,
 }
 
 impl Cursor {
@@ -135,6 +138,8 @@ impl<'a> RowQuery<'a> {
             parts.push(format!("(s{index}.value IS NULL) ASC"));
             parts.push(format!("{key} {direction}"));
         }
+        // Không sắp theo cột nào thì theo thứ tự người dùng đặt (chèn trên/dưới, kéo đổi chỗ).
+        parts.push("r.position ASC".to_string());
         parts.push("r.page_id ASC".to_string());
         parts.join(", ")
     }
@@ -151,7 +156,15 @@ impl<'a> RowQuery<'a> {
             return Err(DbError::invalid(json!({"error": "bad_cursor"})));
         }
         let row = builder.int(cursor.row);
-        let mut clause = format!("r.page_id > {row}");
+        let mut clause = match cursor.position {
+            Some(position) => {
+                let at = builder.bind(Bind::MaybeText(Some(format!("{position:?}"))));
+                format!(
+                    "(r.position > ({at}::float8) OR (r.position = ({at}::float8) AND r.page_id > {row}))"
+                )
+            }
+            None => format!("r.page_id > {row}"),
+        };
         for (index, column) in sorts.iter().enumerate().rev() {
             let (key, cast) = key_expression(&format!("s{index}"), column.kind);
             let value = builder.bind(Bind::MaybeText(cursor.keys[index].clone()));
@@ -204,7 +217,8 @@ impl<'a> RowQuery<'a> {
                  'title', p.title,
                  'cells', COALESCE((SELECT jsonb_object_agg(dc.column_id::text, dc.value)
                      FROM db_cells dc WHERE dc.row_id = r.page_id), '{{}}'::jsonb),
-                 'cursor_keys', jsonb_build_array({keys}))
+                 'cursor_keys', jsonb_build_array({keys}),
+                 'cursor_position', r.position)
              FROM {from} WHERE {where_clause} ORDER BY {order} LIMIT {cap}",
             order = self.order_by(&sorts),
         ));
@@ -224,12 +238,14 @@ impl<'a> RowQuery<'a> {
             Cursor {
                 keys,
                 row: row["id"].as_i64().unwrap_or_default(),
+                position: row["cursor_position"].as_f64(),
             }
             .encode()
         });
         for row in &mut rows {
             if let Some(object) = row.as_object_mut() {
                 object.remove("cursor_keys");
+                object.remove("cursor_position");
             }
         }
         Ok((rows, next))
@@ -267,10 +283,20 @@ mod tests {
         let cursor = Cursor {
             keys: vec![Some("Ân".to_string()), None],
             row: 42,
+            position: Some(12.5),
         };
         let decoded = Cursor::decode(&cursor.encode()).unwrap();
         assert_eq!(decoded.keys, cursor.keys);
         assert_eq!(decoded.row, 42);
+        assert_eq!(decoded.position, Some(12.5));
+        // Con trỏ phát ra trước khi có vị trí hàng vẫn đọc được.
+        let old = Cursor {
+            keys: vec![],
+            row: 7,
+            position: None,
+        }
+        .encode();
+        assert_eq!(Cursor::decode(&old).unwrap().position, None);
     }
 
     #[test]

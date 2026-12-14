@@ -14,7 +14,10 @@ use super::doc::{paragraph_bounds, Anchor, PageDoc};
 #[derive(Deserialize)]
 pub(super) struct NewComment {
     content: String,
-    /// Neo theo số thứ tự đoạn; cách gọi thường dùng nhất.
+    /// Neo theo id khối (`page_blocks.id`) — cách giao diện dùng. Đúng với mọi đường sửa, vì id
+    /// khối giữ nguyên khi nội dung khối đổi.
+    block_id: Option<i64>,
+    /// Neo theo số thứ tự đoạn trong tài liệu cùng sửa.
     block: Option<usize>,
     /// Hoặc neo theo khoảng byte cụ thể trong nội dung trang.
     start: Option<usize>,
@@ -65,11 +68,35 @@ pub(super) async fn create(
     if input.content.trim().is_empty() {
         return Err(ApiError::InvalidInput);
     }
-    let document = state.collab.open(pool, page).await?;
-    let anchor = anchor_for(&document, &input);
+    // Neo theo vị trí trong tài liệu cùng sửa chỉ khi người gọi hỏi đúng kiểu đó.
+    let anchor = if input.block_id.is_none() && (input.block.is_some() || input.start.is_some()) {
+        let document = state.collab.open(pool, page).await?;
+        anchor_for(&document, &input)
+    } else {
+        None
+    };
 
     let mut tx = pool.begin().await?;
     authorize(&mut tx, page, user, PageRole::Commenter).await?;
+    // Neo theo khối: khối phải thuộc đúng trang này; đoạn trích giữ lại để đọc được khi khối mất.
+    let block_text: Option<String> = match input.block_id {
+        Some(block) => Some(
+            sqlx::query_scalar::<_, String>(
+                "SELECT content FROM page_blocks WHERE id = $1 AND page_id = $2",
+            )
+            .bind(block)
+            .bind(page)
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or(ApiError::InvalidInput)?,
+        ),
+        None => None,
+    };
+    let anchor_text = match (&block_text, &anchor) {
+        (Some(text), _) => text.chars().take(160).collect::<String>(),
+        (None, Some(anchor)) => anchor.text.clone(),
+        (None, None) => String::new(),
+    };
     // Nhắc tên đi qua đúng hàm kiểm quyền chung: ai không xem được trang thì không nhắc được.
     for mentioned in &input.mentions {
         if effective_role(&mut tx, page, *mentioned).await?.is_none() {
@@ -78,15 +105,16 @@ pub(super) async fn create(
     }
     let comment: i64 = sqlx::query_scalar(
         "INSERT INTO page_comments
-             (page_id, author_id, content, anchor_start, anchor_end, anchor_text)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+             (page_id, author_id, content, anchor_start, anchor_end, anchor_text, block_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id",
     )
     .bind(page)
     .bind(user)
     .bind(&input.content)
     .bind(anchor.as_ref().map(|anchor| anchor.start.clone()))
     .bind(anchor.as_ref().map(|anchor| anchor.end.clone()))
-    .bind(anchor.as_ref().map_or("", |anchor| anchor.text.as_str()))
+    .bind(&anchor_text)
+    .bind(input.block_id)
     .fetch_one(&mut *tx)
     .await?;
 
@@ -106,7 +134,8 @@ pub(super) async fn create(
 
     Ok(Json(json!({
         "id": comment,
-        "anchor_text": anchor.as_ref().map(|anchor| anchor.text.clone()),
+        "anchor_text": if anchor_text.is_empty() { None } else { Some(anchor_text) },
+        "block_id": input.block_id,
         "mentions": input.mentions,
     })))
 }
@@ -125,19 +154,33 @@ pub(super) async fn list(
     let mut tx = pool.begin().await?;
     authorize(&mut tx, page, user, PageRole::Viewer).await?;
     #[allow(clippy::type_complexity)]
-    let rows: Vec<(i64, i64, String, Option<Vec<u8>>, Option<Vec<u8>>, String, bool)> =
-        sqlx::query_as(
-            "SELECT id, author_id, content, anchor_start, anchor_end, anchor_text,
-                    resolved_at IS NOT NULL
-             FROM page_comments WHERE page_id = $1 AND ($2 OR resolved_at IS NULL)
-             ORDER BY id",
-        )
-        .bind(page)
-        .bind(query.include_resolved)
-        .fetch_all(&mut *tx)
-        .await?;
+    let rows: Vec<(
+        i64,
+        i64,
+        String,
+        Option<Vec<u8>>,
+        Option<Vec<u8>>,
+        String,
+        bool,
+        Option<i64>,
+        String,
+        String,
+    )> = sqlx::query_as(
+        "SELECT c.id, c.author_id, c.content, c.anchor_start, c.anchor_end, c.anchor_text,
+                    c.resolved_at IS NOT NULL, c.block_id, u.subject,
+                    to_char(c.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI DD/MM')
+             FROM page_comments c JOIN users u ON u.id = c.author_id
+             WHERE c.page_id = $1 AND ($2 OR c.resolved_at IS NULL)
+             ORDER BY c.id",
+    )
+    .bind(page)
+    .bind(query.include_resolved)
+    .fetch_all(&mut *tx)
+    .await?;
     let mut comments = Vec::with_capacity(rows.len());
-    for (id, author, content, start, end, anchor_text, resolved) in rows {
+    for (id, author, content, start, end, anchor_text, resolved, block, author_name, created) in
+        rows
+    {
         let mentions: Vec<i64> = sqlx::query_scalar(
             "SELECT user_id FROM page_comment_mentions WHERE comment_id = $1 ORDER BY user_id",
         )
@@ -154,8 +197,13 @@ pub(super) async fn list(
             "content": content,
             "resolved": resolved,
             "mentions": mentions,
-            // Mất chỗ neo thì nhận xét vẫn đọc được, chỉ không gắn vào đoạn nào.
-            "anchor_lost": start.is_some() && resolved_anchor.is_none(),
+            "author_name": display_name(&author_name),
+            "created": created,
+            "block_id": block,
+            // Mất chỗ neo thì nhận xét vẫn đọc được, chỉ không gắn vào đoạn nào. Neo theo khối mà
+            // khối đã bị xoá: còn đoạn trích nhưng `block_id` về NULL.
+            "anchor_lost": (start.is_some() && resolved_anchor.is_none())
+                || (start.is_none() && block.is_none() && !anchor_text.is_empty()),
             "anchor": resolved_anchor,
             "anchor_text": anchor_text,
         }));
@@ -192,6 +240,14 @@ pub(super) async fn resolve(
     Ok(Json(json!({"id": comment, "resolved": input.resolved})))
 }
 
+fn display_name(subject: &str) -> &str {
+    subject.strip_prefix("dev:").unwrap_or(subject)
+}
+
+fn fold(text: &str) -> String {
+    vn_text::fold_diacritics(text).to_lowercase()
+}
+
 /// `GET /api/pages/:page/collab/mention-candidates?q=`
 pub(super) async fn candidates(
     State(state): State<AppState>,
@@ -204,19 +260,26 @@ pub(super) async fn candidates(
     let mut tx = pool.begin().await?;
     authorize(&mut tx, page, user, PageRole::Commenter).await?;
     // Gợi ý lọc qua đúng hàm kiểm quyền chung, nên người không xem được trang không lọt vào.
-    let people: Vec<Value> = sqlx::query_scalar(
-        "SELECT jsonb_build_object('id', u.id, 'name', u.subject)
+    // Không gợi ý chính mình. So khớp theo tên hiển thị (bỏ tiền tố "dev:"), không dấu, không
+    // phân biệt hoa thường: gõ "@binh" vẫn ra "Bình".
+    let rows: Vec<(i64, String)> = sqlx::query_as(
+        "SELECT u.id, u.subject
          FROM users u
          JOIN pages p ON p.id = $1
          JOIN workspace_members m ON m.workspace_id = p.workspace_id AND m.user_id = u.id
-         WHERE effective_role($1, u.id) IS NOT NULL
-           AND ($2 = '' OR strpos(lower(u.subject), lower($2)) > 0)
+         WHERE effective_role($1, u.id) IS NOT NULL AND u.id <> $2
          ORDER BY u.id",
     )
     .bind(page)
-    .bind(&query.q)
+    .bind(user)
     .fetch_all(&mut *tx)
     .await?;
     tx.commit().await?;
+    let wanted = fold(&query.q);
+    let people: Vec<Value> = rows
+        .into_iter()
+        .filter(|(_, subject)| fold(display_name(subject)).contains(&wanted))
+        .map(|(id, subject)| json!({"id": id, "name": subject}))
+        .collect();
     Ok(Json(json!({"candidates": people})))
 }

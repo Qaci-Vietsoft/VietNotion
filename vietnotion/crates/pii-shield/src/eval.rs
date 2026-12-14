@@ -88,7 +88,11 @@ impl fmt::Display for EvalReport {
             "{:<26} | {:>6} | {:>6} | {:>6} | {:>10}",
             "Loại định danh", "Tổng", "Đã che", "Lọt", "Tỉ lệ lọt"
         )?;
-        writeln!(f, "{:-<26}-+-{:-<6}-+-{:-<6}-+-{:-<6}-+-{:-<10}", "", "", "", "", "")?;
+        writeln!(
+            f,
+            "{:-<26}-+-{:-<6}-+-{:-<6}-+-{:-<6}-+-{:-<10}",
+            "", "", "", "", ""
+        )?;
         for kind in PiiKind::ALL {
             let m = self.per_kind.get(&kind).cloned().unwrap_or_default();
             writeln!(
@@ -117,8 +121,10 @@ pub fn evaluate(
     iterations: usize,
 ) -> Result<EvalReport, ShieldError> {
     let iters = iterations.max(1);
-    let mut per_kind: BTreeMap<PiiKind, KindMetrics> =
-        PiiKind::ALL.iter().map(|&k| (k, KindMetrics::default())).collect();
+    let mut per_kind: BTreeMap<PiiKind, KindMetrics> = PiiKind::ALL
+        .iter()
+        .map(|&k| (k, KindMetrics::default()))
+        .collect();
 
     let mut roundtrip_eligible = 0usize;
     let mut roundtrip_exact = 0usize;
@@ -170,7 +176,9 @@ pub fn evaluate(
     let count = latencies.len().max(1);
     let sum_nanos: u128 = latencies.iter().map(|d| d.as_nanos()).sum();
     let avg_latency_per_sample = Duration::from_nanos((sum_nanos / count as u128) as u64);
-    let p95_idx = ((count as f64 * 0.95).ceil() as usize).saturating_sub(1).min(count - 1);
+    let p95_idx = ((count as f64 * 0.95).ceil() as usize)
+        .saturating_sub(1)
+        .min(count - 1);
     let p95_latency_per_sample = latencies[p95_idx];
 
     Ok(EvalReport {

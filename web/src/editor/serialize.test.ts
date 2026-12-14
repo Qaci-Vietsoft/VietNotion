@@ -110,8 +110,21 @@ it("moi_kieu_khoi_mvp_di_va_ve_khong_doi", () => {
   // Khối con của khối gấp mở phải về đúng chỗ, không trôi lên thành khối ngoài cùng.
   expect(again[9].children?.map((child) => child.type)).toEqual(["paragraph"]);
 
-  // Hai vòng liên tiếp phải đứng yên: không thêm, không bớt, không đổi chữ.
-  expect(docToBlocks(again)).toEqual(drafts);
+  // Hai vòng liên tiếp phải đứng yên: không thêm, không bớt, không đổi chữ. `local_id` là danh
+  // tính khối (id máy chủ đi theo khối), không phải nội dung, nên so riêng ở dưới.
+  const content = (list: ReturnType<typeof docToBlocks>): unknown =>
+    list.map(({ local_id: _identity, children, ...rest }) =>
+      children ? { ...rest, children: content(children) } : rest,
+    );
+  expect(content(docToBlocks(again))).toEqual(drafts);
+
+  // Danh tính: khối nạp từ máy chủ mang id máy chủ, nên lần lưu sau nhận ra đúng khối đó dù có
+  // khối mới chèn lên phía trên. Bảng mang id của hàng đầu.
+  const server = asServerBlocks(drafts);
+  const identified = docToBlocks(blocksToDoc(server));
+  expect(identified[0].local_id).toBe(String(server[0].id));
+  const firstRow = server.find((block) => block.type === "table")!;
+  expect(identified.find((draft) => draft.type === "table")!.local_id).toBe(String(firstRow.id));
 });
 
 it("noi_dung_khoi_la_mot_dong_markdown_may_chu_doc_duoc", () => {

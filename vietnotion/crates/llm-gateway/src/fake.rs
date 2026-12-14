@@ -41,6 +41,7 @@ fn answer(masked: &str, task: &Task) -> String {
             })
             .collect::<Vec<_>>()
             .join("\n"),
+        Task::Answer => answer_from_sources(masked),
         Task::Write => {
             let seed = lines
                 .last()
@@ -89,6 +90,141 @@ fn first_clause(body: &str) -> &str {
         Some(end) => body[..end].trim_end(),
         None => body.trim_end(),
     }
+}
+
+/// Câu sẽ trả khi không nguồn nào nói tới câu hỏi. Máy chủ dựa vào việc có nguồn khớp hay
+/// không (không phải vào câu chữ này) để đề nghị mở rộng phạm vi.
+pub const NOT_FOUND: &str = "Không tìm thấy thông tin để trả lời trong phạm vi được phép.";
+
+/// Trả lời giả lập: lấy tối đa ba dòng nguồn chứa nhiều từ của câu hỏi nhất, kèm số nguồn.
+///
+/// Văn bản vào có dạng `Câu hỏi: …`, một dòng trống, rồi từng nguồn mở đầu bằng `[n] Tiêu đề`.
+/// So khớp không dấu nên câu hỏi gõ không dấu vẫn tìm được dòng có dấu.
+fn answer_from_sources(masked: &str) -> String {
+    let mut lines = masked.lines();
+    let question = lines
+        .next()
+        .and_then(|line| line.strip_prefix("Câu hỏi:"))
+        .unwrap_or_default();
+    let asked = words(question);
+    let wanted: Vec<String> = asked
+        .iter()
+        .filter(|word| word.chars().count() >= 2 && !STOP.contains(&word.as_str()))
+        .cloned()
+        .collect();
+    // Cặp âm tiết liền nhau của câu hỏi: "nghi phep" chứ không phải "nghi" và "phep" rời.
+    let pairs: Vec<(&str, &str)> = asked
+        .windows(2)
+        .map(|pair| (pair[0].as_str(), pair[1].as_str()))
+        .collect();
+
+    // Gom dòng theo nguồn trước, để khi khớp một tiêu đề thì lấy được các dòng thuộc mục đó.
+    let mut rows: Vec<(usize, &str)> = Vec::new();
+    // Tên từng nguồn: dòng trong trang "Quy trình nghỉ phép" là về nghỉ phép dù không nhắc lại
+    // chữ đó — người đọc vẫn hiểu vậy, nên tên trang cũng được tính khi chấm điểm.
+    let mut titles: Vec<Vec<String>> = vec![Vec::new()];
+    let mut source = 0usize;
+    for line in lines {
+        let trimmed = line.trim();
+        if let Some((number, title)) = trimmed
+            .strip_prefix('[')
+            .and_then(|rest| rest.split_once(']'))
+            .and_then(|(n, title)| n.parse::<usize>().ok().map(|n| (n, title)))
+        {
+            source = number;
+            titles.resize(number + 1, Vec::new());
+            titles[number] = words(title);
+            continue;
+        }
+        let body = strip_marker(trimmed).1.trim();
+        if source == 0 || body.is_empty() || body.chars().all(|c| matches!(c, '|' | '-' | ' ')) {
+            continue;
+        }
+        rows.push((source, trimmed));
+    }
+
+    let pair_count = |have: &[String]| {
+        have.windows(2)
+            .filter(|w| pairs.iter().any(|(a, b)| w[0] == *a && w[1] == *b))
+            .count()
+    };
+    // (điểm, thứ tự, khớp ngay trong nội dung hay chỉ nhờ tên trang)
+    let mut scored: Vec<(usize, usize, bool)> = Vec::new();
+    for (order, (source, raw)) in rows.iter().enumerate() {
+        let have = words(strip_marker(raw).1);
+        let title = titles.get(*source).cloned().unwrap_or_default();
+        let content_pairs = pair_count(&have);
+        let title_pairs = pair_count(&title);
+        let word_hits = wanted.iter().filter(|word| have.contains(word)).count();
+        // Câu hỏi nhiều âm tiết thì dòng phải trùng ít nhất một cặp; một âm tiết trùng rời
+        // (như "trình" trong "Lộ trình" và "Quy trình") không đủ để coi là liên quan.
+        let in_content = if pairs.is_empty() {
+            word_hits > 0
+        } else {
+            content_pairs > 0
+        };
+        if in_content || title_pairs > 0 {
+            scored.push((
+                content_pairs * 3 + title_pairs + word_hits,
+                order,
+                in_content,
+            ));
+        }
+    }
+    // Tên trang chỉ giúp khi nội dung không nhắc trực tiếp: có dòng khớp ngay trong nội dung
+    // thì bỏ các dòng chỉ khớp nhờ tên trang, kẻo "Sổ tay nhân viên" kéo theo mọi dòng của nó.
+    if scored.iter().any(|&(_, _, in_content)| in_content) {
+        scored.retain(|&(_, _, in_content)| in_content);
+    }
+    if scored.is_empty() {
+        return NOT_FOUND.to_string();
+    }
+    // Nhiều từ khớp trước; bằng nhau thì giữ thứ tự trong nguồn.
+    scored.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    let picked: Vec<String> = scored
+        .iter()
+        .take(3)
+        .map(|&(_, order, _)| {
+            let (source, raw) = rows[order];
+            let body = strip_marker(raw).1.trim().trim_matches('|').trim();
+            // Khớp vào một tiêu đề: câu trả lời là nội dung của mục đó, không phải cái tên mục.
+            let section: Vec<&str> = if raw.starts_with('#') {
+                rows[order + 1..]
+                    .iter()
+                    .take_while(|(s, line)| *s == source && !line.starts_with('#'))
+                    .take(4)
+                    .map(|(_, line)| strip_marker(line).1.trim())
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            if section.is_empty() {
+                format!("- {body} [{source}]")
+            } else {
+                format!("- {body}: {} [{source}]", section.join("; "))
+            }
+        })
+        .collect();
+    format!(
+        "Theo các trang trong phạm vi được phép:\n{}",
+        picked.join("\n")
+    )
+}
+
+/// Từ ngắn hay gặp, không mang nghĩa để so khớp.
+const STOP: &[&str] = &[
+    "la", "gi", "co", "khong", "the", "nao", "cua", "va", "cac", "nhung", "duoc", "cho", "toi",
+    "minh", "ve", "trong", "mot", "nay", "do", "thi", "o", "bao", "nhieu", "sao", "ai",
+];
+
+/// Tách từ không dấu, chữ thường, bỏ dấu câu.
+fn words(text: &str) -> Vec<String> {
+    vn_text::fold_diacritics(text)
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .map(str::to_string)
+        .collect()
 }
 
 #[cfg(test)]

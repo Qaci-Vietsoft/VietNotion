@@ -1,0 +1,430 @@
+//! Khung chat AI: hỏi đáp trên nội dung VietNotion, trong phạm vi người dùng cho phép.
+//!
+//! Ba phạm vi, mỗi phạm vi rộng hơn phạm vi trước và giao diện phải xin phép người dùng trước
+//! khi mở rộng — cùng tinh thần với cách Claude xin quyền trước khi đọc ra ngoài thư mục:
+//!
+//! * `page` — chỉ trang đang mở;
+//! * `workspace` — mọi trang trong không gian đang mở mà người hỏi được xem;
+//! * `all` — mọi không gian người hỏi là thành viên.
+//!
+//! Hai bất biến, cùng mọi đường khác của hệ thống:
+//!
+//! 1. **Quyền trước, đọc sau.** Trang nằm ngoài quyền xem của người hỏi không bao giờ vào
+//!    ngữ cảnh — không phải lọc câu trả lời sau, mà không đọc ngay từ đầu. Cả ba phạm vi đi qua
+//!    đúng hàm kiểm quyền chung (`effective_role`), phạm vi rộng dùng lại tầng truy xuất của ô
+//!    tìm kiếm nên hai đường luôn thấy cùng một tập trang.
+//! 2. **Không chữ nào tới mô hình mà chưa che định danh.** Câu hỏi và ngữ cảnh đi cùng một
+//!    khối văn bản qua [`Gateway::send`]; phần đã gửi được trả về để người dùng xem tận mắt.
+//!
+//! Hội thoại không lưu: không có bảng, không ghi nhật ký nội dung.
+
+use axum::{extract::State, http::HeaderMap, routing::post, Json, Router};
+use llm_gateway::{Gateway, Task};
+use pii_shield::ShieldSession;
+use serde::Deserialize;
+use serde_json::{json, Value};
+use sqlx::{PgConnection, Postgres, Transaction};
+
+use crate::{
+    permissions::{authorize, PageRole},
+    search_data::retrieval::retrieve,
+    ApiError, AppState,
+};
+
+/// Ngữ cảnh tối đa cho mỗi trang, và số trang tối đa đưa vào một câu hỏi.
+const PAGE_CHARS: usize = 1_500;
+const MAX_SOURCES: usize = 6;
+
+pub(crate) fn router() -> Router<AppState> {
+    Router::new().route("/api/ai/chat", post(chat))
+}
+
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "lowercase")]
+enum Scope {
+    Page,
+    Workspace,
+    All,
+}
+
+impl Scope {
+    fn as_str(self) -> &'static str {
+        match self {
+            Scope::Page => "page",
+            Scope::Workspace => "workspace",
+            Scope::All => "all",
+        }
+    }
+
+    /// Phạm vi kế tiếp để đề nghị khi phạm vi hiện tại không có thông tin.
+    fn wider(self) -> Option<Scope> {
+        match self {
+            Scope::Page => Some(Scope::Workspace),
+            Scope::Workspace => Some(Scope::All),
+            Scope::All => None,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct ChatInput {
+    question: String,
+    scope: Scope,
+    page: Option<i64>,
+    workspace: Option<i64>,
+}
+
+/// Một trang được đưa vào ngữ cảnh.
+struct Source {
+    page: i64,
+    title: String,
+    workspace: i64,
+    workspace_name: String,
+    text: String,
+    /// Từng khối của trang (id khối; `None` cho dòng ô của hàng bảng dữ liệu), theo thứ tự.
+    blocks: Vec<(Option<i64>, String)>,
+    /// Điểm của tầng truy xuất (BM25); `None` ở phạm vi một trang, nơi không xếp hạng.
+    score: Option<f64>,
+}
+
+/// Số đoạn tối đa hiện cho mỗi trang.
+const PASSAGES_PER_PAGE: usize = 3;
+
+/// Từ quá phổ biến để coi là khớp (hư từ, từ để hỏi). Chỉ dùng để chấm và tô đoạn, không ảnh
+/// hưởng tầng truy xuất.
+const STOPWORDS: &[&str] = &[
+    "la", "va", "cua", "co", "khong", "cho", "trong", "thi", "nhung", "cac", "gi", "nao", "bao",
+    "nhieu", "khi", "duoc", "de", "voi", "mot", "nhu", "the", "nay", "do", "o", "tai", "ve", "ai",
+    "sao", "may", "hay", "hoac", "neu", "da", "dang", "se", "can", "phai",
+];
+
+/// Các đoạn khớp câu hỏi của từng trang, theo thứ tự trang của tầng truy xuất.
+///
+/// Mỗi đoạn là một khối nguyên vẹn kèm vị trí (đơn vị UTF-16, đúng cách JavaScript đếm) của
+/// các từ khớp câu hỏi để giao diện tô đậm. Chấm điểm đoạn: cặp âm tiết liền nhau khớp tính 2,
+/// âm tiết lẻ khớp (bỏ hư từ) tính 1 — cùng cách so với ô tìm kiếm.
+fn passages(question: &str, sources: &[Source]) -> Vec<Value> {
+    let asked = syllables(question);
+    let pairs: Vec<(String, String)> = asked
+        .windows(2)
+        .map(|pair| (pair[0].clone(), pair[1].clone()))
+        .collect();
+    let words: Vec<&String> = asked
+        .iter()
+        .filter(|word| word.chars().count() >= 2 && !STOPWORDS.contains(&word.as_str()))
+        .collect();
+    let mut out = Vec::new();
+    for source in sources {
+        let title = syllables(&source.title);
+        let mut scored: Vec<(usize, usize, &Option<i64>, &String)> = Vec::new();
+        for (order, (block, text)) in source.blocks.iter().enumerate() {
+            let have = syllables(text);
+            // Đoạn cộng tên trang phải phủ ít nhất nửa số từ có nghĩa của câu hỏi. Gõ không dấu
+            // thì một âm tiết trùng rất nhiều chữ ("ly" trong "lý do", "nghi" trong "đề nghị"),
+            // nên chỉ đếm vài từ trùng lẻ tẻ sẽ coi nhầm một đoạn không liên quan là tìm thấy.
+            let covered = words
+                .iter()
+                .filter(|word| have.contains(word) || title.contains(word))
+                .count();
+            if covered * 2 < words.len() {
+                continue;
+            }
+            let pair_hits = have
+                .windows(2)
+                .filter(|w| pairs.iter().any(|(a, b)| &w[0] == a && &w[1] == b))
+                .count();
+            let word_hits = have.iter().filter(|w| words.contains(w)).count();
+            let score = pair_hits * 2 + word_hits;
+            // Một âm tiết lẻ trùng chưa đủ khi câu hỏi có nhiều âm tiết (như "trình" trong
+            // "Lộ trình" và "Quy trình"); câu hỏi một từ thì một từ trùng là đủ.
+            if pair_hits > 0
+                || (pairs.is_empty() && word_hits > 0)
+                || (words.len() <= 2 && word_hits > 0)
+            {
+                scored.push((score, order, block, text));
+            }
+        }
+        if scored.is_empty() {
+            // Không đoạn nào khớp nhưng tiêu đề khớp: vẫn đưa trang ra, kèm đoạn đầu trang.
+            let title_hit = title
+                .windows(2)
+                .any(|w| pairs.iter().any(|(a, b)| &w[0] == a && &w[1] == b))
+                || (pairs.is_empty() && title.iter().any(|w| words.contains(&w)));
+            match source.blocks.first() {
+                Some((block, text)) if title_hit => scored.push((0, 0, block, text)),
+                _ => continue,
+            }
+        }
+        scored.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+        scored.truncate(PASSAGES_PER_PAGE);
+        // Hiện theo thứ tự trong trang, không theo điểm: đọc liền mạch hơn.
+        scored.sort_by_key(|item| item.1);
+        out.push(json!({
+            "page_id": source.page,
+            "title": source.title,
+            "workspace_id": source.workspace,
+            "workspace": source.workspace_name,
+            "score": source.score,
+            "passages": scored.iter().map(|(score, _, block, text)| json!({
+                "block_id": block,
+                "text": text,
+                "score": score,
+                "marks": marks(text, &words),
+            })).collect::<Vec<_>>(),
+        }));
+    }
+    out
+}
+
+/// Vị trí `[đầu, cuối)` (đơn vị UTF-16) của các từ trong `text` trùng một từ của câu hỏi.
+fn marks(text: &str, words: &[&String]) -> Vec<[usize; 2]> {
+    let mut found = Vec::new();
+    let mut start: Option<(usize, String)> = None;
+    let mut offset = 0;
+    let close = |from: usize, word: &str, to: usize, found: &mut Vec<[usize; 2]>| {
+        let folded = vn_text::fold_diacritics(word).to_lowercase();
+        if words.iter().any(|w| **w == folded) {
+            found.push([from, to]);
+        }
+    };
+    for c in text.chars() {
+        if c.is_alphanumeric() {
+            match start.as_mut() {
+                Some((_, word)) => word.push(c),
+                None => start = Some((offset, c.to_string())),
+            }
+        } else if let Some((from, word)) = start.take() {
+            close(from, &word, offset, &mut found);
+        }
+        offset += c.len_utf16();
+    }
+    if let Some((from, word)) = start.take() {
+        close(from, &word, offset, &mut found);
+    }
+    found
+}
+
+async fn chat(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(input): Json<ChatInput>,
+) -> Result<Json<Value>, ApiError> {
+    let user = state.user(&headers).await?;
+    let question = input.question.trim().to_string();
+    if question.is_empty() || question.chars().count() > 2_000 {
+        return Err(ApiError::InvalidInput);
+    }
+    let gateway: &Gateway = state.ai.as_deref().ok_or(ApiError::Unavailable)?;
+    let pool = state.db.as_ref().ok_or(ApiError::Unavailable)?;
+
+    let sources = {
+        let mut tx = pool.begin().await?;
+        sqlx::query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
+            .execute(&mut *tx)
+            .await?;
+        let sources = gather(&state, &mut tx, user, &input, &question).await?;
+        tx.commit().await?;
+        sources
+    };
+
+    // Không trang nào trong phạm vi: không gọi mô hình — không có gì để gửi.
+    if sources.is_empty() {
+        return Ok(Json(reply(
+            &input,
+            llm_gateway::NOT_FOUND.to_string(),
+            &sources,
+            String::new(),
+            false,
+            &question,
+        )));
+    }
+
+    let mut text = format!("Câu hỏi: {question}\n");
+    for (index, source) in sources.iter().enumerate() {
+        text.push_str(&format!(
+            "\n[{}] {}\n{}\n",
+            index + 1,
+            source.title,
+            source.text
+        ));
+    }
+
+    // Bảng chỗ giữ chỉ sống trong `session`, bị xoá ngay sau khi khôi phục câu trả lời.
+    let mut session = ShieldSession::new();
+    let completion = gateway
+        .send(&mut session, Task::Answer, &text)
+        .await
+        .map_err(|error| ApiError::Rejected(error.to_string()))?;
+    session.end();
+
+    // "Tìm thấy" nghĩa là có đoạn khớp để hiện — cùng một tiêu chí với phần hiện ra, để giao
+    // diện không bao giờ vừa báo tìm thấy vừa trống, hay vừa có đoạn vừa xin đọc rộng ra.
+    let found = !passages(&question, &sources).is_empty();
+    Ok(Json(reply(
+        &input,
+        completion.text,
+        &sources,
+        completion.prompt_sent,
+        found,
+        &question,
+    )))
+}
+
+fn reply(
+    input: &ChatInput,
+    answer: String,
+    sources: &[Source],
+    sent: String,
+    found: bool,
+    question: &str,
+) -> Value {
+    json!({
+        // Đoạn tìm được, theo trang: giao diện hiện cái này thay cho câu trả lời của mô hình.
+        "results": passages(question, sources),
+        "answer": answer,
+        "scope": input.scope.as_str(),
+        "found": found,
+        // Phạm vi rộng hơn để giao diện xin phép, chỉ khi phạm vi này chưa có câu trả lời.
+        "suggest_scope": if found { None } else { input.scope.wider().map(Scope::as_str) },
+        "sources": sources.iter().enumerate().map(|(index, source)| json!({
+            "n": index + 1,
+            "page_id": source.page,
+            "title": source.title,
+            "workspace_id": source.workspace,
+            "workspace": source.workspace_name,
+        })).collect::<Vec<_>>(),
+        "prompt_sent": sent,
+    })
+}
+
+/// Gom các trang trong phạm vi, sau khi đã kiểm quyền.
+async fn gather(
+    state: &AppState,
+    tx: &mut Transaction<'_, Postgres>,
+    user: i64,
+    input: &ChatInput,
+    question: &str,
+) -> Result<Vec<Source>, ApiError> {
+    match input.scope {
+        Scope::Page => {
+            let page = input.page.ok_or(ApiError::InvalidInput)?;
+            authorize(tx, page, user, PageRole::Viewer).await?;
+            Ok(vec![load(tx, page).await?])
+        }
+        Scope::Workspace => {
+            let workspace = input.workspace.ok_or(ApiError::InvalidInput)?;
+            member(tx, workspace, user).await?;
+            from_workspaces(state, tx, user, &[workspace], question).await
+        }
+        Scope::All => {
+            let workspaces: Vec<i64> = sqlx::query_scalar(
+                "SELECT workspace_id FROM workspace_members WHERE user_id = $1 ORDER BY workspace_id",
+            )
+            .bind(user)
+            .fetch_all(&mut **tx)
+            .await?;
+            from_workspaces(state, tx, user, &workspaces, question).await
+        }
+    }
+}
+
+/// Truy xuất trong từng không gian bằng đúng tầng của ô tìm kiếm, rồi trộn theo điểm.
+async fn from_workspaces(
+    state: &AppState,
+    tx: &mut Transaction<'_, Postgres>,
+    user: i64,
+    workspaces: &[i64],
+    question: &str,
+) -> Result<Vec<Source>, ApiError> {
+    let mut hits = Vec::new();
+    for &workspace in workspaces {
+        for hit in retrieve(state, tx, workspace, user, question, MAX_SOURCES).await? {
+            hits.push((hit.score, hit.page_id.0));
+        }
+    }
+    hits.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mut sources = Vec::new();
+    for (score, page) in hits.into_iter().take(MAX_SOURCES) {
+        let mut source = load(tx, page).await?;
+        source.score = Some(score);
+        sources.push(source);
+    }
+    Ok(sources)
+}
+
+async fn member(db: &mut PgConnection, workspace: i64, user: i64) -> Result<(), ApiError> {
+    let found: Option<i64> = sqlx::query_scalar(
+        "SELECT workspace_id FROM workspace_members WHERE workspace_id = $1 AND user_id = $2",
+    )
+    .bind(workspace)
+    .bind(user)
+    .fetch_optional(db)
+    .await?;
+    // Người ngoài nhận NotFound, không lộ cả sự tồn tại của không gian.
+    found.map(|_| ()).ok_or(ApiError::NotFound)
+}
+
+/// Nội dung một trang dưới dạng Markdown, cắt ở `PAGE_CHARS` ký tự.
+async fn load(db: &mut PgConnection, page: i64) -> Result<Source, ApiError> {
+    let (title, workspace, workspace_name): (String, i64, String) = sqlx::query_as(
+        "SELECT p.title, w.id, w.name FROM pages p JOIN workspaces w ON w.id = p.workspace_id
+          WHERE p.id = $1",
+    )
+    .bind(page)
+    .fetch_one(&mut *db)
+    .await?;
+    let rows: Vec<(i64, String, String)> = sqlx::query_as(
+        "SELECT id, block_type, content FROM page_blocks WHERE page_id = $1
+          ORDER BY position, id",
+    )
+    .bind(page)
+    .fetch_all(&mut *db)
+    .await?;
+    // Trang là một hàng của bảng dữ liệu: thêm các ô, chiếu đúng như chỉ mục tìm kiếm chiếu.
+    let cells: Option<String> = sqlx::query_scalar(&format!(
+        "SELECT {} FROM pages p WHERE p.id = $1",
+        crate::search_data::retrieval::ROW_CELLS_SQL
+    ))
+    .bind(page)
+    .fetch_one(&mut *db)
+    .await?;
+    // Khung viết tay chỉ vào ngữ cảnh mô hình nếu có chú thích; khi đó chú thích là nội dung.
+    let mut blocks: Vec<(Option<i64>, String)> = rows
+        .into_iter()
+        .filter(|(_, kind, content)| {
+            !content.trim().is_empty()
+                && !(kind == "handwriting" && content.starts_with("Ghi chép viết tay ("))
+        })
+        .map(|(id, _, content)| (Some(id), content))
+        .collect();
+    if let Some(cells) = cells.filter(|cells| !cells.trim().is_empty()) {
+        blocks.push((None, cells));
+    }
+    let mut text = String::new();
+    for line in blocks.iter().map(|(_, line)| line) {
+        if text.chars().count() + line.chars().count() > PAGE_CHARS {
+            break;
+        }
+        text.push_str(line);
+        text.push('\n');
+    }
+    Ok(Source {
+        page,
+        title,
+        workspace,
+        workspace_name,
+        text,
+        blocks,
+        score: None,
+    })
+}
+
+/// Âm tiết không dấu, chữ thường, bỏ dấu câu.
+fn syllables(text: &str) -> Vec<String> {
+    vn_text::fold_diacritics(text)
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .map(str::to_string)
+        .collect()
+}

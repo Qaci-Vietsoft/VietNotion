@@ -20,12 +20,13 @@ export function buildTree(pages: PageNode[], rootIds: number[]): TreeNode[] {
 
 interface SidebarProps {
   tree: TreeNode[];
+  /** "Được chia sẻ với tôi": trang xem được nhưng cây chính không với tới. */
+  shared?: TreeNode[];
   trash: Array<{ id: number; title: string }>;
   selected: number | null;
   onSelect: (page: number) => void;
   onCreateChild: (parent: number) => void;
   onCreateRoot: () => void;
-  onCreateFromTemplate: () => void;
   onTrash: (page: number) => void;
   onRestore: (page: number) => void;
   onMove: (page: number, parent: number | null) => void;
@@ -42,21 +43,27 @@ function Row({
 }) {
   const [open, setOpen] = useState(true);
   const hasChildren = node.children.length > 0;
+  // Thêm trang con, chuyển, bỏ vào thùng rác đều cần quyền sửa (máy chủ cũng chặn); không hiện
+  // nút mà bấm vào chỉ để nhận lỗi 403. Thiếu `role` (máy chủ cũ) thì giữ hành vi cũ.
+  const canEdit = node.role === undefined || node.role === "editor" || node.role === "owner";
 
   return (
     <li>
       <div
         className={`vn-tree-row${props.selected === node.id ? " is-selected" : ""}`}
         style={{ paddingInlineStart: `${depth * 14 + 6}px` }}
-        draggable
+        draggable={canEdit}
         onDragStart={(event) => {
           event.dataTransfer.setData("text/vietnotion-page", String(node.id));
           event.dataTransfer.effectAllowed = "move";
         }}
-        onDragOver={(event) => event.preventDefault()}
+        onDragOver={(event) => canEdit && event.preventDefault()}
         onDrop={(event) => {
+          // Luôn chặn nổi bọt: thả lên trang chỉ xem mà để lọt ra vùng ngoài sẽ thành "đưa ra
+          // ngoài cùng" — một thao tác người dùng không hề định làm.
           event.preventDefault();
           event.stopPropagation();
+          if (!canEdit) return;
           const dragged = Number(event.dataTransfer.getData("text/vietnotion-page"));
           if (dragged && dragged !== node.id) props.onMove(dragged, node.id);
         }}
@@ -71,20 +78,27 @@ function Row({
           {hasChildren ? (open ? "▾" : "▸") : "·"}
         </button>
         <button type="button" className="vn-tree-title" onClick={() => props.onSelect(node.id)}>
+          {node.is_database ? <span className="vn-db-mark" aria-label="Bảng dữ liệu">▤ </span> : null}
           {node.title}
         </button>
-        <span className="vn-tree-actions">
-          <button
-            type="button"
-            title="Thêm trang con"
-            onClick={() => props.onCreateChild(node.id)}
-          >
-            ＋
-          </button>
-          <button type="button" title="Bỏ vào thùng rác" onClick={() => props.onTrash(node.id)}>
-            🗑
-          </button>
-        </span>
+        {canEdit ? (
+          <span className="vn-tree-actions">
+            <button
+              type="button"
+              title="Thêm trang con"
+              onClick={() => props.onCreateChild(node.id)}
+            >
+              ＋
+            </button>
+            <button type="button" title="Bỏ vào thùng rác" onClick={() => props.onTrash(node.id)}>
+              🗑
+            </button>
+          </span>
+        ) : (
+          <span className="vn-tree-role" title="Bạn chỉ có quyền xem trang này">
+            {node.role === "commenter" ? "💬" : "👁"}
+          </span>
+        )}
       </div>
       {open && hasChildren ? (
         <ul>
@@ -102,11 +116,8 @@ export function Sidebar(props: SidebarProps) {
     <nav className="vn-sidebar">
       <div className="vn-sidebar-head">
         <h2>Trang</h2>
-        <button type="button" onClick={props.onCreateRoot}>
-          Trang mới
-        </button>
-        <button type="button" onClick={props.onCreateFromTemplate}>
-          Từ mẫu
+        <button type="button" title="Trang mới" aria-label="Trang mới" onClick={props.onCreateRoot}>
+          ＋
         </button>
       </div>
       <ul
@@ -122,6 +133,16 @@ export function Sidebar(props: SidebarProps) {
         ))}
       </ul>
       <p className="vn-hint">Kéo một trang lên trang khác để chuyển; thả vào vùng trống để đưa ra ngoài cùng.</p>
+      {props.shared?.length ? (
+        <section className="vn-shared" aria-label="Được chia sẻ với tôi">
+          <h3>Được chia sẻ với tôi</h3>
+          <ul className="vn-tree">
+            {props.shared.map((node) => (
+              <Row key={node.id} node={node} depth={0} props={props} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {props.trash.length ? (
         <section className="vn-trash">
           <h3>Thùng rác</h3>

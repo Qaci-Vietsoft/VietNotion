@@ -111,23 +111,40 @@ impl SearchIndexes {
     }
 }
 
+/// Hàng của bảng dữ liệu chiếu thành một dòng chữ có nhãn cột, ví dụ
+/// `Trạng thái: Đang làm · Hạn (ngày): 2026-12-20 · Xong: không`.
+///
+/// Một biểu thức SQL tham chiếu `p.id` (trang của hàng), dùng chung cho chỉ mục tìm kiếm và khung
+/// chat AI để hai đường thấy cùng một nội dung. Mỗi hàng là một trang con của trang bảng, nên quyền
+/// đi theo đúng trang đó qua `effective_role` như mọi trang khác — không có đường riêng.
+pub(crate) const ROW_CELLS_SQL: &str = "(SELECT string_agg(
+        c.name
+        || CASE c.kind::text WHEN 'date' THEN ' (ngày)' WHEN 'number' THEN ' (số)' ELSE '' END
+        || ': '
+        || CASE WHEN jsonb_typeof(v.value) = 'boolean'
+                THEN CASE WHEN (v.value)::boolean THEN 'có' ELSE 'không' END
+                ELSE v.value #>> '{}' END,
+        ' · ' ORDER BY c.position, c.id)
+     FROM db_cells v JOIN db_columns c ON c.id = v.column_id
+     WHERE v.row_id = p.id)";
+
 /// Mọi trang chưa bị bỏ vào thùng rác của một không gian, kèm nội dung khối đã nối lại.
 async fn workspace_documents(
     db: &mut PgConnection,
     workspace: i64,
 ) -> Result<InMemoryPageSource, ApiError> {
-    let rows: Vec<(i64, String, String)> = sqlx::query_as(
+    let sql = format!(
         "SELECT p.id, p.title,
                 COALESCE(string_agg(b.content, E'\\n' ORDER BY b.id), '')
+                || COALESCE(E'\\n' || {ROW_CELLS_SQL}, '')
            FROM pages p
            LEFT JOIN page_blocks b ON b.page_id = p.id
           WHERE p.workspace_id = $1
             AND NOT EXISTS (SELECT 1 FROM page_trash t WHERE t.page_id = p.id)
-          GROUP BY p.id, p.title",
-    )
-    .bind(workspace)
-    .fetch_all(db)
-    .await?;
+          GROUP BY p.id, p.title"
+    );
+    let rows: Vec<(i64, String, String)> =
+        sqlx::query_as(&sql).bind(workspace).fetch_all(db).await?;
     Ok(InMemoryPageSource::new(
         rows.into_iter()
             .map(|(id, title, body)| PageDocument {

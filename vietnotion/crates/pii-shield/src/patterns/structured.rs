@@ -1,8 +1,8 @@
 use super::{context_before, has_label};
 use crate::kind::PiiKind;
-use crate::matched::{overlaps_any, Match};
+use crate::matched::{Match, overlaps_any};
 use std::ops::Range;
-use vn_text::{digit_runs, digit_runs_across_sentences, DigitRun, Normalized};
+use vn_text::{DigitRun, Normalized, digit_runs, digit_runs_across_sentences};
 
 /// Khoảng ghép tối đa giữa hai đoạn số cách nhau bởi dấu phân cách ngắn trong cùng một
 /// số (ví dụ "." hay "-" giữa các nhóm của một số điện thoại).
@@ -135,34 +135,44 @@ mod tests {
     fn recognizes_cccd_by_length() {
         let normalized = normalize("Số căn cước của tôi là 001301012345.");
         let matches = find_structured(&normalized);
-        assert!(matches.iter().any(|m| m.kind == PiiKind::Cccd && m.value == "001301012345"));
+        assert!(
+            matches
+                .iter()
+                .any(|m| m.kind == PiiKind::Cccd && m.value == "001301012345")
+        );
     }
 
     #[test]
     fn recognizes_phone_by_shape() {
         let normalized = normalize("Gọi cho tôi qua số 0912345678 nhé.");
         let matches = find_structured(&normalized);
-        assert!(matches
-            .iter()
-            .any(|m| m.kind == PiiKind::SoDienThoai && m.value == "0912345678"));
+        assert!(
+            matches
+                .iter()
+                .any(|m| m.kind == PiiKind::SoDienThoai && m.value == "0912345678")
+        );
     }
 
     #[test]
     fn recognizes_tax_code_by_label() {
         let normalized = normalize("Mã số thuế: 0312345678 của công ty.");
         let matches = find_structured(&normalized);
-        assert!(matches
-            .iter()
-            .any(|m| m.kind == PiiKind::MaSoThue && m.value == "0312345678"));
+        assert!(
+            matches
+                .iter()
+                .any(|m| m.kind == PiiKind::MaSoThue && m.value == "0312345678")
+        );
     }
 
     #[test]
     fn recognizes_social_insurance_by_label() {
         let normalized = normalize("Số BHXH của chị ấy là 0112345678.");
         let matches = find_structured(&normalized);
-        assert!(matches
-            .iter()
-            .any(|m| m.kind == PiiKind::Bhxh && m.value == "0112345678"));
+        assert!(
+            matches
+                .iter()
+                .any(|m| m.kind == PiiKind::Bhxh && m.value == "0112345678")
+        );
     }
 
     #[test]
@@ -170,8 +180,7 @@ mod tests {
         let normalized = normalize("Số điện thoại là không chín một hai ba bốn năm sáu bảy tám.");
         let matches = find_structured(&normalized);
         assert!(matches.iter().any(|m| {
-            m.kind == PiiKind::SoDienThoai
-                && m.value == "không chín một hai ba bốn năm sáu bảy tám"
+            m.kind == PiiKind::SoDienThoai && m.value == "không chín một hai ba bốn năm sáu bảy tám"
         }));
     }
 
@@ -183,7 +192,11 @@ mod tests {
         assert!(hit.is_some(), "phải nhận ra dãy số bị tách qua hai câu");
         let hit = hit.unwrap();
         assert_eq!(hit.value, "001301012345");
-        assert_eq!(hit.ranges.len(), 2, "phải che cả hai phần của dãy số bị tách");
+        assert_eq!(
+            hit.ranges.len(),
+            2,
+            "phải che cả hai phần của dãy số bị tách"
+        );
     }
 
     #[test]

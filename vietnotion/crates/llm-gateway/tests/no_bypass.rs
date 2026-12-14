@@ -43,7 +43,13 @@ const ALLOWED_MENTIONS: &[&str] = &["crates/llm-gateway/tests/no_bypass.rs"];
 /// `SealedPrompt::seal`, nên **mỗi tệp mới thêm vào đây là một đường đi vòng tiềm năng**.
 /// Danh sách này cố tình cứng: thêm một mô-đun thì bài kiểm fail, buộc người thêm phải
 /// nghĩ lại về bất biến thay vì lặng lẽ mở một cửa thứ hai.
-const GATEWAY_MODULES: &[&str] = &["fake.rs", "gateway.rs", "lib.rs", "provider.rs", "sealed.rs"];
+const GATEWAY_MODULES: &[&str] = &[
+    "fake.rs",
+    "gateway.rs",
+    "lib.rs",
+    "provider.rs",
+    "sealed.rs",
+];
 
 /// Thư viện khách HTTP: đường ra Internet. Lớp che định danh chỉ có nghĩa khi mọi byte ra
 /// ngoài đều đi qua một nhà cung cấp mô hình, mà nhà cung cấp chỉ nhận [`SealedPrompt`].
@@ -161,7 +167,9 @@ fn only_the_gateway_reaches_a_model() {
             continue;
         }
         let source = std::fs::read_to_string(&path).unwrap();
-        let seals = without_comments(&source).matches("SealedPrompt::seal").count();
+        let seals = without_comments(&source)
+            .matches("SealedPrompt::seal")
+            .count();
         let completes = count_complete_calls(&source);
         if relative == SINGLE_CALL_SITE {
             call_sites = seals;
@@ -187,7 +195,9 @@ fn only_the_gateway_reaches_a_model() {
 #[test]
 fn the_mask_step_runs_before_the_seal() {
     let source = std::fs::read_to_string(workspace_root().join(SINGLE_CALL_SITE)).unwrap();
-    let mask = source.find("self.shield.mask(").expect("gateway phải che trước");
+    let mask = source
+        .find("self.shield.mask(")
+        .expect("gateway phải che trước");
     let seal = source
         .find("SealedPrompt::seal(")
         .expect("gateway phải niêm phong");
@@ -328,7 +338,10 @@ async fn a_provider_only_ever_sees_masked_text() {
     let mut session = ShieldSession::new();
     let raw = "Nguyễn Văn An, CCCD 001301012345, SĐT 0912345678, an.nguyen@vidu.vn, xe 30A-123.45.";
 
-    let completion = gateway.send(&mut session, Task::Summarize, raw).await.unwrap();
+    let completion = gateway
+        .send(&mut session, Task::Summarize, raw)
+        .await
+        .unwrap();
 
     for sent in seen.lock().unwrap().iter() {
         for secret in [
@@ -374,10 +387,7 @@ async fn a_dead_session_sends_nothing() {
 
 #[tokio::test]
 async fn the_fake_provider_is_deterministic() {
-    let gateway = Gateway::new(
-        Arc::new(DeterministicFakeProvider),
-        Duration::from_secs(5),
-    );
+    let gateway = Gateway::new(Arc::new(DeterministicFakeProvider), Duration::from_secs(5));
     let text = "# Tiêu đề\n- Mục một\n- Mục hai";
     let mut first = ShieldSession::new();
     let mut second = ShieldSession::new();

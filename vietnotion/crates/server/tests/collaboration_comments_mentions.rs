@@ -154,7 +154,24 @@ async fn collaboration_comments_mentions__go_ten_nguoi_khong_co_quyen() {
             .iter()
             .map(|entry| entry["id"].as_i64().unwrap())
             .collect();
-        assert_eq!(ids, vec![1, 2, 3], "chỉ người có quyền xem trang: {all}");
+        // Người gợi ý (số 2) không tự gợi ý chính mình.
+        assert_eq!(ids, vec![1, 3], "chỉ người có quyền xem trang: {all}");
+
+        // So khớp theo tên hiển thị: tiền tố "dev:" không tính, gõ có dấu hay hoa vẫn ra.
+        let names = |value: Value| -> Vec<i64> {
+            value
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|e| e["id"].as_i64().unwrap())
+                .collect()
+        };
+        assert_eq!(names(suggest(&fixture, "dev").await), Vec::<i64>::new());
+        assert_eq!(
+            names(suggest(&fixture, "Ch%C3%BA").await),
+            vec![1],
+            "\"Chú\" khớp \"chu\""
+        );
 
         // Người số 5 là thành viên không gian nhưng không có quyền trên trang này.
         let stranger = suggest(&fixture, "la").await;
@@ -292,7 +309,10 @@ async fn collaboration_comments_mentions__tien_trinh_gui_chay_lai() {
 
         assert_eq!(deliver_pending(&fixture.db).await.unwrap().sent, 1);
         // Vòng kế tiếp không còn việc nào: hộp thư đi đã đánh dấu đã gửi.
-        assert_eq!(deliver_pending(&fixture.db).await.unwrap(), Delivery::default());
+        assert_eq!(
+            deliver_pending(&fixture.db).await.unwrap(),
+            Delivery::default()
+        );
 
         // Tiến trình chết sau khi gửi nhưng trước khi kịp đánh dấu: việc quay lại 'pending'.
         sqlx::query("UPDATE notification_outbox SET state = 'pending', processed_at = NULL")
@@ -306,7 +326,10 @@ async fn collaboration_comments_mentions__tien_trinh_gui_chay_lai() {
         );
 
         let inbox = fixture.get("/api/notifications", VIEWER).await;
-        assert_eq!(inbox["count"], 1, "không nhận thêm thông báo thứ hai: {inbox}");
+        assert_eq!(
+            inbox["count"], 1,
+            "không nhận thêm thông báo thứ hai: {inbox}"
+        );
     })
     .await;
 }

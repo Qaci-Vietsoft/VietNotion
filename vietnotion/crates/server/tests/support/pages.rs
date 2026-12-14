@@ -96,7 +96,12 @@ impl Fixture {
 
     pub async fn login(&self, subject: &str) -> String {
         let (status, body) = self
-            .send("POST", "/api/auth/login", None, Some(json!({"subject": subject})))
+            .send(
+                "POST",
+                "/api/auth/login",
+                None,
+                Some(json!({"subject": subject})),
+            )
             .await;
         assert_eq!(status, StatusCode::OK, "{body}");
         body["token"].as_str().unwrap().to_string()
@@ -120,7 +125,12 @@ impl Fixture {
             }
             None => Body::empty(),
         };
-        let response = self.router.clone().oneshot(builder.body(body).unwrap()).await.unwrap();
+        let response = self
+            .router
+            .clone()
+            .oneshot(builder.body(body).unwrap())
+            .await
+            .unwrap();
         let status = response.status();
         let bytes = response.into_body().collect().await.unwrap().to_bytes();
         let value = serde_json::from_slice(&bytes)
@@ -151,8 +161,8 @@ impl Fixture {
             .unwrap();
         let status = response.status();
         let body = response.into_body().collect().await.unwrap().to_bytes();
-        let value = serde_json::from_slice(&body)
-            .unwrap_or_else(|_| json!(String::from_utf8_lossy(&body)));
+        let value =
+            serde_json::from_slice(&body).unwrap_or_else(|_| json!(String::from_utf8_lossy(&body)));
         (status, value)
     }
 
@@ -192,8 +202,13 @@ impl Fixture {
     }
 
     pub async fn block(&self, page: i64, token: &str, payload: Value) -> i64 {
-        self.ok("POST", &format!("/api/pages/{page}/content"), token, payload)
-            .await["id"]
+        self.ok(
+            "POST",
+            &format!("/api/pages/{page}/content"),
+            token,
+            payload,
+        )
+        .await["id"]
             .as_i64()
             .unwrap()
     }

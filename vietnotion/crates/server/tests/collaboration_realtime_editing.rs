@@ -62,7 +62,10 @@ async fn collaboration_realtime_editing__hai_nguoi_go_trong_cung_mot_doan() {
         assert_eq!(merged, b.content(), "mọi máy phải hội tụ về cùng kết quả");
         assert!(merged.contains(" CHU"), "chữ của người thứ nhất: {merged}");
         assert!(merged.contains(" BIEN"), "chữ của người thứ hai: {merged}");
-        assert!(merged.contains("Đoạn một"), "không ai bị xóa trắng: {merged}");
+        assert!(
+            merged.contains("Đoạn một"),
+            "không ai bị xóa trắng: {merged}"
+        );
         assert!(merged.contains("Đoạn hai"), "{merged}");
         assert_eq!(
             merged.len(),

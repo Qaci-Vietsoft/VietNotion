@@ -7,8 +7,7 @@ use std::sync::OnceLock;
 fn placeholder_regex() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"\[(?:CCCD|MST|BHXH|SDT|BSX|EMAIL|TEN)_\d+\]")
-            .expect("mẫu chỗ giữ hợp lệ")
+        Regex::new(r"\[(?:CCCD|MST|BHXH|SDT|BSX|EMAIL|TEN)_\d+\]").expect("mẫu chỗ giữ hợp lệ")
     })
 }
 
@@ -75,8 +74,7 @@ impl ShieldSession {
         let placeholder = format!("[{}_{}]", kind.placeholder_tag(), *next_idx);
 
         self.forward.insert(key, placeholder.clone());
-        self.reverse
-            .insert(placeholder.clone(), value.to_string());
+        self.reverse.insert(placeholder.clone(), value.to_string());
         Ok(placeholder)
     }
 
@@ -165,9 +163,15 @@ mod tests {
     #[test]
     fn same_value_gets_same_placeholder_and_different_values_get_distinct() {
         let mut session = ShieldSession::new();
-        let p1 = session.placeholder_for(PiiKind::TenNguoi, "Nguyễn Văn An").unwrap();
-        let p2 = session.placeholder_for(PiiKind::TenNguoi, "Nguyễn Văn An").unwrap();
-        let p3 = session.placeholder_for(PiiKind::TenNguoi, "Trần Thị Bình").unwrap();
+        let p1 = session
+            .placeholder_for(PiiKind::TenNguoi, "Nguyễn Văn An")
+            .unwrap();
+        let p2 = session
+            .placeholder_for(PiiKind::TenNguoi, "Nguyễn Văn An")
+            .unwrap();
+        let p3 = session
+            .placeholder_for(PiiKind::TenNguoi, "Trần Thị Bình")
+            .unwrap();
         assert_eq!(p1, p2);
         assert_ne!(p1, p3);
     }
@@ -175,7 +179,9 @@ mod tests {
     #[test]
     fn unknown_placeholder_is_not_restored() {
         let mut session = ShieldSession::new();
-        let _ = session.placeholder_for(PiiKind::Cccd, "001301012345").unwrap();
+        let _ = session
+            .placeholder_for(PiiKind::Cccd, "001301012345")
+            .unwrap();
         let restored = session
             .restore("Số của bạn là [CCCD_1] còn [CCCD_99] là giả.")
             .unwrap();
@@ -185,7 +191,9 @@ mod tests {
     #[test]
     fn ended_session_wipes_mappings_and_refuses_restore() {
         let mut session = ShieldSession::new();
-        let p = session.placeholder_for(PiiKind::Cccd, "001301012345").unwrap();
+        let p = session
+            .placeholder_for(PiiKind::Cccd, "001301012345")
+            .unwrap();
         assert_eq!(session.entry_count(), 1);
         session.end();
         assert!(!session.is_active());

@@ -70,16 +70,26 @@ async fn pages_page_links__trang_dich_vao_thung_rac() {
         let target = f.child(root, &owner, "Trang đích").await;
         link(&f, source, target, &owner).await;
 
-        f.ok("DELETE", &format!("/api/pages/{target}/trash"), &owner, json!({}))
-            .await;
+        f.ok(
+            "DELETE",
+            &format!("/api/pages/{target}/trash"),
+            &owner,
+            json!({}),
+        )
+        .await;
         let links = outgoing(&f, source, &owner).await;
         assert_eq!(links[0]["deleted"], true, "hiện rõ là trang đã xóa");
         assert_eq!(links[0]["openable"], false);
         let (status, _) = f.get(&format!("/api/pages/{target}/content"), &owner).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "không mở được");
 
-        f.ok("POST", &format!("/api/pages/{target}/restore"), &owner, json!({}))
-            .await;
+        f.ok(
+            "POST",
+            &format!("/api/pages/{target}/restore"),
+            &owner,
+            json!({}),
+        )
+        .await;
         let links = outgoing(&f, source, &owner).await;
         assert_eq!(links[0]["deleted"], false);
         assert_eq!(links[0]["openable"], true, "mở được sau khi khôi phục");
@@ -97,7 +107,10 @@ async fn pages_page_links__lien_ket_nguoc_tu_trang_bi_gioi_han() {
         f.restrict(a, 1).await;
 
         let seen = backlinks(&f, b, &reader).await;
-        assert!(seen.is_empty(), "không thấy trang A, kể cả tiêu đề: {seen:?}");
+        assert!(
+            seen.is_empty(),
+            "không thấy trang A, kể cả tiêu đề: {seen:?}"
+        );
         assert!(
             !format!("{seen:?}").contains("bí mật"),
             "tiêu đề cũng không được lộ"

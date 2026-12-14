@@ -1,23 +1,64 @@
+/*
+ * Bộ màu lấy đúng từ Orca (biến `:root` và `.dark` trong bản dựng của Orca): nền trung tính,
+ * thanh bên tách bằng một nấc sáng, viền là trắng/đen trong suốt thay vì xám đặc, màu nhấn AI
+ * là tím (violet-400). Tên biến `--vn-*` giữ nguyên để mọi quy tắc cũ tự theo bộ màu mới.
+ */
 :root {
   --vn-bg: #ffffff;
-  --vn-surface: #f7f7f5;
-  --vn-border: #e3e2de;
-  --vn-text: #27241d;
-  --vn-muted: #6b675f;
-  --vn-accent: #2f6f4f;
-  --vn-danger: #b4332a;
-  font-family: system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --vn-sidebar: #fafafa;
+  --vn-surface: #ffffff;
+  --vn-panel: #ffffff;
+  --vn-hover: #f5f5f5;
+  --vn-active: #ebebeb;
+  --vn-border: #e5e5e5;
+  --vn-border-strong: #d4d4d4;
+  --vn-text: #0a0a0a;
+  --vn-muted: #696969;
+  --vn-primary: #171717;
+  --vn-primary-fg: #fafafa;
+  --vn-accent: #2563eb;
+  --vn-ai: #7c3aed;
+  --vn-danger: #dc2626;
+  --vn-danger-bg: #fef2f2;
+  --vn-shadow: 0 8px 28px rgb(0 0 0 / 12%);
+  --vn-radius: 10px;
+  --vn-radius-sm: 6px;
+  /* Tông nền nhạt cho khối nhấn mạnh và nhãn, như Notion. */
+  --vn-tint-gray: #f1f1ef;
+  --vn-tint-blue: #e7f0fd;
+  --vn-tint-yellow: #fbf3db;
+  --vn-tint-red: #fdebec;
+  --vn-tint-green: #edf3ec;
+  --vn-tint-purple: #f3eef9;
+  font-family: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --vn-bg: #1b1a18;
-    --vn-surface: #232220;
-    --vn-border: #3a3834;
-    --vn-text: #ecebe8;
-    --vn-muted: #a39f97;
-    --vn-accent: #7fc3a0;
+    --vn-bg: #0a0a0a;
+    --vn-sidebar: #171717;
+    --vn-surface: #171717;
+    --vn-panel: #1f1f23;
+    --vn-hover: #262626;
+    --vn-active: #404040;
+    --vn-border: #ffffff12;
+    --vn-border-strong: #ffffff24;
+    --vn-text: #f0f0f0;
+    --vn-muted: #acacac;
+    --vn-primary: #e5e5e5;
+    --vn-primary-fg: #171717;
+    --vn-accent: #7aa2ff;
+    --vn-ai: #a78bfa;
+    --vn-danger: #f87171;
+    --vn-danger-bg: #2a1414;
+    --vn-shadow: 0 12px 36px rgb(0 0 0 / 55%);
+    --vn-tint-gray: #252525;
+    --vn-tint-blue: #172338;
+    --vn-tint-yellow: #2d2611;
+    --vn-tint-red: #33191a;
+    --vn-tint-green: #17271c;
+    --vn-tint-purple: #241b33;
   }
 }
 
@@ -33,16 +74,26 @@ body {
 
 button {
   font: inherit;
+  font-size: 0.875rem;
   color: inherit;
   background: transparent;
   border: 1px solid var(--vn-border);
-  border-radius: 6px;
-  padding: 3px 8px;
+  border-radius: var(--vn-radius-sm);
+  padding: 4px 10px;
   cursor: pointer;
+  transition: background-color 0.12s ease;
 }
 
 button:hover:not(:disabled) {
-  background: var(--vn-surface);
+  background: var(--vn-hover);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--vn-accent);
+  outline-offset: 1px;
 }
 
 button:disabled {
@@ -51,13 +102,15 @@ button:disabled {
 }
 
 input,
-select {
+select,
+textarea {
   font: inherit;
+  font-size: 0.875rem;
   color: inherit;
-  background: var(--vn-bg);
+  background: var(--vn-surface);
   border: 1px solid var(--vn-border);
-  border-radius: 6px;
-  padding: 5px 8px;
+  border-radius: var(--vn-radius-sm);
+  padding: 6px 10px;
 }
 
 .vn-error {
@@ -95,21 +148,6 @@ select {
 
 /* Vỏ ứng dụng -------------------------------------------------------------- */
 
-.vn-app {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-}
-
-.vn-top {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--vn-border);
-  background: var(--vn-surface);
-  flex-wrap: wrap;
-}
 
 .vn-error-bar {
   display: flex;
@@ -117,14 +155,7 @@ select {
   gap: 0.75rem;
   margin: 0;
   padding: 6px 16px;
-  background: #fdecec;
-}
-
-.vn-body {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  align-items: stretch;
+  background: var(--vn-danger-bg);
 }
 
 .vn-sidebar {
@@ -190,8 +221,19 @@ select {
   gap: 2px;
 }
 
-.vn-tree-row:hover .vn-tree-actions {
+/* Chỉ hiện khi rê chuột thì máy tính bảng, điện thoại và người dùng bàn phím không bao giờ bấm
+   được hai nút này. Nên hiện thêm khi dòng đang chọn (chạm là thấy), khi tiêu điểm bàn phím nằm
+   trong dòng, và luôn hiện trên thiết bị không có rê chuột. */
+.vn-tree-row:hover .vn-tree-actions,
+.vn-tree-row:focus-within .vn-tree-actions,
+.vn-tree-row.is-selected .vn-tree-actions {
   display: flex;
+}
+
+@media (hover: none) {
+  .vn-tree-actions {
+    display: flex;
+  }
 }
 
 .vn-tree-actions button {
@@ -199,7 +241,8 @@ select {
   padding: 2px 4px;
 }
 
-.vn-trash h3 {
+.vn-trash h3,
+.vn-shared h3 {
   font-size: 0.82rem;
   color: var(--vn-muted);
 }
@@ -984,4 +1027,1556 @@ select {
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
+}
+
+/* ==========================================================================
+ * Khung ứng dụng kiểu Orca / Notion
+ *
+ * Thanh bên một nấc sáng hơn nền, trang chính là một cột ghi chú ở giữa, thanh trên mỏng chỉ
+ * giữ vài nút hay dùng (phần còn lại vào menu "⋯"), trợ lý AI là nút nổi góc phải mở khung
+ * chat bên cạnh — không che trang đang viết.
+ * ======================================================================== */
+
+.vn-app {
+  display: flex;
+  flex-direction: row;
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Thanh bên ------------------------------------------------------------------ */
+
+.vn-side {
+  width: 260px;
+  flex: 0 0 260px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--vn-sidebar);
+  border-inline-end: 1px solid var(--vn-border);
+  font-size: 0.875rem;
+}
+
+.vn-side-top {
+  display: grid;
+  gap: 8px;
+  padding: 10px 10px 6px;
+}
+
+.vn-side-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vn-logo {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--vn-primary);
+  color: var(--vn-primary-fg);
+  font-weight: 700;
+  font-size: 0.75rem;
+  flex: none;
+}
+
+.vn-side-brand select {
+  flex: 1;
+  min-width: 0;
+  border-color: transparent;
+  background: transparent;
+  font-weight: 600;
+  padding-inline: 4px;
+}
+
+.vn-side-brand select:hover {
+  background: var(--vn-hover);
+}
+
+.vn-side .vn-search input {
+  width: 100%;
+  background: var(--vn-bg);
+}
+
+.vn-side .vn-search-results {
+  position: static;
+  margin-top: 4px;
+  max-height: 40vh;
+  overflow: auto;
+}
+
+.vn-nav {
+  display: grid;
+  gap: 1px;
+  padding: 2px 6px 8px;
+}
+
+.vn-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--vn-radius-sm);
+  text-align: start;
+  color: var(--vn-text);
+}
+
+.vn-nav-item[aria-current="page"] {
+  background: var(--vn-active);
+  font-weight: 600;
+}
+
+.vn-nav-icon {
+  width: 18px;
+  text-align: center;
+  color: var(--vn-muted);
+  flex: none;
+}
+
+.vn-nav-item .vn-nav-icon.is-ai {
+  color: var(--vn-ai);
+}
+
+.vn-side-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 6px 12px;
+}
+
+/* Cây trang cũ (`Sidebar`) nằm trong `.vn-side-scroll`, nên bỏ khung riêng của nó. */
+.vn-side .vn-sidebar {
+  width: auto;
+  flex: none;
+  border: none;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.vn-side .vn-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 8px 4px;
+}
+
+.vn-side .vn-sidebar h2 {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--vn-muted);
+}
+
+.vn-side .vn-sidebar-head button {
+  border: none;
+  padding: 0 6px;
+  color: var(--vn-muted);
+  font-size: 1rem;
+}
+
+.vn-side .vn-tree-row {
+  border-radius: var(--vn-radius-sm);
+  min-height: 28px;
+}
+
+.vn-side .vn-tree-row:hover {
+  background: var(--vn-hover);
+}
+
+.vn-side .vn-tree-row.is-selected {
+  background: var(--vn-active);
+}
+
+.vn-side .vn-tree-title {
+  border: none;
+  padding: 4px 4px;
+  color: var(--vn-text);
+}
+
+.vn-side .vn-twisty {
+  border: none;
+  color: var(--vn-muted);
+  width: 20px;
+  padding: 0;
+}
+
+.vn-side .vn-tree-actions button {
+  color: var(--vn-muted);
+}
+
+.vn-side > .vn-sidebar > .vn-hint,
+.vn-side .vn-sidebar > .vn-hint {
+  padding-inline: 8px;
+  font-size: 0.75rem;
+}
+
+.vn-side-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--vn-border);
+}
+
+.vn-avatar {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--vn-active);
+  font-size: 0.75rem;
+  font-weight: 600;
+  flex: none;
+}
+
+.vn-side-foot .vn-me {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vn-side-foot button {
+  border: none;
+  color: var(--vn-muted);
+}
+
+/* Vùng chính ----------------------------------------------------------------- */
+
+.vn-app > .vn-main {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 0;
+  background: var(--vn-bg);
+  position: relative;
+}
+
+.vn-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 16px 0;
+  padding: 8px 12px;
+  border-radius: var(--vn-radius-sm);
+  font-size: 0.875rem;
+}
+
+.vn-banner.vn-error-bar {
+  background: var(--vn-danger-bg);
+}
+
+.vn-banner.vn-notice {
+  background: var(--vn-surface);
+  border: 1px solid var(--vn-border);
+}
+
+.vn-banner > span {
+  flex: 1;
+}
+
+/* Trang dạng ghi chú ---------------------------------------------------------- */
+
+.vn-main .vn-page {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.vn-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 12px 0 16px;
+  background: color-mix(in srgb, var(--vn-bg) 88%, transparent);
+  backdrop-filter: blur(8px);
+  font-size: 0.875rem;
+}
+
+.vn-crumb {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--vn-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vn-crumb strong {
+  color: var(--vn-text);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vn-topbar .vn-save-state {
+  color: var(--vn-muted);
+  font-size: 0.8rem;
+  margin-inline-end: 4px;
+}
+
+.vn-topbar > button,
+.vn-menu-anchor > button {
+  border-color: transparent;
+}
+
+.vn-topbar .vn-share-button {
+  border-color: var(--vn-border);
+}
+
+.vn-note {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 40px 0 160px;
+}
+
+.vn-note-icon {
+  font-size: 3rem;
+  line-height: 1;
+  padding-inline: 54px;
+  margin-bottom: 8px;
+}
+
+.vn-note-title {
+  margin: 0 0 12px;
+  padding-inline: 54px;
+  font-size: 2.4rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.vn-note .vn-editor-shell {
+  border: none;
+  padding: 0;
+  background: transparent;
+}
+
+.vn-note .vn-editor {
+  --bn-colors-editor-background: var(--vn-bg);
+  --bn-colors-menu-background: var(--vn-panel);
+  --bn-colors-hovered-background: var(--vn-hover);
+  --bn-colors-selected-background: var(--vn-active);
+  --bn-colors-selected-text: var(--vn-text);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.vn-note .vn-links {
+  margin: 48px 54px 0;
+}
+
+.vn-readonly-note {
+  margin: 0 54px 12px;
+  padding: 6px 10px;
+  border-radius: var(--vn-radius-sm);
+  background: var(--vn-tint-gray);
+  color: var(--vn-muted);
+  font-size: 0.8rem;
+}
+
+/* Khối nhấn mạnh có nền nhạt theo mức, như callout của Notion. */
+.vn-callout {
+  border: none;
+  border-radius: var(--vn-radius-sm);
+  background: var(--vn-tint-gray);
+  padding: 12px 14px;
+}
+
+.vn-callout[data-level="note"] { background: var(--vn-tint-blue); }
+.vn-callout[data-level="warning"] { background: var(--vn-tint-yellow); }
+.vn-callout[data-level="danger"] { background: var(--vn-tint-red); }
+.vn-callout[data-level="success"] { background: var(--vn-tint-green); }
+
+/* Menu thả xuống "⋯" ------------------------------------------------------------ */
+
+.vn-menu-anchor {
+  position: relative;
+}
+
+.vn-menu {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  min-width: 230px;
+  padding: 4px;
+  display: grid;
+  gap: 1px;
+  background: var(--vn-panel);
+  border: 1px solid var(--vn-border-strong);
+  border-radius: var(--vn-radius);
+  box-shadow: var(--vn-shadow);
+}
+
+.vn-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: none;
+  text-align: start;
+  padding: 6px 8px;
+}
+
+.vn-menu hr {
+  border: none;
+  border-top: 1px solid var(--vn-border);
+  margin: 4px 2px;
+}
+
+.vn-menu .vn-nav-icon {
+  width: 16px;
+}
+
+/* Trang chủ -------------------------------------------------------------------- */
+
+.vn-home {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 56px 32px 120px;
+}
+
+.vn-home h1 {
+  margin: 0 0 4px;
+  font-size: 2rem;
+  letter-spacing: -0.01em;
+}
+
+.vn-home > p {
+  margin: 0 0 28px;
+  color: var(--vn-muted);
+}
+
+.vn-quick {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+  margin-bottom: 36px;
+}
+
+.vn-quick button {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 14px;
+  text-align: start;
+  border-radius: var(--vn-radius);
+  background: var(--vn-surface);
+}
+
+.vn-quick strong {
+  font-size: 0.95rem;
+}
+
+.vn-quick span {
+  color: var(--vn-muted);
+  font-size: 0.8rem;
+}
+
+.vn-quick .vn-quick-icon {
+  font-size: 1.2rem;
+  color: var(--vn-text);
+}
+
+.vn-quick .vn-quick-icon.is-ai {
+  color: var(--vn-ai);
+}
+
+.vn-library h2 {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--vn-muted);
+}
+
+.vn-library ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--vn-border);
+}
+
+.vn-library li {
+  border-bottom: 1px solid var(--vn-border);
+}
+
+.vn-library li button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: none;
+  border-radius: 0;
+  padding: 10px 8px;
+  text-align: start;
+}
+
+.vn-library li .vn-path {
+  margin-inline-start: auto;
+  color: var(--vn-muted);
+  font-size: 0.8rem;
+}
+
+/* Nút AI nổi và khung chat ---------------------------------------------------- */
+
+.vn-ai-fab {
+  position: fixed;
+  inset-block-end: 20px;
+  inset-inline-end: 20px;
+  z-index: 30;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--vn-border-strong);
+  background: var(--vn-panel);
+  color: var(--vn-ai);
+  font-size: 1.25rem;
+  box-shadow: var(--vn-shadow);
+}
+
+.vn-ai-fab:hover:not(:disabled) {
+  background: var(--vn-hover);
+}
+
+.vn-chat {
+  width: 400px;
+  flex: 0 0 400px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--vn-panel);
+  border-inline-start: 1px solid var(--vn-border);
+  font-size: 0.9rem;
+}
+
+.vn-chat-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--vn-border);
+}
+
+.vn-chat-head strong {
+  flex: 1;
+  font-weight: 600;
+}
+
+.vn-chat-head button {
+  border: none;
+  color: var(--vn-muted);
+}
+
+.vn-chat-log {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 14px;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+
+.vn-chat-hello {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin-top: 18vh;
+  text-align: center;
+}
+
+.vn-chat-hello .vn-ai-mark {
+  width: 52px;
+  height: 52px;
+  font-size: 1.5rem;
+}
+
+.vn-chat-hello h3 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.vn-chat-hello p {
+  margin: 0;
+  color: var(--vn-muted);
+  font-size: 0.82rem;
+}
+
+.vn-ai-mark {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--vn-tint-purple);
+  color: var(--vn-ai);
+  flex: none;
+}
+
+.vn-chat-suggest {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.vn-chat-suggest button {
+  border: none;
+  text-align: start;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.vn-msg-user {
+  justify-self: end;
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: var(--vn-hover);
+  white-space: pre-wrap;
+}
+
+.vn-msg-ai {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+}
+
+.vn-msg-ai-body {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.vn-msg-ai-body p {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.55;
+}
+
+.vn-cite {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-inline: 2px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 9px;
+  background: var(--vn-tint-purple);
+  color: var(--vn-ai);
+  font-size: 0.7rem;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+
+.vn-sources {
+  display: grid;
+  gap: 2px;
+}
+
+.vn-sources button {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  border: none;
+  padding: 4px 6px;
+  text-align: start;
+  font-size: 0.8rem;
+  color: var(--vn-muted);
+}
+
+.vn-sources button strong {
+  color: var(--vn-text);
+  font-weight: 500;
+}
+
+.vn-scope-tag {
+  font-size: 0.72rem;
+  color: var(--vn-muted);
+}
+
+.vn-sent {
+  font-size: 0.78rem;
+  color: var(--vn-muted);
+}
+
+.vn-sent summary {
+  cursor: pointer;
+}
+
+.vn-sent pre {
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  padding: 8px;
+  border-radius: var(--vn-radius-sm);
+  background: var(--vn-bg);
+  border: 1px solid var(--vn-border);
+}
+
+/* Thẻ xin quyền, như khi Claude hỏi trước khi đọc ra ngoài thư mục. */
+.vn-permission {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--vn-radius);
+  border: 1px solid color-mix(in srgb, var(--vn-ai) 45%, transparent);
+  background: var(--vn-tint-purple);
+}
+
+.vn-permission p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.vn-permission .vn-permission-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.vn-permission .is-primary,
+.vn-chat-send {
+  background: var(--vn-primary);
+  color: var(--vn-primary-fg);
+  border-color: var(--vn-primary);
+}
+
+.vn-permission .is-primary:hover:not(:disabled),
+.vn-chat-send:hover:not(:disabled) {
+  background: var(--vn-primary);
+  opacity: 0.88;
+}
+
+.vn-composer {
+  margin: 10px;
+  border: 1px solid var(--vn-border-strong);
+  border-radius: 14px;
+  background: var(--vn-surface);
+  padding: 8px;
+  display: grid;
+  gap: 6px;
+}
+
+.vn-composer textarea {
+  border: none;
+  background: transparent;
+  resize: none;
+  min-height: 44px;
+  max-height: 160px;
+  padding: 4px 6px;
+}
+
+.vn-composer textarea:focus-visible {
+  outline: none;
+}
+
+.vn-composer-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vn-composer-row select {
+  border-color: transparent;
+  background: transparent;
+  color: var(--vn-muted);
+  font-size: 0.8rem;
+  padding: 2px 4px;
+}
+
+.vn-composer-row .vn-spacer {
+  flex: 1;
+}
+
+.vn-chat-send {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.vn-apps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 10px 10px;
+  padding: 8px 10px;
+  border-radius: var(--vn-radius);
+  background: var(--vn-bg);
+  color: var(--vn-muted);
+  font-size: 0.78rem;
+}
+
+.vn-apps span:first-child {
+  flex: 1;
+}
+
+.vn-app-chip {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--vn-hover);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--vn-text);
+}
+
+.vn-typing {
+  color: var(--vn-muted);
+  font-size: 0.85rem;
+}
+
+/* Thư viện mẫu ---------------------------------------------------------------- */
+
+.vn-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.vn-gallery-card {
+  display: grid;
+  grid-template-rows: 92px auto;
+  padding: 0;
+  overflow: hidden;
+  text-align: start;
+  border-radius: var(--vn-radius);
+  background: var(--vn-surface);
+}
+
+.vn-gallery-cover {
+  display: grid;
+  place-items: center;
+  font-size: 2.1rem;
+}
+
+.vn-gallery-text {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px 12px;
+}
+
+.vn-gallery-text strong {
+  font-size: 0.92rem;
+}
+
+.vn-gallery-text span {
+  color: var(--vn-muted);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.vn-panel.is-wide {
+  width: min(900px, calc(100vw - 32px));
+}
+
+/* Màn hẹp: khung chat phủ lên trang, thanh bên thu lại. */
+@media (max-width: 900px) {
+  .vn-chat {
+    position: fixed;
+    inset: 0;
+    width: auto;
+    z-index: 40;
+  }
+
+  .vn-side {
+    width: 220px;
+    flex-basis: 220px;
+  }
+}
+
+@media (max-width: 640px) {
+  .vn-side {
+    display: none;
+  }
+
+  .vn-note-title,
+  .vn-note-icon {
+    padding-inline: 16px;
+  }
+}
+
+/* Tiêu đề sửa ngay trên trang: trông như chữ, chỉ hiện khung khi đang gõ. */
+.vn-title-input {
+  display: block;
+  width: 100%;
+  resize: none;
+  overflow: hidden;
+  line-height: 1.2;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+.vn-title-input::placeholder {
+  color: var(--vn-muted);
+  opacity: 0.6;
+}
+
+.vn-title-input:focus-visible {
+  outline: none;
+}
+
+/* Cây trang trong thanh bên: các cấp sát nhau, không có khoảng hở của danh sách mặc định. */
+.vn-side .vn-tree,
+.vn-side .vn-tree ul {
+  margin: 0;
+  min-height: 0;
+}
+
+/* Bảng trong trang: viền mảnh theo bộ màu, hàng tiêu đề có nền nhạt — không để viền trắng chói. */
+.vn-note .vn-editor table {
+  border-collapse: collapse;
+}
+
+.vn-note .vn-editor th,
+.vn-note .vn-editor td {
+  border: 1px solid var(--vn-border-strong) !important;
+}
+
+.vn-note .vn-editor tr:first-child td,
+.vn-note .vn-editor th {
+  background: var(--vn-tint-gray);
+  font-weight: 600;
+}
+
+/* Cỡ tiêu đề trong trang theo Notion (1.875 / 1.5 / 1.25em) thay vì mặc định của BlockNote
+   (3 / 2 / 1.3em): tiêu đề cấp 1 trong trang không được to ngang tiêu đề của chính trang. */
+.vn-note [data-content-type="heading"] {
+  --level: 1.875em;
+  padding-top: 14px;
+}
+
+.vn-note [data-content-type="heading"][data-level="2"] {
+  --level: 1.5em;
+}
+
+.vn-note [data-content-type="heading"][data-level="3"] {
+  --level: 1.25em;
+}
+
+/* Bảng dữ liệu --------------------------------------------------------------- */
+
+.vn-db {
+  margin: 8px 54px 0;
+  font-size: 0.875rem;
+}
+
+.vn-db-views {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--vn-border);
+}
+
+.vn-db-views button {
+  border-color: transparent;
+  color: var(--vn-muted);
+}
+
+.vn-db-views button[aria-selected="true"],
+.vn-db-views button[aria-pressed="true"] {
+  color: var(--vn-text);
+  background: var(--vn-hover);
+}
+
+.vn-db-views .vn-spacer {
+  flex: 1;
+}
+
+.vn-db-panel {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  margin-bottom: 10px;
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius);
+  background: var(--vn-surface);
+}
+
+.vn-db-panel-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.vn-db-scroll {
+  overflow-x: auto;
+}
+
+.vn-db-table {
+  border-collapse: collapse;
+  min-width: 100%;
+}
+
+.vn-db-table th,
+.vn-db-table td {
+  border: 1px solid var(--vn-border);
+  padding: 0;
+  text-align: start;
+  vertical-align: middle;
+  min-width: 140px;
+  position: relative;
+}
+
+.vn-db-table thead th {
+  font-weight: 500;
+  color: var(--vn-muted);
+  padding: 6px 8px;
+}
+
+.vn-db-head {
+  border: none;
+  padding: 0;
+  color: inherit;
+  font-weight: 500;
+}
+
+.vn-db-kind {
+  color: var(--vn-muted);
+  font-size: 0.75rem;
+}
+
+.vn-db-colmenu {
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+  font-weight: 400;
+  color: var(--vn-text);
+}
+
+.vn-db-input {
+  width: 100%;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  padding: 7px 8px;
+}
+
+.vn-db-input:focus-visible {
+  outline: 2px solid var(--vn-accent);
+  outline-offset: -2px;
+}
+
+.vn-db-table td > input[type="checkbox"] {
+  margin: 8px;
+}
+
+.vn-db-table td > span {
+  display: block;
+  padding: 7px 8px;
+}
+
+/* Ô tên là ô bảng thật (không `display:flex`): ô flex rời khỏi bố cục bảng nên bề rộng tối
+   thiểu bị bỏ qua và tên hàng bị cắt còn vài chữ. */
+.vn-db-title,
+.vn-db-table thead th:first-child {
+  /* Ô bảng bỏ qua `min-width`; `width` mới là bề rộng tối thiểu trong bảng tự giãn. */
+  width: 300px;
+  min-width: 300px;
+  white-space: nowrap;
+}
+
+.vn-db-title > .vn-db-input,
+.vn-db-title > span:not(.vn-db-rowtools) {
+  display: inline-block;
+  width: calc(100% - 72px);
+  vertical-align: middle;
+}
+
+/* Tay nắm của hàng: bấm mở thao tác, kéo để đổi chỗ (như Notion). */
+.vn-db-rowtools {
+  position: relative;
+  display: inline-block;
+  width: 26px;
+  vertical-align: middle;
+}
+
+.vn-db-handle {
+  border: none;
+  padding: 2px 4px;
+  color: var(--vn-muted);
+  cursor: grab;
+  opacity: 0.35;
+  font-size: 0.75rem;
+  letter-spacing: -2px;
+}
+
+.vn-db-table tr:hover .vn-db-handle,
+.vn-db-handle:focus-visible,
+.vn-db-handle[aria-expanded="true"] {
+  opacity: 1;
+}
+
+.vn-db-rowmenu {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 100%;
+  z-index: 20;
+  min-width: 220px;
+  white-space: nowrap;
+}
+
+.vn-menu button.is-danger {
+  color: var(--vn-danger);
+}
+
+.vn-db-table tr.is-drop-above td {
+  box-shadow: inset 0 2px 0 var(--vn-accent);
+}
+
+.vn-db-table tr.is-drop-below td {
+  box-shadow: inset 0 -2px 0 var(--vn-accent);
+}
+
+.vn-db-open {
+  border: none;
+  color: var(--vn-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.vn-db-table tr:hover .vn-db-open,
+.vn-db-open:focus-visible {
+  opacity: 1;
+}
+
+.vn-db-group th {
+  padding: 10px 8px 6px;
+  border-inline: none;
+  background: transparent;
+}
+
+.vn-db-addrow,
+.vn-db-hidden {
+  margin-top: 6px;
+  border: none;
+  color: var(--vn-muted);
+}
+
+.vn-db-empty,
+.vn-db-count {
+  margin: 8px 0 0;
+}
+
+.vn-tag {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 4px;
+  background: var(--vn-tint-blue);
+  font-size: 0.8rem;
+}
+
+.vn-db-mark {
+  color: var(--vn-muted);
+}
+
+.vn-kanban {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  align-items: flex-start;
+}
+
+.vn-kanban-col {
+  flex: 0 0 250px;
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  border-radius: var(--vn-radius);
+  background: var(--vn-surface);
+}
+
+.vn-kanban-col header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.vn-kanban-card {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius-sm);
+  background: var(--vn-bg);
+  cursor: grab;
+}
+
+.vn-kanban-title {
+  border: none;
+  padding: 0;
+  text-align: start;
+  font-weight: 500;
+}
+
+.vn-kanban-add {
+  border: none;
+  color: var(--vn-muted);
+  text-align: start;
+}
+
+/* Nhận xét ---------------------------------------------------------------------- */
+
+/* Khung nhận xét phủ bên phải trang (như Notion), để khung chat AI vẫn mở được song song. */
+.vn-comments {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 380px;
+  z-index: 35;
+  box-shadow: var(--vn-shadow);
+}
+
+.vn-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.vn-comment {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius);
+  background: var(--vn-bg);
+}
+
+.vn-comment.is-resolved {
+  opacity: 0.6;
+}
+
+.vn-comment.is-focused {
+  border-color: var(--vn-ai);
+}
+
+.vn-comment header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vn-comment p {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.vn-comment-anchor {
+  border: none;
+  border-inline-start: 3px solid var(--vn-tint-yellow);
+  border-radius: 0;
+  padding: 2px 8px;
+  text-align: start;
+  color: var(--vn-muted);
+  font-size: 0.8rem;
+}
+
+.vn-comment-resolve {
+  justify-self: start;
+  border: none;
+  color: var(--vn-muted);
+  font-size: 0.8rem;
+  padding: 2px 0;
+}
+
+.vn-comment-target {
+  padding-inline: 6px;
+}
+
+.vn-mention {
+  color: var(--vn-accent);
+  font-weight: 600;
+}
+
+.vn-mention-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--vn-border-strong);
+  border-radius: var(--vn-radius-sm);
+  background: var(--vn-panel);
+}
+
+.vn-mention-list button {
+  width: 100%;
+  border: none;
+  text-align: start;
+}
+
+/* Thông báo ---------------------------------------------------------------------- */
+
+.vn-badge {
+  margin-inline-start: auto;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--vn-danger);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.vn-inbox {
+  display: grid;
+  gap: 2px;
+  max-height: 260px;
+  overflow: auto;
+  padding: 4px;
+  margin: 2px 0 6px;
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius);
+  background: var(--vn-bg);
+}
+
+.vn-inbox button {
+  display: grid;
+  gap: 2px;
+  border: none;
+  text-align: start;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.vn-inbox button.is-unread {
+  background: var(--vn-tint-blue);
+}
+
+/* Trang chỉ xem: thay nút sửa bằng một dấu nhỏ, mờ. */
+.vn-tree-role {
+  font-size: 0.7rem;
+  opacity: 0.45;
+  padding-inline: 4px;
+}
+
+.vn-shared {
+  margin-top: 10px;
+}
+
+/* Nhúng ------------------------------------------------------------------------ */
+.vn-embed {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius);
+  background: var(--vn-panel);
+}
+
+.vn-embed.is-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.vn-embed.is-empty input {
+  flex: 1;
+  min-width: 240px;
+}
+
+.vn-embed-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.vn-embed-icon {
+  font-size: 1.1rem;
+  opacity: 0.7;
+}
+
+.vn-embed-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.vn-embed-text a {
+  color: var(--vn-muted);
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vn-embed-frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: var(--vn-radius-sm);
+  background: #000;
+}
+
+.vn-ink-caption {
+  width: 100%;
+  margin-top: 6px;
+  font-size: 0.85rem;
+  color: var(--vn-muted);
+}
+
+/* Ai đang xem ------------------------------------------------------------------ */
+.vn-presence {
+  display: inline-flex;
+  align-items: center;
+}
+
+.vn-presence .vn-avatar {
+  margin-inline-start: -6px;
+  border: 2px solid var(--vn-bg);
+  background: var(--vn-ai);
+  color: #fff;
+}
+
+.vn-presence .vn-avatar:first-child {
+  margin-inline-start: 0;
+}
+
+.vn-banner.vn-offline {
+  background: var(--vn-tint-yellow);
+  color: var(--vn-text);
+}
+
+/* Danh sách người trong hộp Chia sẻ và Thành viên: tên, vai trò, nút — thẳng hàng. */
+.vn-share-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.vn-share-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--vn-border);
+}
+
+.vn-share-list li > span:first-child {
+  flex: 1;
+  font-weight: 500;
+}
+
+.vn-share-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.vn-share-add input {
+  flex: 1;
+  min-width: 200px;
+}
+
+/* Kết quả của Hỏi VietNotion: các đoạn tìm được, theo trang. */
+.vn-found {
+  margin: 4px 0 8px;
+  color: var(--vn-muted);
+  font-size: 0.85rem;
+}
+
+.vn-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.vn-result {
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius);
+  background: var(--vn-bg);
+  overflow: hidden;
+}
+
+.vn-result-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: none;
+  border-radius: 0;
+  padding: 8px 10px;
+  text-align: start;
+  background: var(--vn-panel);
+}
+
+.vn-result-open {
+  margin-inline-start: auto;
+  color: var(--vn-muted);
+}
+
+.vn-passage {
+  display: block;
+  width: 100%;
+  border: none;
+  border-top: 1px solid var(--vn-border);
+  border-radius: 0;
+  padding: 8px 10px 8px 12px;
+  text-align: start;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--vn-text);
+  box-shadow: inset 3px 0 0 var(--vn-tint-yellow);
+}
+
+.vn-passage:hover {
+  background: var(--vn-hover);
+}
+
+.vn-passage mark {
+  background: var(--vn-tint-yellow);
+  color: inherit;
+  font-weight: 600;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+/* Đoạn vừa mở từ kết quả tìm được: nháy nền một lúc cho dễ thấy. */
+@keyframes vn-flash {
+  0%, 40% { background: var(--vn-tint-yellow); }
+  100% { background: transparent; }
 }

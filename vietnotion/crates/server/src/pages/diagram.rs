@@ -77,7 +77,10 @@ pub fn renderers() -> Vec<Value> {
 
 /// Tên bộ dựng hình, lấy từ thuộc tính `engine` của khối.
 pub fn engine_of(props: &Value) -> &str {
-    props.get("engine").and_then(Value::as_str).unwrap_or("mermaid")
+    props
+        .get("engine")
+        .and_then(Value::as_str)
+        .unwrap_or("mermaid")
 }
 
 /// `Ok` khi sơ đồ dựng hình được, `Err` kèm lý do bằng tiếng Việt để hiện ngay tại khối.
@@ -107,7 +110,10 @@ fn check_plantuml(source: &str) -> Result<Checked, String> {
     if !first.starts_with("@start") {
         return Err("Sơ đồ PlantUML phải bắt đầu bằng @startuml".into());
     }
-    let kind = first.trim_start_matches('@').trim_start_matches("start").to_string();
+    let kind = first
+        .trim_start_matches('@')
+        .trim_start_matches("start")
+        .to_string();
     let closing = format!("@end{kind}");
     if !body.iter().any(|line| *line == closing) {
         return Err(format!("Sơ đồ PlantUML thiếu dòng {closing}"));
@@ -206,7 +212,14 @@ fn flow_nodes<'a>(lines: impl Iterator<Item = &'a str>) -> Vec<String> {
         let first_word = line.split([' ', '\t']).next().unwrap_or_default();
         if matches!(
             first_word,
-            "subgraph" | "end" | "style" | "classDef" | "class" | "click" | "linkStyle" | "direction"
+            "subgraph"
+                | "end"
+                | "style"
+                | "classDef"
+                | "class"
+                | "click"
+                | "linkStyle"
+                | "direction"
         ) {
             continue;
         }
@@ -372,11 +385,7 @@ pub(crate) async fn configure(
     })))
 }
 
-async fn admin_of(
-    db: &mut PgConnection,
-    workspace: i64,
-    user: i64,
-) -> Result<bool, ApiError> {
+async fn admin_of(db: &mut PgConnection, workspace: i64, user: i64) -> Result<bool, ApiError> {
     Ok(sqlx::query_scalar::<_, i32>(
         "SELECT 1 FROM workspace_members
          WHERE workspace_id = $1 AND user_id = $2 AND role = 'admin'",
@@ -467,7 +476,10 @@ mod tests {
     #[test]
     fn every_bundled_renderer_has_a_license_cleared_for_bundling() {
         let renderers = renderers();
-        assert!(!renderers.is_empty(), "danh sách bộ dựng hình không được rỗng");
+        assert!(
+            !renderers.is_empty(),
+            "danh sách bộ dựng hình không được rỗng"
+        );
         for renderer in renderers {
             let name = renderer["name"].as_str().expect("bộ dựng hình phải có tên");
             let license = renderer["license"]

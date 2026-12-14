@@ -136,7 +136,10 @@ fn attribute(tag: &str, name: &str) -> Option<String> {
                 .is_some_and(char::is_whitespace);
         let rest = lower[after..].trim_start();
         if before_is_space && rest.starts_with('=') {
-            let value = tag[after..].trim_start().trim_start_matches('=').trim_start();
+            let value = tag[after..]
+                .trim_start()
+                .trim_start_matches('=')
+                .trim_start();
             let quote = value.chars().next()?;
             let value = if quote == '"' || quote == '\'' {
                 value[1..].split(quote).next()?
@@ -249,6 +252,35 @@ pub async fn preview(fetcher: &dyn UrlFetcher, raw: &str) -> Result<Preview, Api
     })
 }
 
+/// Chuẩn hoá thuộc tính khối nhúng trên **mọi** đường ghi (tạo, sửa, lưu cả trang), không chỉ
+/// đường `POST /embeds`: khung tương tác và `sandbox` do máy chủ quyết từ địa chỉ, không tin
+/// giá trị máy khách gửi lên — nếu không, một máy khách sửa tay `interactive: true` là nhúng
+/// được khung của bất kỳ trang nào.
+pub(crate) fn normalize(props: &mut serde_json::Map<String, Value>) -> Result<(), ApiError> {
+    let raw = props
+        .get("url")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .trim();
+    let url = Url::parse(raw)
+        .ok()
+        .filter(|url| matches!(url.scheme(), "http" | "https"))
+        .ok_or_else(|| ApiError::Rejected("Khối nhúng cần một địa chỉ http hoặc https".into()))?;
+    let interactive = interactive(&url);
+    props.insert("url".into(), json!(url.as_str()));
+    props.insert("interactive".into(), json!(interactive));
+    props.insert(
+        "sandbox".into(),
+        if interactive {
+            json!(SANDBOX)
+        } else {
+            Value::Null
+        },
+    );
+    props.insert("referrer_policy".into(), json!("no-referrer"));
+    Ok(())
+}
+
 #[derive(Deserialize)]
 struct NewEmbed {
     url: String,
@@ -289,6 +321,7 @@ pub(crate) async fn create(
             props,
             parent_block_id: None,
             after: input.after,
+            first: false,
         },
     )
     .await?;
@@ -316,6 +349,33 @@ mod tests {
             metadata("<html><head><title>Chỉ có tiêu đề</title></head></html>"),
             (Some("Chỉ có tiêu đề".into()), None)
         );
+    }
+
+    #[test]
+    fn client_cannot_force_an_interactive_frame_or_a_script_url() {
+        let mut forged = serde_json::Map::new();
+        forged.insert("url".into(), json!("https://example.com/x"));
+        forged.insert("interactive".into(), json!(true));
+        forged.insert("sandbox".into(), json!("allow-scripts allow-same-origin"));
+        normalize(&mut forged).unwrap();
+        assert_eq!(forged["interactive"], json!(false));
+        assert_eq!(forged["sandbox"], Value::Null);
+
+        let mut video = serde_json::Map::new();
+        video.insert("url".into(), json!("https://youtu.be/abc"));
+        normalize(&mut video).unwrap();
+        assert_eq!(video["sandbox"], json!(SANDBOX));
+
+        for bad in [
+            "javascript:alert(1)",
+            "data:text/html,x",
+            "",
+            "khong-phai-dia-chi",
+        ] {
+            let mut props = serde_json::Map::new();
+            props.insert("url".into(), json!(bad));
+            assert!(normalize(&mut props).is_err(), "{bad}");
+        }
     }
 
     #[test]

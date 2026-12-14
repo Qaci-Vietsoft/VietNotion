@@ -19,7 +19,7 @@ mod gateway;
 mod provider;
 mod sealed;
 
-pub use fake::DeterministicFakeProvider;
+pub use fake::{DeterministicFakeProvider, NOT_FOUND};
 pub use gateway::{Completion, Gateway, GatewayError};
 pub use provider::{ModelProvider, ProviderError, RealModelProvider};
 pub use sealed::{ModelReply, SealedPrompt, Task};

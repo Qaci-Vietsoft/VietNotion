@@ -32,10 +32,13 @@ function changeLine(change: BlockChange): { label: string; text: string } {
 
 export function HistoryPanel({
   page,
+  canRestore = true,
   onClose,
   onRestored,
 }: {
   page: number;
+  /** Khôi phục là một lần sửa trang; người chỉ xem vẫn được đọc lịch sử nhưng không khôi phục. */
+  canRestore?: boolean;
   onClose: () => void;
   onRestored: (message: string) => void;
 }) {
@@ -136,9 +139,11 @@ export function HistoryPanel({
                         ? ` · khôi phục từ #${version.restored_from}`
                         : ""}
                     </span>
-                    <button type="button" onClick={() => restore(version.id)}>
-                      Khôi phục
-                    </button>
+                    {canRestore ? (
+                      <button type="button" onClick={() => restore(version.id)}>
+                        Khôi phục
+                      </button>
+                    ) : null}
                   </div>
                 </li>
               ))}

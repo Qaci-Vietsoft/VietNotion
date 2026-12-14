@@ -26,6 +26,7 @@ import { parseInlineStyles, type StyledText } from "./markdown";
  * | `diagram`          | `diagram`       |
  * | `handwriting`      | `handwriting`   |
  * | `image`            | `image`         |
+ * | `embed`            | `embed`         |
  * | `divider`          | `divider`       |
  * | `table`            | `table` (mỗi hàng một khối) |
  *
@@ -44,6 +45,13 @@ export interface ServerBlock {
 
 /** Một khối sắp được ghi: chưa có định danh, có thể mang theo khối con. */
 export interface DraftBlock {
+  /**
+   * Id BlockNote của khối. Khối nạp từ máy chủ mang id máy chủ dạng chuỗi số; khối vừa gõ mang
+   * id ngẫu nhiên và được `savePage` ghép với id máy chủ sau lần lưu đầu. Nhờ vậy lưu theo danh
+   * tính chứ không theo vị trí: chèn một đoạn lên đầu trang không làm mọi khối phía dưới đổi id —
+   * nhận xét neo theo khối và lịch sử phiên bản đều dựa vào id đó.
+   */
+  local_id?: string;
   type: string;
   content: string;
   props: Record<string, unknown>;
@@ -57,6 +65,8 @@ export interface DraftBlock {
  * khai báo lỏng giúp bài kiểm dựng được khối bằng tay mà không phải dựng cả lược đồ.
  */
 export interface EditorBlock {
+  /** Id của BlockNote. Khối nạp từ máy chủ mang id máy chủ (chuỗi số) để lần lưu sau nhận ra nó. */
+  id?: string;
   type: string;
   props?: Record<string, unknown>;
   content?: unknown;
@@ -157,8 +167,11 @@ export function docToBlocks(document: EditorBlock[]): DraftBlock[] {
   for (const block of document) {
     const props = block.props ?? {};
     const children = block.children?.length ? docToBlocks(block.children) : undefined;
-    const withChildren = (draft: DraftBlock): DraftBlock =>
-      children ? { ...draft, children } : draft;
+    const withChildren = (draft: DraftBlock): DraftBlock => ({
+      ...draft,
+      ...(children ? { children } : {}),
+      ...(block.id ? { local_id: block.id } : {}),
+    });
 
     switch (block.type) {
       case "heading": {
@@ -251,14 +264,25 @@ export function docToBlocks(document: EditorBlock[]): DraftBlock[] {
       case "handwriting": {
         // Khối viết tay không có chữ, nên `content` mang một câu mô tả để bản xuất và tìm
         // kiếm có cái mà hiện; nét vẽ nằm ở `props.strokes`.
+        // Có chú thích thì `content` là chú thích: tìm kiếm, hỏi đáp và bản xuất đọc được khung
+        // viết tay theo đúng điều người viết muốn nói, thay vì một câu cố định.
         const strokes = parseStrokes(props.strokes);
+        const caption = ((props.caption as string) ?? "").trim();
         blocks.push(
           withChildren({
             type: "handwriting",
-            content: `Ghi chép viết tay (${strokes.length} nét)`,
-            props: { strokes },
+            content: caption || `Ghi chép viết tay (${strokes.length} nét)`,
+            props: { strokes, caption },
           }),
         );
+        break;
+      }
+      case "embed": {
+        // Khối chưa dán địa chỉ thì không lưu (máy chủ từ chối địa chỉ rỗng), như khối ảnh trống.
+        const url = ((props.url as string) ?? "").trim();
+        if (!url) break;
+        const title = ((props.title as string) ?? "").trim();
+        blocks.push(withChildren({ type: "embed", content: title || url, props: { url, title } }));
         break;
       }
       case "callout": {
@@ -290,7 +314,12 @@ export function docToBlocks(document: EditorBlock[]): DraftBlock[] {
         break;
       }
       case "table": {
-        if (isTableContent(block.content)) blocks.push(...tableBlocks(block.content));
+        if (isTableContent(block.content)) {
+          // Một bảng BlockNote = nhiều khối máy chủ (mỗi hàng một khối): id đi theo hàng đầu.
+          const rows = tableBlocks(block.content);
+          if (rows.length && block.id) rows[0] = { ...rows[0], local_id: block.id };
+          blocks.push(...rows);
+        }
         break;
       }
       default: {
@@ -350,7 +379,8 @@ function convert(blocks: ServerBlock[]): EditorBlock[] {
 
   const withChildren = (block: ServerBlock, built: EditorBlock): EditorBlock => {
     const children = nested(block);
-    return children.length ? { ...built, children } : built;
+    const identified = { ...built, id: String(block.id) };
+    return children.length ? { ...identified, children } : identified;
   };
 
   while (index < roots.length) {
@@ -466,7 +496,25 @@ function convert(blocks: ServerBlock[]): EditorBlock[] {
         document.push(
           withChildren(block, {
             type: "handwriting",
-            props: { strokes: JSON.stringify(block.props?.strokes ?? []) },
+            props: {
+              strokes: JSON.stringify(block.props?.strokes ?? []),
+              caption: (block.props?.caption as string) ?? "",
+            },
+          }),
+        );
+        index += 1;
+        break;
+      }
+      case "embed": {
+        const url = (block.props?.url as string) ?? "";
+        document.push(
+          withChildren(block, {
+            type: "embed",
+            props: {
+              url,
+              // Khối tạo từ `POST /embeds` mang tiêu đề trong `content`; trùng địa chỉ thì bỏ.
+              title: (block.props?.title as string) || (block.content !== url ? block.content : ""),
+            },
           }),
         );
         index += 1;
@@ -503,7 +551,8 @@ function convert(blocks: ServerBlock[]): EditorBlock[] {
         break;
       }
       case "table": {
-        // Các khối `table` liền nhau là các hàng của **một** bảng.
+        // Các khối `table` liền nhau là các hàng của **một** bảng; bảng mang id của hàng đầu.
+        const tableId = String(roots[index].id);
         const rows: Array<{ cells: string[] }> = [];
         let headerRows = 0;
         while (index < roots.length && roots[index].type === "table") {
@@ -519,6 +568,7 @@ function convert(blocks: ServerBlock[]): EditorBlock[] {
         }
         if (rows.length) {
           document.push({
+            id: tableId,
             type: "table",
             content: {
               type: "tableContent",

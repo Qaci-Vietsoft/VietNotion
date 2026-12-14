@@ -383,6 +383,56 @@ struct ColumnInput {
     kind: Option<ColumnKind>,
     #[serde(default)]
     required: bool,
+    /// Chèn cột ngay trước / ngay sau cột này; không có thì thêm vào cuối.
+    #[serde(default)]
+    before: Option<i64>,
+    #[serde(default)]
+    after: Option<i64>,
+}
+
+/// Thứ tự cột sau khi đặt `moving` (hoặc một chỗ trống `None` cho cột sắp thêm) ngay trước
+/// `before` hoặc ngay sau `after`. Trả về danh sách id theo thứ tự mới, chỗ trống là `None`.
+async fn column_order_with(
+    db: &mut PgConnection,
+    table: i64,
+    moving: Option<i64>,
+    before: Option<i64>,
+    after: Option<i64>,
+) -> Result<Option<Vec<Option<i64>>>, DbError> {
+    let (anchor, below) = match (before, after) {
+        (None, None) => return Ok(None),
+        (Some(_), Some(_)) => return Err(DbError::invalid(json!({"error": "before_or_after"}))),
+        (Some(column), None) => (column, false),
+        (None, Some(column)) => (column, true),
+    };
+    if Some(anchor) == moving {
+        return Err(DbError::invalid(json!({"error": "anchor_is_column"})));
+    }
+    let mut order: Vec<Option<i64>> = load_columns(&mut *db, table)
+        .await?
+        .into_iter()
+        .map(|column| Some(column.id))
+        .filter(|id| *id != moving || moving.is_none())
+        .collect();
+    let at = order
+        .iter()
+        .position(|id| *id == Some(anchor))
+        .ok_or_else(|| DbError::invalid(json!({"error": "unknown_column", "column_id": anchor})))?;
+    order.insert(if below { at + 1 } else { at }, moving);
+    Ok(Some(order))
+}
+
+async fn write_column_order(db: &mut PgConnection, order: &[Option<i64>]) -> Result<(), DbError> {
+    for (position, id) in order.iter().enumerate() {
+        if let Some(id) = id {
+            sqlx::query("UPDATE db_columns SET position = $2 WHERE id = $1")
+                .bind(id)
+                .bind(position as i32)
+                .execute(&mut *db)
+                .await?;
+        }
+    }
+    Ok(())
 }
 
 async fn create_table(db: &mut PgConnection, page: i64, body: &[u8]) -> Result<Value, DbError> {
@@ -461,7 +511,14 @@ async fn describe_table(db: &mut PgConnection, table: i64) -> Result<Value, DbEr
 
 async fn create_column(db: &mut PgConnection, table: i64, body: &[u8]) -> Result<Value, DbError> {
     let input: ColumnInput = decode(body)?;
+    let order = column_order_with(&mut *db, table, None, input.before, input.after).await?;
     let id = insert_column(&mut *db, table, &input).await?;
+    if let Some(mut order) = order {
+        if let Some(slot) = order.iter_mut().find(|id| id.is_none()) {
+            *slot = Some(id);
+        }
+        write_column_order(&mut *db, &order).await?;
+    }
     let columns = load_columns(db, table).await?;
     let column = columns
         .iter()
@@ -478,6 +535,11 @@ struct ColumnChange {
     kind: Option<ColumnKind>,
     #[serde(default)]
     confirm: bool,
+    /// Dời cột tới ngay trước / ngay sau cột này.
+    #[serde(default)]
+    before: Option<i64>,
+    #[serde(default)]
+    after: Option<i64>,
 }
 
 async fn update_column(
@@ -557,6 +619,12 @@ async fn update_column(
             .await?;
     }
 
+    if let Some(order) =
+        column_order_with(&mut *db, table, Some(column), change.before, change.after).await?
+    {
+        write_column_order(&mut *db, &order).await?;
+    }
+
     let columns = load_columns(db, table).await?;
     Ok(columns
         .iter()
@@ -610,6 +678,75 @@ struct RowInput {
     view: Option<i64>,
     #[serde(default)]
     group: Option<Value>,
+    /// Đặt hàng ngay trước hàng này (chèn phía trên, hoặc dời tới đó).
+    #[serde(default)]
+    before: Option<i64>,
+    /// Đặt hàng ngay sau hàng này (chèn phía dưới, hoặc dời tới đó).
+    #[serde(default)]
+    after: Option<i64>,
+}
+
+/// Vị trí mới cho một hàng đặt trước `before` hoặc sau `after`; `None` khi không yêu cầu.
+///
+/// Vị trí là số thực: chèn giữa hai hàng lấy trung điểm. Khi hai hàng kề nhau đã sát tới mức
+/// số thực không chia đôi được nữa thì đánh số lại cả bảng một lần rồi tính lại.
+async fn row_position(
+    db: &mut PgConnection,
+    table: i64,
+    moving: Option<i64>,
+    before: Option<i64>,
+    after: Option<i64>,
+) -> Result<Option<f64>, DbError> {
+    let (anchor, below) = match (before, after) {
+        (None, None) => return Ok(None),
+        (Some(_), Some(_)) => return Err(DbError::invalid(json!({"error": "before_or_after"}))),
+        (Some(row), None) => (row, false),
+        (None, Some(row)) => (row, true),
+    };
+    if Some(anchor) == moving {
+        return Err(DbError::invalid(json!({"error": "anchor_is_row"})));
+    }
+    for _ in 0..2 {
+        let at: Option<f64> =
+            sqlx::query_scalar("SELECT position FROM db_rows WHERE table_id = $1 AND page_id = $2")
+                .bind(table)
+                .bind(anchor)
+                .fetch_optional(&mut *db)
+                .await?;
+        let at =
+            at.ok_or_else(|| DbError::invalid(json!({"error": "unknown_row", "row_id": anchor})))?;
+        let neighbour: Option<f64> = sqlx::query_scalar(if below {
+            "SELECT min(position) FROM db_rows
+              WHERE table_id = $1 AND position > $2 AND page_id IS DISTINCT FROM $3"
+        } else {
+            "SELECT max(position) FROM db_rows
+              WHERE table_id = $1 AND position < $2 AND page_id IS DISTINCT FROM $3"
+        })
+        .bind(table)
+        .bind(at)
+        .bind(moving)
+        .fetch_one(&mut *db)
+        .await?;
+        let position = match neighbour {
+            Some(other) => (at + other) / 2.0,
+            None if below => at + 1.0,
+            None => at - 1.0,
+        };
+        if position != at && neighbour != Some(position) {
+            return Ok(Some(position));
+        }
+        // Hết chỗ chia đôi: đánh số lại 1, 2, 3… theo thứ tự hiện tại rồi tính lại.
+        sqlx::query(
+            "UPDATE db_rows r SET position = o.n FROM (
+                 SELECT page_id, row_number() OVER (ORDER BY position, page_id) AS n
+                 FROM db_rows WHERE table_id = $1) o
+             WHERE r.page_id = o.page_id",
+        )
+        .bind(table)
+        .execute(&mut *db)
+        .await?;
+    }
+    Err(DbError::invalid(json!({"error": "cannot_place_row"})))
 }
 
 /// Giá trị đã kiểm kiểu, sẵn sàng ghi. `None` nghĩa là ô trống.
@@ -709,6 +846,7 @@ async fn create_row(
     let columns = load_columns(&mut *db, table).await?;
     let mut writes = checked_writes(&columns, &input.cells)?;
     writes.extend(group_write(&mut *db, table, &columns, input.view, input.group.as_ref()).await?);
+    let position = row_position(&mut *db, table, None, input.before, input.after).await?;
     let title = input.title.unwrap_or_default();
     if title.chars().count() > 512 {
         return Err(DbError::invalid(json!({"error": "title_too_long"})));
@@ -720,7 +858,10 @@ async fn create_row(
              SELECT workspace_id, id, $2, $3 FROM pages WHERE id = $1
              RETURNING id
          ), inserted AS (
-             INSERT INTO db_rows (page_id, table_id) SELECT id, $1 FROM created RETURNING page_id
+             INSERT INTO db_rows (page_id, table_id, position)
+             SELECT id, $1, COALESCE($4::float8,
+                 (SELECT COALESCE(max(position), 0) + 1 FROM db_rows WHERE table_id = $1))
+             FROM created RETURNING page_id
          ), first_block AS (
              INSERT INTO page_blocks (page_id, content) SELECT page_id, '' FROM inserted
              RETURNING page_id
@@ -730,6 +871,7 @@ async fn create_row(
     .bind(table)
     .bind(&title)
     .bind(user)
+    .bind(position)
     .fetch_optional(&mut *db)
     .await?
     .ok_or(ApiError::NotFound)?;
@@ -772,6 +914,15 @@ async fn update_row(
             .await?;
     }
     apply_writes(&mut *db, row, &writes).await?;
+    if let Some(position) =
+        row_position(&mut *db, table, Some(row), input.before, input.after).await?
+    {
+        sqlx::query("UPDATE db_rows SET position = $2 WHERE page_id = $1")
+            .bind(row)
+            .bind(position)
+            .execute(&mut *db)
+            .await?;
+    }
     read_row(db, table, row).await
 }
 
@@ -868,16 +1019,29 @@ struct ViewInput {
     name: Option<String>,
     #[serde(default)]
     kind: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "present")]
     group_by: Option<Option<i64>>,
     #[serde(default)]
     hidden_columns: Option<Vec<i64>>,
     #[serde(default)]
     column_order: Option<Vec<i64>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "present")]
     filter: Option<Option<Filter>>,
     #[serde(default)]
     sorts: Option<Vec<Sort>>,
+}
+
+/// Phân biệt "không gửi trường" (`None`) với "gửi `null`" (`Some(None)`).
+///
+/// Chỉ `#[serde(default)]` thì `null` cũng thành `None`, nên không có cách nào **xoá** bộ lọc hay
+/// bỏ nhóm: gửi `"filter": null` bị hiểu là "giữ nguyên". Có hàm này thì trường vắng mặt vẫn rơi
+/// vào `default` (`None`), còn trường có mặt — kể cả `null` — luôn thành `Some(...)`.
+fn present<'de, T, D>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    T: Deserialize<'de>,
+    D: serde::Deserializer<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(Some)
 }
 
 const VIEW_KINDS: &[&str] = &["table", "kanban", "list"];

@@ -195,7 +195,10 @@ mod tests {
         let normalized = normalize(original);
         let mut cursor = 0usize;
         for origin in &normalized.origins {
-            assert_eq!(origin.start, cursor, "khoảng gốc phải liên tục, không có lỗ hổng");
+            assert_eq!(
+                origin.start, cursor,
+                "khoảng gốc phải liên tục, không có lỗ hổng"
+            );
             cursor = origin.end;
         }
         assert_eq!(cursor, original.len());

@@ -30,8 +30,7 @@ enum Reply {
 
 impl FakeNet {
     fn dns(mut self, host: &str, ip: &str) -> Self {
-        self.dns
-            .insert(host.to_string(), vec![ip.parse().unwrap()]);
+        self.dns.insert(host.to_string(), vec![ip.parse().unwrap()]);
         self
     }
 
@@ -188,7 +187,11 @@ async fn pages_embeds__dia_chi_tro_thang_vao_mang_noi_bo() {
             "file:///etc/passwd",
         ] {
             let (status, body) = f
-                .post(&format!("/api/pages/{page}/embeds"), &owner, json!({"url": raw}))
+                .post(
+                    &format!("/api/pages/{page}/embeds"),
+                    &owner,
+                    json!({"url": raw}),
+                )
                 .await;
             assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{raw}: {body}");
         }
@@ -248,7 +251,11 @@ async fn pages_embeds__ten_mien_phan_giai_ra_dia_chi_noi_bo() {
             "https://metadata.example.com/",
         ] {
             let (status, body) = f
-                .post(&format!("/api/pages/{page}/embeds"), &owner, json!({"url": raw}))
+                .post(
+                    &format!("/api/pages/{page}/embeds"),
+                    &owner,
+                    json!({"url": raw}),
+                )
                 .await;
             assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{raw}: {body}");
             assert!(body.as_str().unwrap().contains("mạng nội bộ"), "{body}");
@@ -267,7 +274,10 @@ async fn pages_embeds__nguon_nam_trong_danh_sach_cho_phep() {
     support::with_database(|db| async move {
         let net = FakeNet::default()
             .dns("www.youtube.com", "142.250.1.1")
-            .reply("https://www.youtube.com/watch?v=abc", Reply::Page(META.into()));
+            .reply(
+                "https://www.youtube.com/watch?v=abc",
+                Reply::Page(META.into()),
+            );
         let (f, _, owner, page) = fixture(db, net).await;
 
         let block = f
@@ -305,7 +315,10 @@ async fn pages_embeds__nguon_ngoai_danh_sach() {
                 json!({"url": "https://notyoutube.com/xem"}),
             )
             .await;
-        assert_eq!(block["props"]["interactive"], false, "không có khung tương tác");
+        assert_eq!(
+            block["props"]["interactive"], false,
+            "không có khung tương tác"
+        );
         assert_eq!(block["props"]["sandbox"], json!(null));
         // Vẫn là liên kết kèm xem trước.
         assert_eq!(block["props"]["url"], "https://notyoutube.com/xem");

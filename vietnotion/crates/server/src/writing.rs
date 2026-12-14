@@ -415,5 +415,7 @@ async fn undo_edit(
         .await?;
     tx.commit().await?;
 
-    Ok(Json(json!({"status": "undone", "removed_block_ids": blocks})))
+    Ok(Json(
+        json!({"status": "undone", "removed_block_ids": blocks}),
+    ))
 }

@@ -113,7 +113,10 @@ mod tests {
         let normalized = normalize("Gọi 0912.345.678 giúp tôi.");
         let runs = digit_runs(&normalized, 1);
         let full = runs.iter().find(|r| r.digits == "0912345678");
-        assert!(full.is_some(), "phải ghép được số có định dạng bằng dấu chấm");
+        assert!(
+            full.is_some(),
+            "phải ghép được số có định dạng bằng dấu chấm"
+        );
     }
 
     #[test]
@@ -121,7 +124,10 @@ mod tests {
         let normalized = normalize("Căn cước của tôi là 001301. Phần còn lại là 012345.");
         let runs = digit_runs_across_sentences(&normalized, 40);
         let joined = runs.iter().find(|r| r.digits == "001301012345");
-        assert!(joined.is_some(), "phải ghép được dãy số bị tách qua hai câu");
+        assert!(
+            joined.is_some(),
+            "phải ghép được dãy số bị tách qua hai câu"
+        );
         assert_eq!(joined.unwrap().parts.len(), 2);
     }
 

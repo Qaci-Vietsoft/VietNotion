@@ -46,21 +46,32 @@ async fn pages_math_blocks__cong_thuc_sai_cu_phap_khong_lam_vo_trang() {
     support::with_database(|db| async move {
         let (f, owner, page) = setup(db).await;
         let before = f
-            .block(page, &owner, json!({"type": "paragraph", "content": "Đoạn trước"}))
+            .block(
+                page,
+                &owner,
+                json!({"type": "paragraph", "content": "Đoạn trước"}),
+            )
             .await;
         let broken = r"\frac{a}{b";
         let block = f
             .block(page, &owner, json!({"type": "math", "content": broken}))
             .await;
         let after = f
-            .block(page, &owner, json!({"type": "paragraph", "content": "Đoạn sau"}))
+            .block(
+                page,
+                &owner,
+                json!({"type": "paragraph", "content": "Đoạn sau"}),
+            )
             .await;
 
         let blocks = f.blocks(page, &owner).await;
         let math_block = blocks.iter().find(|b| b["id"] == block).unwrap();
         // Khối hiện nguyên văn kèm báo lỗi ngay tại khối.
         assert_eq!(math_block["content"], broken);
-        assert!(math_block["props"]["error"].as_str().unwrap().contains("ngoặc"));
+        assert!(math_block["props"]["error"]
+            .as_str()
+            .unwrap()
+            .contains("ngoặc"));
         // Các khối khác của trang vẫn hiện bình thường.
         let ids: Vec<i64> = blocks.iter().map(|b| b["id"].as_i64().unwrap()).collect();
         assert_eq!(ids, vec![before, block, after]);
@@ -86,7 +97,10 @@ async fn pages_math_blocks__go_tieng_viet_ngay_sau_cong_thuc_trong_dong() {
             .as_str()
             .unwrap()
             .to_string();
-        assert_eq!(saved, text, "chữ tiếng Việt hiện đúng dấu, công thức giữ nguyên");
+        assert_eq!(
+            saved, text,
+            "chữ tiếng Việt hiện đúng dấu, công thức giữ nguyên"
+        );
         assert!(saved.contains("phương trình"));
         assert!(saved.contains(r"$\alpha$"));
         // Phần công thức trong dòng vẫn là LaTeX hợp lệ.
@@ -106,7 +120,12 @@ async fn pages_math_blocks__xuat_trang_co_cong_thuc_ra_markdown() {
             .await;
 
         let exported = f
-            .ok("GET", &format!("/api/pages/{page}/markdown"), &owner, json!({}))
+            .ok(
+                "GET",
+                &format!("/api/pages/{page}/markdown"),
+                &owner,
+                json!({}),
+            )
             .await;
         let markdown = exported["markdown"].as_str().unwrap();
         assert!(

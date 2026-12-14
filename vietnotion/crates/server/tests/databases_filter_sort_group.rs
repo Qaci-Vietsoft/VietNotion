@@ -416,3 +416,39 @@ async fn databases_filter_sort_group__co_hang_moi_chen_vao_giua_luc_duyet() {
     })
     .await;
 }
+
+/// Lỗi đã gặp khi bấm thử giao diện: gửi `"filter": null` để xoá bộ lọc thì máy chủ hiểu là "giữ
+/// nguyên", nên không có cách nào bỏ lọc hay bỏ nhóm. Trường vắng mặt vẫn phải là "giữ nguyên".
+#[tokio::test]
+async fn xoa_bo_loc_va_bo_nhom_bang_null() {
+    support::with_database(|pool| async move {
+        let fixture = Fixture::new(pool).await;
+        let api = &fixture.api;
+        api.add_row(json!({fixture.status.to_string(): "Đang làm"}))
+            .await;
+        api.add_row(json!({fixture.status.to_string(): "Xong"}))
+            .await;
+        let view = fixture
+            .view(json!({
+                "name": "Lọc", "kind": "table", "group_by": fixture.status,
+                "filter": {"all": [{"column": fixture.status, "op": "eq", "value": "Đang làm"}]},
+            }))
+            .await;
+        let uri = format!("/api/databases/{}/views/{view}", api.table);
+        assert_eq!(api.view_rows(view, OWNER, "").await["count"], json!(1));
+
+        // Đổi tên mà không gửi filter: bộ lọc và nhóm phải còn nguyên.
+        let (status, body) = api.patch(&uri, OWNER, json!({"name": "Đổi tên"})).await;
+        assert!(status.is_success(), "{body}");
+        assert_eq!(api.view_rows(view, OWNER, "").await["count"], json!(1));
+
+        let (status, body) = api
+            .patch(&uri, OWNER, json!({"filter": null, "group_by": null}))
+            .await;
+        assert!(status.is_success(), "{body}");
+        let rows = api.view_rows(view, OWNER, "").await;
+        assert_eq!(rows["count"], json!(2), "bỏ lọc thì thấy lại cả hai hàng");
+        assert_eq!(rows["groups"], Value::Null, "bỏ nhóm thì không còn nhóm");
+    })
+    .await;
+}

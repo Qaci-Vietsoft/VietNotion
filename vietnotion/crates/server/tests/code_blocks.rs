@@ -37,7 +37,11 @@ async fn pages_code_blocks__to_mau_theo_ngon_ngu_da_chon() {
         for wanted in ["comment", "keyword", "string"] {
             assert!(classes.contains(wanted), "thiếu hạng {wanted}: {tokens:?}");
         }
-        assert_eq!(code::joined(&tokens), source, "chia từ tố không sửa nội dung");
+        assert_eq!(
+            code::joined(&tokens),
+            source,
+            "chia từ tố không sửa nội dung"
+        );
     })
     .await;
 }
@@ -55,10 +59,19 @@ async fn pages_code_blocks__ngon_ngu_la_van_hien_duoc_ma() {
             )
             .await;
         let saved = f.blocks(page, &owner).await;
-        assert_eq!(saved[0]["props"]["language"], "ngôn-ngữ-lạ", "giữ lựa chọn của người dùng");
-        assert_eq!(saved[0]["props"]["highlight"], "plain", "hiện dạng chữ thuần");
+        assert_eq!(
+            saved[0]["props"]["language"], "ngôn-ngữ-lạ",
+            "giữ lựa chọn của người dùng"
+        );
+        assert_eq!(
+            saved[0]["props"]["highlight"], "plain",
+            "hiện dạng chữ thuần"
+        );
         assert_eq!(saved[0]["props"]["error"], json!(null), "không báo lỗi");
-        assert_eq!(saved[0]["content"], source, "giữ nguyên xuống dòng và khoảng trắng");
+        assert_eq!(
+            saved[0]["content"], source,
+            "giữ nguyên xuống dòng và khoảng trắng"
+        );
 
         let tokens = code::tokens("ngôn-ngữ-lạ", source);
         assert_eq!(tokens.len(), 1);

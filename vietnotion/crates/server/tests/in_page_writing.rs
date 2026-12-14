@@ -106,7 +106,9 @@ impl Fixture {
     }
 
     async fn suggest(&self, token: &str, payload: Value) -> Value {
-        let (status, body) = self.call("/api/pages/1/ai/suggestions", token, payload).await;
+        let (status, body) = self
+            .call("/api/pages/1/ai/suggestions", token, payload)
+            .await;
         assert_eq!(status, StatusCode::OK, "{body}");
         body
     }
@@ -364,8 +366,7 @@ async fn ai_in_page_writing__trang_co_phan_bi_gioi_han() {
 #[tokio::test]
 async fn ai_in_page_writing__mo_hinh_qua_thoi_gian_cho() {
     support::with_database(|db| async move {
-        let f =
-            Fixture::with_provider(db, Arc::new(SlowProvider), Duration::from_millis(50)).await;
+        let f = Fixture::with_provider(db, Arc::new(SlowProvider), Duration::from_millis(50)).await;
         let before = f.blocks(&f.editor).await;
 
         let (status, body) = f
@@ -379,7 +380,10 @@ async fn ai_in_page_writing__mo_hinh_qua_thoi_gian_cho() {
         assert_eq!(status, StatusCode::GATEWAY_TIMEOUT, "{body}");
         let message = body["error"].as_str().unwrap();
         assert!(message.contains("không trả lời"), "{message}");
-        assert!(message.contains("nội dung trang không thay đổi"), "{message}");
+        assert!(
+            message.contains("nội dung trang không thay đổi"),
+            "{message}"
+        );
         // Nội dung trang không đổi.
         assert_eq!(f.blocks(&f.editor).await, before);
     })
@@ -394,12 +398,13 @@ async fn ai_in_page_writing__mo_hinh_qua_thoi_gian_cho() {
 async fn the_placeholder_vault_never_reaches_postgres() {
     support::with_database(|db| async move {
         let f = Fixture::fake(db.clone()).await;
-        let block: i64 =
-            sqlx::query_scalar("INSERT INTO page_blocks(page_id,content) VALUES (1,$1) RETURNING id")
-                .bind("Liên hệ Nguyễn Văn An qua số 0912345678. Gấp.")
-                .fetch_one(&db)
-                .await
-                .unwrap();
+        let block: i64 = sqlx::query_scalar(
+            "INSERT INTO page_blocks(page_id,content) VALUES (1,$1) RETURNING id",
+        )
+        .bind("Liên hệ Nguyễn Văn An qua số 0912345678. Gấp.")
+        .fetch_one(&db)
+        .await
+        .unwrap();
         let body = f
             .suggest(
                 &f.editor,
@@ -421,7 +426,10 @@ async fn the_placeholder_vault_never_reaches_postgres() {
         .fetch_all(&db)
         .await
         .unwrap();
-        assert!(!columns.is_empty(), "không tìm thấy cột văn bản nào để quét");
+        assert!(
+            !columns.is_empty(),
+            "không tìm thấy cột văn bản nào để quét"
+        );
 
         for (table, column) in columns {
             let values: Vec<String> = sqlx::query_scalar(&format!(
@@ -434,8 +442,7 @@ async fn the_placeholder_vault_never_reaches_postgres() {
                 // Một bảng ánh xạ bị ghi xuống đĩa nhìn như "[SDT_1] -> 0912345678": chỗ
                 // giữ và giá trị gốc nằm cạnh nhau trong cùng một ô.
                 let has_placeholder = value.contains("[SDT_") || value.contains("[TEN_");
-                let has_secret =
-                    value.contains("0912345678") || value.contains("Nguyễn Văn An");
+                let has_secret = value.contains("0912345678") || value.contains("Nguyễn Văn An");
                 assert!(
                     !(has_placeholder && has_secret),
                     "bảng ánh xạ chỗ giữ đã bị ghi vào {table}.{column}: {value}"

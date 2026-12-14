@@ -50,7 +50,10 @@ async fn pages_block_editor__dinh_danh_ben_khi_di_chuyen() {
                 .map(|b| b["id"].as_i64().unwrap())
                 .collect()
         };
-        assert_eq!(top(&f.blocks(page, &owner).await), vec![first, toggle, third]);
+        assert_eq!(
+            top(&f.blocks(page, &owner).await),
+            vec![first, toggle, third]
+        );
 
         // Chuyển khối "Ba" lên ngay sau khối đầu.
         let moved = f
@@ -83,20 +86,36 @@ async fn pages_block_editor__thu_tu_on_dinh_khi_hai_nguoi_cung_chen() {
             .block(page, &owner, json!({"type": "paragraph", "content": "Đầu"}))
             .await;
         let last = f
-            .block(page, &owner, json!({"type": "paragraph", "content": "Cuối"}))
+            .block(
+                page,
+                &owner,
+                json!({"type": "paragraph", "content": "Cuối"}),
+            )
             .await;
 
         // Hai người cùng chèn vào đúng một vị trí: ngay sau khối đầu.
         let uri = format!("/api/pages/{page}/content");
         let (one, two) = tokio::join!(
-            f.post(&uri, &owner, json!({"type": "paragraph", "content": "A", "after": first})),
-            f.post(&uri, &other, json!({"type": "paragraph", "content": "B", "after": first})),
+            f.post(
+                &uri,
+                &owner,
+                json!({"type": "paragraph", "content": "A", "after": first})
+            ),
+            f.post(
+                &uri,
+                &other,
+                json!({"type": "paragraph", "content": "B", "after": first})
+            ),
         );
         assert_eq!(one.0, StatusCode::OK, "{:?}", one.1);
         assert_eq!(two.0, StatusCode::OK, "{:?}", two.1);
 
         let order = ids(&f.blocks(page, &owner).await);
-        assert_eq!(order.len(), 4, "cả hai khối đều tồn tại, không khối nào mất");
+        assert_eq!(
+            order.len(),
+            4,
+            "cả hai khối đều tồn tại, không khối nào mất"
+        );
         assert_eq!(order.first(), Some(&first));
         assert_eq!(order.last(), Some(&last));
         // Thứ tự giống nhau ở mọi máy: đọc lại nhiều lần, kể cả bởi người khác, vẫn thế.
@@ -134,7 +153,11 @@ async fn pages_block_editor__gap_va_mo_khoi_toggle() {
     support::with_database(|db| async move {
         let (f, owner, _, page) = setup(db).await;
         let toggle = f
-            .block(page, &owner, json!({"type": "toggle", "content": "Mục lớn"}))
+            .block(
+                page,
+                &owner,
+                json!({"type": "toggle", "content": "Mục lớn"}),
+            )
             .await;
         let mut children = Vec::new();
         for name in ["Con 1", "Con 2", "Con 3"] {
@@ -195,7 +218,10 @@ async fn pages_block_editor__doi_muc_nhan_manh_cua_callout() {
             )
             .await;
         assert_eq!(after["props"]["level"], "warning");
-        assert_ne!(after["props"]["background"], before["background"], "đổi màu nền");
+        assert_ne!(
+            after["props"]["background"], before["background"],
+            "đổi màu nền"
+        );
         assert_ne!(after["props"]["icon"], before["icon"], "đổi biểu tượng");
         assert_eq!(after["content"], text, "chữ bên trong giữ nguyên");
     })
@@ -207,7 +233,11 @@ async fn pages_block_editor__danh_dau_viec_can_lam() {
     support::with_database(|db| async move {
         let (f, owner, _, page) = setup(db).await;
         let block = f
-            .block(page, &owner, json!({"type": "todo", "content": "Nộp báo cáo"}))
+            .block(
+                page,
+                &owner,
+                json!({"type": "todo", "content": "Nộp báo cáo"}),
+            )
             .await;
         assert_eq!(f.blocks(page, &owner).await[0]["props"]["checked"], false);
         f.ok(
@@ -285,14 +315,18 @@ async fn pages_block_editor__xem_anh_khi_khong_co_quyen_xem_trang() {
         let attachment = uploaded.1["id"].as_str().unwrap().to_string();
         f.restrict(page, 1).await;
 
-        let (status, body) = f.get(&format!("/api/attachments/{attachment}"), &outsider).await;
+        let (status, body) = f
+            .get(&format!("/api/attachments/{attachment}"), &outsider)
+            .await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
         assert!(
             !body.to_string().contains("\u{1}"),
             "không trả về dữ liệu ảnh: {body}"
         );
         // Chủ trang vẫn mở được.
-        let (status, _) = f.get(&format!("/api/attachments/{attachment}"), &owner).await;
+        let (status, _) = f
+            .get(&format!("/api/attachments/{attachment}"), &owner)
+            .await;
         assert_eq!(status, StatusCode::OK);
     })
     .await;
@@ -304,7 +338,12 @@ async fn pages_block_editor__tep_qua_lon() {
         let (f, owner, _, page) = setup(db).await;
         // Giới hạn được báo trước, trước khi tải lên.
         let limits = f
-            .ok("GET", &format!("/api/pages/{page}/attachments/limits"), &owner, json!({}))
+            .ok(
+                "GET",
+                &format!("/api/pages/{page}/attachments/limits"),
+                &owner,
+                json!({}),
+            )
             .await;
         assert_eq!(limits["max_bytes"], MAX_ATTACHMENT_BYTES);
         assert!(limits["message"].as_str().unwrap().contains("25 MB"));

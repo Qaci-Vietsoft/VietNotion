@@ -1,17 +1,22 @@
 import { useCreateBlockNote } from "@blocknote/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { api, type PageRef } from "../api";
+import { api, type PageComment, type PageRef, type PageRole } from "../api";
 import { editorOptions } from "../editor/createEditor";
 import { blocksToDoc, docToBlocks, type ServerBlock } from "../editor/serialize";
 import type { VietNotionPartialBlock } from "../editor/schema";
 import { setDiagramPage } from "../editor/diagramRuntime";
-import { savePage } from "../pageSync";
+import { savePage, type IdMap } from "../pageSync";
 import { AssistantPanel } from "./AssistantPanel";
+import { CommentsPanel, type Anchor } from "./CommentsPanel";
+import { isOffline } from "../offline";
+import { usePresence } from "../presence";
+import { DatabaseView } from "./DatabaseView";
 import { EditorSurface } from "./EditorSurface";
 import { HistoryPanel } from "./HistoryPanel";
 import { ImportPanel } from "./ImportPanel";
 import { LinksPanel } from "./LinksPanel";
+import { SharePanel } from "./SharePanel";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -21,12 +26,33 @@ const AUTOSAVE_DELAY_MS = 900;
 export function PageEditor({
   page,
   title,
+  workspace,
+  workspaceName = "",
   pages,
   onOpen,
   onImported,
+  onRenamed,
+  isDatabase = false,
+  onCreatedChild,
+  focusComment = null,
+  focusBlock = null,
 }: {
+  /** Mở từ một thông báo: mở khung nhận xét và cuộn tới nhận xét này. */
+  focusComment?: number | null;
+  /** Khối cần cuộn tới sau khi mở trang (mở từ kết quả của Hỏi VietNotion). */
+  focusBlock?: number | null;
+  /** Trang là bảng dữ liệu: hiện bảng thay cho trình soạn thảo. */
+  isDatabase?: boolean;
+  /** Vừa tạo một trang con (ví dụ bảng dữ liệu): cây trang đọc lại rồi mở trang đó. */
+  onCreatedChild?: (page: number) => void;
   page: number;
   title: string;
+  /** Cần để liệt kê thành viên không gian khi chia sẻ trang. */
+  workspace: number;
+  /** Hiện ở đường dẫn trên thanh trên cùng. */
+  workspaceName?: string;
+  /** Đổi tên xong thì cây trang bên trái phải đọc lại. */
+  onRenamed?: () => void;
   /** Mọi trang trong không gian, để chọn đích khi thêm liên kết. */
   pages: PageRef[];
   onOpen: (page: number) => void;
@@ -34,15 +60,51 @@ export function PageEditor({
   onImported?: () => void;
 }) {
   const saved = useRef<ServerBlock[]>([]);
+  // Id BlockNote → id máy chủ của khối gõ trong phiên, để lần lưu sau sửa đúng khối đó.
+  const knownIds = useRef<IdMap>(new Map());
   const timer = useRef<number | undefined>(undefined);
   const [state, setState] = useState<SaveState>("idle");
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [history, setHistory] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [importing, setImporting] = useState(false);
   const [assistant, setAssistant] = useState(false);
   const [lastEdit, setLastEdit] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [menu, setMenu] = useState(false);
+  const [commenting, setCommenting] = useState(focusComment !== null);
+  const [openComments, setOpenComments] = useState<PageComment[]>([]);
+  const viewers = usePresence(page);
+  const [flash, setFlash] = useState<number | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [draftTitle, setDraftTitle] = useState(title);
+  // Tiêu đề theo máy chủ: trang không nằm trong cây (như hàng của bảng dữ liệu) vẫn hiện đúng tên.
+  const [savedTitle, setSavedTitle] = useState(title);
+  const titleRef = useRef<HTMLTextAreaElement>(null);
+  // Vai trò của người đang xem trên trang. Chưa biết thì coi như chỉ xem: thà chậm cho sửa một
+  // nhịp còn hơn gửi một lần lưu mà máy chủ sẽ từ chối.
+  const [role, setRole] = useState<PageRole | null>(null);
+  // Ngoại tuyến thì không sửa: không có máy chủ nhận, gõ vào chỉ để mất (xem `offline.ts`).
+  const [offline, setOffline] = useState(isOffline());
+  useEffect(() => {
+    const down = () => setOffline(true);
+    const up = () => setOffline(false);
+    window.addEventListener("vn-offline", down);
+    window.addEventListener("vn-online", up);
+    return () => {
+      window.removeEventListener("vn-offline", down);
+      window.removeEventListener("vn-online", up);
+    };
+  }, []);
+  const canEdit = !offline && (role === "editor" || role === "owner");
+  const canManage = role === "owner";
+  const canEditRef = useRef(false);
+  canEditRef.current = canEdit;
+  // Bật trong lúc chính app thay nội dung khung soạn thảo (nạp trang, nạp lại). BlockNote báo
+  // `onChange` cho cả những lần đó; không chặn thì app tưởng người dùng vừa sửa và tự lưu — kể
+  // cả khi người đó chỉ có quyền xem, và màn hình hiện "Không đủ quyền" dù họ chưa bấm gì.
+  const applying = useRef(false);
 
   // Tải ảnh lên kho tệp của trang. Khối ảnh của BlockNote nhận lại chính tham chiếu đó, nên nội
   // dung trang vẫn chỉ giữ tham chiếu — máy chủ từ chối `data:`.
@@ -60,13 +122,19 @@ export function PageEditor({
   const reloadBlocks = useCallback(async () => {
     const blocks = await api.blocks(page);
     saved.current = blocks;
-    editor.replaceBlocks(editor.document, blocksToDoc(blocks) as VietNotionPartialBlock[]);
+    applying.current = true;
+    try {
+      editor.replaceBlocks(editor.document, blocksToDoc(blocks) as VietNotionPartialBlock[]);
+    } finally {
+      applying.current = false;
+    }
   }, [editor, page]);
 
   const flush = useCallback(async () => {
+    if (!canEditRef.current) return;
     setState("saving");
     try {
-      saved.current = await savePage(page, saved.current, docToBlocks(editor.document));
+      saved.current = await savePage(page, saved.current, docToBlocks(editor.document), knownIds.current);
       setState("saved");
       setError(null);
     } catch (reason) {
@@ -85,29 +153,52 @@ export function PageEditor({
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    api
-      .blocks(page)
-      .then((blocks) => {
+    setRole(null);
+    Promise.all([api.page(page), api.blocks(page)])
+      .then(([info, blocks]) => {
         if (cancelled) return;
+        setRole(info.role);
+        api
+          .comments(page)
+          .then((list) => !cancelled && setOpenComments(list))
+          .catch(() => undefined);
+        setSavedTitle(info.title);
+        setDraftTitle(info.title);
         saved.current = blocks;
-        editor.replaceBlocks(
-          editor.document,
-          blocksToDoc(blocks) as VietNotionPartialBlock[],
-        );
+        applying.current = true;
+        try {
+          editor.replaceBlocks(
+            editor.document,
+            blocksToDoc(blocks) as VietNotionPartialBlock[],
+          );
+        } finally {
+          applying.current = false;
+        }
         setState("idle");
         setError(null);
+        if (focusBlock !== null) {
+          // Đợi trình soạn thảo vẽ xong khối rồi mới cuộn và nháy nền đoạn được tìm thấy.
+          // Nháy bằng quy tắc CSS theo id khối, không gắn class vào DOM: ProseMirror xoá ngay mọi
+          // class lạ trên phần nó quản.
+          window.setTimeout(() => {
+            document.querySelector(`.vn-editor [data-id="${focusBlock}"]`)?.scrollIntoView?.({ block: "center" });
+            setFlash(focusBlock);
+            window.setTimeout(() => setFlash(null), 2600);
+          }, 80);
+        }
       })
       .catch((reason: Error) => !cancelled && setError(reason.message))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [editor, page]);
+  }, [editor, page, focusBlock]);
 
   // Tự lưu sau khi người dùng ngừng gõ. Không lưu trong lúc bộ gõ đang ghép chữ: lưu giữa lúc
   // ghép chữ sẽ vẽ lại khối đang soạn và làm mất âm tiết.
   useEffect(() => {
     const unsubscribe = editor.onChange(() => {
+      if (applying.current || !canEditRef.current) return;
       if (editor.prosemirrorView?.composing) return;
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => void flush(), AUTOSAVE_DELAY_MS);
@@ -117,6 +208,86 @@ export function PageEditor({
       window.clearTimeout(timer.current);
     };
   }, [editor, flush]);
+
+  useEffect(() => {
+    setDraftTitle(title);
+    setSavedTitle(title);
+  }, [title]);
+
+  // Giãn ô tiêu đề theo nội dung (kể cả khi khung chat mở làm cột trang hẹp lại).
+  useEffect(() => {
+    const box = titleRef.current;
+    if (!box) return;
+    const fit = () => {
+      box.style.height = "auto";
+      box.style.height = `${box.scrollHeight}px`;
+    };
+    fit();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
+    observer?.observe(box);
+    return () => observer?.disconnect();
+  }, [draftTitle]);
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = (event: Event) => {
+      if (event instanceof KeyboardEvent ? event.key === "Escape" : !menuRef.current?.contains(event.target as Node)) {
+        setMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [menu]);
+
+  /** Lưu tiêu đề khi rời ô tiêu đề hoặc bấm Enter; rỗng thì trả về tên cũ. */
+  function commitTitle() {
+    const next = draftTitle.trim();
+    if (!canEdit || next === savedTitle || next === "") {
+      setDraftTitle(savedTitle);
+      return;
+    }
+    api
+      .renamePage(page, next)
+      .then(() => {
+        setSavedTitle(next);
+        onRenamed?.();
+      })
+      .catch((reason: Error) => {
+        setDraftTitle(savedTitle);
+        setError(reason.message);
+      });
+  }
+
+  /** Khối đang đặt con trỏ, quy về id máy chủ — để nhận xét neo đúng đoạn. */
+  const currentAnchor = useCallback((): Anchor => {
+    try {
+      const block = editor.getTextCursorPosition().block;
+      const id = /^\d+$/.test(block.id) ? Number(block.id) : (knownIds.current.get(block.id) ?? null);
+      const text = saved.current.find((item) => item.id === id)?.content ?? "";
+      return { id: text ? id : null, text };
+    } catch {
+      return { id: null, text: "" };
+    }
+  }, [editor]);
+
+  /** Mục trong menu "⋯": đóng menu rồi mới làm việc. */
+  const item = (icon: string, label: string, run: () => void) => (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={() => {
+        setMenu(false);
+        run();
+      }}
+    >
+      <span className="vn-nav-icon">{icon}</span>
+      {label}
+    </button>
+  );
 
   async function download(format: "markdown" | "html" | "pdf") {
     try {
@@ -147,87 +318,177 @@ export function PageEditor({
 
   return (
     <section className="vn-page">
-      <header className="vn-page-head">
-        <h1>{title}</h1>
-        <div className="vn-page-tools">
-          <span className="vn-save-state" data-state={state}>
-            {state === "saving"
-              ? "Đang lưu…"
-              : state === "saved"
-                ? "Đã lưu"
-                : state === "error"
-                  ? "Lỗi lưu"
-                  : loading
-                    ? "Đang mở…"
-                    : "Sẵn sàng"}
-          </span>
-          <button type="button" onClick={() => void flush()}>
-            Lưu ngay
-          </button>
-          <button type="button" onClick={() => void download("markdown")}>
-            Xuất Markdown
-          </button>
-          <button type="button" onClick={() => void download("html")}>
-            Xuất HTML
-          </button>
-          <button type="button" onClick={() => void download("pdf")}>
-            Xuất PDF
-          </button>
-          <button type="button" onClick={() => setAssistant(true)}>
-            Trợ lý AI
-          </button>
-          {lastEdit !== null ? (
-            <button
-              type="button"
-              onClick={() => {
-                api
-                  .undoAiEdit(page, lastEdit)
-                  .then((result) => {
-                    setLastEdit(null);
-                    setNote(`Đã bỏ ${result.removed_block_ids.length} khối do AI chèn.`);
-                    return reloadBlocks();
-                  })
-                  .catch((reason: Error) => setError(reason.message));
-              }}
-            >
-              Hoàn tác gợi ý
-            </button>
+      <div className="vn-topbar">
+        <div className="vn-crumb">
+          {workspaceName ? (
+            <>
+              <span>{workspaceName}</span>
+              <span aria-hidden="true">/</span>
+            </>
           ) : null}
-          <button type="button" onClick={() => setImporting(true)}>
-            Nhập tệp
-          </button>
-          <button type="button" onClick={() => setHistory(true)}>
-            Lịch sử
-          </button>
+          <strong>{draftTitle || title}</strong>
+        </div>
+        <span className="vn-save-state" data-state={state}>
+          {state === "saving"
+            ? "Đang lưu…"
+            : state === "saved"
+              ? "Đã lưu"
+              : state === "error"
+                ? "Lỗi lưu"
+                : loading
+                  ? "Đang mở…"
+                  : role === "viewer"
+                    ? "Chỉ xem"
+                    : role === "commenter"
+                      ? "Chỉ nhận xét"
+                      : ""}
+        </span>
+        {viewers.length ? (
+          <span className="vn-presence" aria-label={`Đang xem: ${viewers.map((v) => v.name).join(", ")}`}>
+            {viewers.slice(0, 4).map((viewer) => (
+              <span key={viewer.user_id} className="vn-avatar" title={`${viewer.name} đang xem`}>
+                {viewer.name.slice(0, 1).toUpperCase()}
+              </span>
+            ))}
+            {viewers.length > 4 ? <span className="vn-hint">+{viewers.length - 4}</span> : null}
+          </span>
+        ) : null}
+        {role !== null ? (
           <button
             type="button"
-            title="Biến cả cây trang này thành mẫu, dùng lại được ở “Từ mẫu”"
-            onClick={() => {
-              api
-                .markTemplate(page, true)
-                .then((result) =>
-                  setNote(`Đã đánh dấu ${result.marked} trang làm mẫu.`),
-                )
-                .catch((reason: Error) => setError(reason.message));
-            }}
+            aria-pressed={commenting}
+            title="Nhận xét"
+            onClick={() => setCommenting((open) => !open)}
           >
-            Đánh dấu làm mẫu
+            💬{openComments.length ? ` ${openComments.length}` : ""}
           </button>
+        ) : null}
+        {canManage ? (
+          <button type="button" className="vn-share-button" onClick={() => setSharing(true)}>
+            Chia sẻ
+          </button>
+        ) : null}
+        <button type="button" title="Lịch sử phiên bản" aria-label="Lịch sử" onClick={() => setHistory(true)}>
+          ◷
+        </button>
+        <div className="vn-menu-anchor" ref={menuRef}>
+          <button
+            type="button"
+            aria-label="Thêm thao tác"
+            aria-haspopup="menu"
+            aria-expanded={menu}
+            onClick={() => setMenu((open) => !open)}
+          >
+            ⋯
+          </button>
+          {menu ? (
+            <div className="vn-menu" role="menu">
+              {canEdit ? item("✦", "Trợ lý AI: viết, tóm tắt, dịch", () => setAssistant(true)) : null}
+              {canEdit && lastEdit !== null
+                ? item("↶", "Hoàn tác gợi ý", () => {
+                    api
+                      .undoAiEdit(page, lastEdit)
+                      .then((result) => {
+                        setLastEdit(null);
+                        setNote(`Đã bỏ ${result.removed_block_ids.length} khối do AI chèn.`);
+                        return reloadBlocks();
+                      })
+                      .catch((reason: Error) => setError(reason.message));
+                  })
+                : null}
+              {canEdit ? item("⇪", "Nhập tệp", () => setImporting(true)) : null}
+              {canEdit
+                ? item("▤", "Tạo bảng dữ liệu con", () => {
+                    api
+                      .createChild(page, "Bảng dữ liệu không tên")
+                      .then(async (child) => {
+                        await api.createDatabase(child.id, [
+                          { name: "Trạng thái", kind: "select" },
+                          { name: "Người phụ trách", kind: "text" },
+                          { name: "Hạn", kind: "date" },
+                        ]);
+                        onCreatedChild?.(child.id);
+                      })
+                      .catch((reason: Error) => setError(reason.message));
+                  })
+                : null}
+              {item("◷", "Lịch sử", () => setHistory(true))}
+              {canEdit
+                ? item("▦", "Đánh dấu làm mẫu", () => {
+                    api
+                      .markTemplate(page, true)
+                      .then((result) => setNote(`Đã đánh dấu ${result.marked} trang làm mẫu.`))
+                      .catch((reason: Error) => setError(reason.message));
+                  })
+                : null}
+              {canEdit ? item("✓", "Lưu ngay", () => void flush()) : null}
+              <hr />
+              {item("⤓", "Xuất Markdown", () => void download("markdown"))}
+              {item("⤓", "Xuất HTML", () => void download("html"))}
+              {item("⤓", "Xuất PDF", () => void download("pdf"))}
+            </div>
+          ) : null}
         </div>
-      </header>
-      {error ? <p className="vn-error">{error}</p> : null}
-      {note ? (
-        <p className="vn-notice" role="status">
-          <span>{note}</span>
-          <button type="button" onClick={() => setNote(null)}>
-            Đóng
-          </button>
-        </p>
-      ) : null}
-      <div className="vn-editor-shell">
-        <EditorSurface editor={editor} className="vn-editor" />
       </div>
-      <LinksPanel page={page} pages={pages} onOpen={onOpen} />
+      <div className="vn-note">
+        <h1 className="vn-note-title">
+          {/* Ô nhiều dòng tự giãn: tên dài xuống dòng như Notion thay vì bị cắt; Enter vẫn là xong. */}
+          <textarea
+            ref={titleRef}
+            className="vn-title-input"
+            aria-label="Tiêu đề trang"
+            rows={1}
+            value={draftTitle}
+            readOnly={!canEdit}
+            placeholder="Không tên"
+            onChange={(event) => setDraftTitle(event.target.value.replace(/\n/g, " "))}
+            onBlur={commitTitle}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                (event.target as HTMLTextAreaElement).blur();
+              }
+            }}
+          />
+        </h1>
+        {role !== null && !canEdit ? (
+          <p className="vn-readonly-note">
+            {offline && (role === "editor" || role === "owner")
+              ? "Đang mất kết nối nên tạm khoá sửa trang này."
+              : role === "commenter"
+                ? "Bạn có quyền nhận xét trên trang này."
+                : "Bạn chỉ có quyền xem trang này."}
+          </p>
+        ) : null}
+        {error ? <p className="vn-error vn-readonly-note">{error}</p> : null}
+        {note ? (
+          <p className="vn-notice vn-readonly-note" role="status">
+            <span>{note}</span>{" "}
+            <button type="button" onClick={() => setNote(null)}>
+              Đóng
+            </button>
+          </p>
+        ) : null}
+      <div className="vn-editor-shell">
+        {isDatabase ? null : <EditorSurface editor={editor} className="vn-editor" editable={canEdit} />}
+      </div>
+      {isDatabase ? <DatabaseView table={page} canEdit={canEdit} onOpen={onOpen} /> : null}
+      {/* Tô nền các đoạn đang có nhận xét mở — bằng CSS sinh từ danh sách, không sửa DOM của
+          trình soạn thảo (ProseMirror ghi đè thay đổi nó không biết). */}
+      <style>
+        {openComments
+          .filter((comment) => comment.block_id !== null)
+          .map(
+            (comment) =>
+              `.vn-editor [data-id="${comment.block_id}"] > .bn-block > .bn-block-content { background: var(--vn-tint-yellow); border-radius: 4px; }`,
+          )
+          .join("\n")}
+        {flash !== null
+          ? `\n.vn-editor [data-id="${flash}"] > .bn-block > .bn-block-content { animation: vn-flash 2.4s ease-out; border-radius: 4px; }`
+          : ""}
+      </style>
+      <LinksPanel page={page} pages={pages} onOpen={onOpen} canEdit={canEdit} />
+      </div>
       {assistant ? (
         <AssistantPanel
           page={page}
@@ -252,9 +513,28 @@ export function PageEditor({
           }}
         />
       ) : null}
+      {commenting && role !== null ? (
+        <CommentsPanel
+          page={page}
+          canComment={role !== "viewer"}
+          currentAnchor={currentAnchor}
+          focus={focusComment}
+          onClose={() => setCommenting(false)}
+          onChanged={setOpenComments}
+        />
+      ) : null}
+      {sharing ? (
+        <SharePanel
+          page={page}
+          workspace={workspace}
+          onClose={() => setSharing(false)}
+          onChanged={(message) => setNote(message)}
+        />
+      ) : null}
       {history ? (
         <HistoryPanel
           page={page}
+          canRestore={canEdit}
           onClose={() => setHistory(false)}
           onRestored={(message) => {
             setHistory(false);

@@ -90,22 +90,8 @@ async fn collaboration_version_history__nhieu_nguoi_cung_sua_trong_mot_dot() {
         let mine = blocks(&["Chủ viết"]);
         let theirs = blocks(&["Chủ viết", "Biên tập thêm"]);
         let (first, second) = tokio::join!(
-            record_edit(
-                &fixture.db,
-                PAGE,
-                OWNER as i64,
-                &mine,
-                0,
-                IDLE_SECS
-            ),
-            record_edit(
-                &fixture.db,
-                PAGE,
-                EDITOR as i64,
-                &theirs,
-                0,
-                IDLE_SECS
-            ),
+            record_edit(&fixture.db, PAGE, OWNER as i64, &mine, 0, IDLE_SECS),
+            record_edit(&fixture.db, PAGE, EDITOR as i64, &theirs, 0, IDLE_SECS),
         );
         assert_eq!(
             first.unwrap(),
@@ -131,7 +117,9 @@ async fn collaboration_version_history__so_hai_phien_ban() {
         let fixture = Fixture::new(db).await;
         // Phiên bản "hôm qua".
         let yesterday = edit_at(&fixture.db, OWNER, -86_400, &["A", "B", "C"]).await;
-        close_idle_sessions(&fixture.db, PAGE, 0, IDLE_SECS).await.unwrap();
+        close_idle_sessions(&fixture.db, PAGE, 0, IDLE_SECS)
+            .await
+            .unwrap();
         // Phiên bản hiện tại: đổi chỗ A/B, sửa C, thêm E.
         let current = edit_at(&fixture.db, OWNER, 0, &["B", "A", "C sửa", "E"]).await;
         assert_ne!(yesterday, current);
@@ -142,8 +130,9 @@ async fn collaboration_version_history__so_hai_phien_ban() {
             vec!["added", "modified", "moved", "moved"],
             "{forward:?}"
         );
-        assert!(forward.iter().any(|change| change["kind"] == "added"
-            && change["content"] == "E"));
+        assert!(forward
+            .iter()
+            .any(|change| change["kind"] == "added" && change["content"] == "E"));
         assert!(forward.iter().any(|change| change["kind"] == "modified"
             && change["before"] == "C"
             && change["after"] == "C sửa"));
@@ -155,8 +144,9 @@ async fn collaboration_version_history__so_hai_phien_ban() {
             vec!["modified", "moved", "moved", "removed"],
             "{backward:?}"
         );
-        assert!(backward.iter().any(|change| change["kind"] == "removed"
-            && change["content"] == "E"));
+        assert!(backward
+            .iter()
+            .any(|change| change["kind"] == "removed" && change["content"] == "E"));
     })
     .await;
 }
@@ -166,7 +156,9 @@ async fn collaboration_version_history__chi_chuyen_cho_khoi() {
     with_database(|db| async move {
         let fixture = Fixture::new(db).await;
         let before = edit_at(&fixture.db, OWNER, -86_400, &["một", "hai", "ba"]).await;
-        close_idle_sessions(&fixture.db, PAGE, 0, IDLE_SECS).await.unwrap();
+        close_idle_sessions(&fixture.db, PAGE, 0, IDLE_SECS)
+            .await
+            .unwrap();
         // Chỉ đổi chỗ hai khối đầu, nội dung không đổi.
         let after = edit_at(&fixture.db, OWNER, 0, &["hai", "một", "ba"]).await;
 

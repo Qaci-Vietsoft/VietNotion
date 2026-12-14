@@ -17,14 +17,18 @@ import { SlashMenu } from "./SlashMenu";
 export function EditorSurface({
   editor,
   className,
+  editable = true,
 }: {
   editor: VietNotionEditor;
   className?: string;
+  /** Tắt khi người xem chỉ có quyền xem hoặc nhận xét: máy chủ sẽ từ chối mọi lần lưu. */
+  editable?: boolean;
 }) {
   return (
     <BlockNoteView
       editor={editor}
       className={className}
+      editable={editable}
       // Danh sách lệnh sẵn có bị tắt để thay bằng danh sách của VietNotion: nhãn tiếng Việt và
       // lọc được khi gõ không dấu.
       slashMenu={false}

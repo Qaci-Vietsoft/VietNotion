@@ -8,7 +8,10 @@ const COMBINING_VIETNAMESE_MARKS: [char; 8] = [
 
 fn is_combining_or_invisible_mark(c: char) -> bool {
     COMBINING_VIETNAMESE_MARKS.contains(&c)
-        || matches!(c, '\u{200B}' | '\u{200C}' | '\u{200D}' | '\u{FEFF}' | '\u{00AD}')
+        || matches!(
+            c,
+            '\u{200B}' | '\u{200C}' | '\u{200D}' | '\u{FEFF}' | '\u{00AD}'
+        )
 }
 
 /// Gấp một ký tự gốc về dạng đối chiếu: bỏ dấu, `đ`/`Đ` thành `d`, chữ thường.

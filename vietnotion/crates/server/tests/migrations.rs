@@ -60,7 +60,10 @@ fn every_migration_can_be_reverted() {
     }
     ups.sort();
     downs.sort();
-    assert!(!ups.is_empty(), "không tìm thấy di trú nào trong {MIGRATIONS_DIR}");
+    assert!(
+        !ups.is_empty(),
+        "không tìm thấy di trú nào trong {MIGRATIONS_DIR}"
+    );
     assert_eq!(ups, downs, "mỗi di trú đi lên phải có một di trú đi xuống");
     assert_eq!(
         ups.len(),

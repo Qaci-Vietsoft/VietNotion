@@ -18,6 +18,12 @@ pub enum Task {
     Summarize,
     /// Dịch phần được chọn sang `target_language`, giữ nguyên cấu trúc khối.
     Translate { target_language: String },
+    /// Trả lời câu hỏi chỉ dựa trên các nguồn đi kèm, ghi số nguồn đã dùng.
+    ///
+    /// Cố ý không mang câu hỏi trong biến thể: câu hỏi của người dùng cũng có thể chứa định
+    /// danh, nên nó nằm **trong** văn bản bị che (dòng đầu `Câu hỏi: …`), không đi vòng qua lớp
+    /// che bằng một trường riêng.
+    Answer,
 }
 
 impl Task {
@@ -27,6 +33,7 @@ impl Task {
             Task::Write => "write",
             Task::Summarize => "summarize",
             Task::Translate { .. } => "translate",
+            Task::Answer => "answer",
         }
     }
 }

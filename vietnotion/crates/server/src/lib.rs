@@ -1,5 +1,6 @@
 use std::{sync::Arc, time::Duration};
 
+mod assistant;
 pub mod auth;
 pub mod collab;
 mod data;
@@ -143,6 +144,7 @@ pub fn app(state: AppState) -> Router {
         .route("/api/auth/me", get(auth::current))
         .route("/api/auth/logout", post(auth::logout))
         .merge(data::router())
+        .merge(assistant::router())
         .merge(writing::router())
         .merge(search_data::router())
         .merge(pages::router())

@@ -124,14 +124,31 @@ pub(super) async fn list(
     let user = state.user(&headers).await?;
     let pool = state.pool()?;
     let items: Vec<Value> = sqlx::query_scalar(
-        "SELECT jsonb_build_object('id', id, 'page_id', page_id, 'comment_id', comment_id,
-                                   'link', link, 'created_at', created_at)
-         FROM notifications WHERE recipient_id = $1 ORDER BY id",
+        "SELECT jsonb_build_object('id', n.id, 'page_id', n.page_id, 'comment_id', n.comment_id,
+                                   'link', n.link, 'created_at', n.created_at,
+                                   'read', n.read_at IS NOT NULL,
+                                   'page_title', p.title,
+                                   'author', regexp_replace(u.subject, '^dev:', ''),
+                                   'excerpt', left(c.content, 140))
+         FROM notifications n
+         JOIN pages p ON p.id = n.page_id
+         LEFT JOIN page_comments c ON c.id = n.comment_id
+         LEFT JOIN users u ON u.id = c.author_id
+         WHERE n.recipient_id = $1
+           -- Mất quyền xem trang thì thông báo cũ cũng không còn hiện tên trang hay đoạn trích.
+           AND effective_role(n.page_id, $1) IS NOT NULL
+         ORDER BY n.id DESC",
     )
     .bind(user)
     .fetch_all(pool)
     .await?;
-    Ok(Json(json!({"count": items.len(), "notifications": items})))
+    let unread = items
+        .iter()
+        .filter(|item| item["read"] == json!(false))
+        .count();
+    Ok(Json(
+        json!({"count": items.len(), "unread": unread, "notifications": items}),
+    ))
 }
 
 /// `GET /api/notifications/:notification` — mở thông báo: trả về trang và nhận xét cần cuộn tới.
@@ -152,6 +169,11 @@ pub(super) async fn open(
     .await?;
     let (page, comment, link) = row.ok_or(ApiError::NotFound)?;
     authorize(&mut tx, page, user, PageRole::Viewer).await?;
+    // Mở thông báo là đã đọc nó.
+    sqlx::query("UPDATE notifications SET read_at = now() WHERE id = $1 AND read_at IS NULL")
+        .bind(notification)
+        .execute(&mut *tx)
+        .await?;
     let anchor: Option<i32> = match comment {
         Some(comment) => sqlx::query_scalar(
             "SELECT 1 FROM page_comments WHERE id = $1 AND page_id = $2 AND anchor_start IS NOT NULL",

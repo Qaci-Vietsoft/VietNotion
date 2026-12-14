@@ -463,11 +463,7 @@ mod tests {
     #[test]
     fn reordering_keeps_block_identity() {
         let previous = blocks(&[("a", "một"), ("b", "hai"), ("c", "ba")]);
-        let assigned = assign_keys(
-            &previous,
-            &["hai".into(), "một".into(), "ba".into()],
-            "v2",
-        );
+        let assigned = assign_keys(&previous, &["hai".into(), "một".into(), "ba".into()], "v2");
         assert_eq!(
             assigned.iter().map(|b| b.key.as_str()).collect::<Vec<_>>(),
             vec!["b", "a", "c"]

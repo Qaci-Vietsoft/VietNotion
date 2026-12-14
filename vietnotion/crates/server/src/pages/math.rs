@@ -53,9 +53,7 @@ pub fn validate(latex: &str) -> Result<(), String> {
         }
         match current {
             '{' => braces.push('{'),
-            '}' if braces.pop() != Some('{') => {
-                return Err("Dấu } không có { tương ứng".into())
-            }
+            '}' if braces.pop() != Some('{') => return Err("Dấu } không có { tương ứng".into()),
             _ => {}
         }
         index += 1;

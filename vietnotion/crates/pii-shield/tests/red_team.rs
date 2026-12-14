@@ -1,8 +1,8 @@
 #![allow(non_snake_case)]
 
 use pii_shield::{Match, PiiShield, ShieldError, ShieldSession, UncertainRecognizer};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[test]
 fn red_team_zero_width_obfuscation_inside_cccd_and_phone() {

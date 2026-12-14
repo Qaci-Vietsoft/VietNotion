@@ -131,23 +131,29 @@ mod tests {
 
     #[tokio::test]
     async fn a_renderer_returns_what_the_command_prints() {
-        let renderer =
-            Renderer::from_command("/bin/cat", Duration::from_millis(2_000)).unwrap();
-        let out = renderer.render("@startuml\nAlice -> Bob\n@enduml").await.unwrap();
+        let renderer = Renderer::from_command("/bin/cat", Duration::from_millis(2_000)).unwrap();
+        let out = renderer
+            .render("@startuml\nAlice -> Bob\n@enduml")
+            .await
+            .unwrap();
         assert!(out.contains("Alice -> Bob"));
     }
 
     #[tokio::test]
     async fn a_command_that_fails_reports_its_error_output() {
-        let renderer =
-            Renderer::from_command("/bin/sh -c exit_1_with_message", Duration::from_millis(2_000))
-                .unwrap();
+        let renderer = Renderer::from_command(
+            "/bin/sh -c exit_1_with_message",
+            Duration::from_millis(2_000),
+        )
+        .unwrap();
         let error = renderer.render("@startuml\n@enduml").await.unwrap_err();
         assert!(matches!(error, RenderError::Failed(_)), "{error:?}");
     }
 
     #[test]
     fn an_unconfigured_renderer_says_so_in_vietnamese() {
-        assert!(RenderError::NotConfigured.message().contains("chưa cấu hình"));
+        assert!(RenderError::NotConfigured
+            .message()
+            .contains("chưa cấu hình"));
     }
 }

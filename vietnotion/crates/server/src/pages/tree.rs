@@ -72,6 +72,32 @@ pub(crate) async fn create_child(
     ))
 }
 
+/// Đổi tên trang. Cần quyền sửa, như mọi thay đổi nội dung trang khác.
+///
+/// Có đường này thì giao diện tạo được ngay một trang "Không tên" rồi cho sửa tiêu đề ngay trên
+/// trang, thay cho hộp hỏi tên của trình duyệt.
+pub(crate) async fn rename(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(ids): Path<Ids>,
+    body: Bytes,
+) -> Result<Json<Value>, ApiError> {
+    let mut ctx = Ctx::begin(&state, &headers).await?;
+    let page = ctx.open(ids.page()?, PageRole::Editor, Trash::Live).await?;
+    let input: NewPage = decode(&body)?;
+    let title = input.title.trim();
+    if title.is_empty() || title.len() > 512 {
+        return Err(ApiError::InvalidInput);
+    }
+    sqlx::query("UPDATE pages SET title = $2, updated_at = now() WHERE id = $1")
+        .bind(page.id)
+        .bind(title)
+        .execute(ctx.db())
+        .await?;
+    ctx.commit().await?;
+    Ok(Json(json!({"id": page.id, "title": title})))
+}
+
 /// Cả cây con trong một lần gọi, đã lọc theo quyền xem và bỏ trang trong thùng rác.
 pub(crate) async fn subtree(
     State(state): State<AppState>,
@@ -89,9 +115,14 @@ pub(crate) async fn subtree(
             SELECT p.id, p.parent_id, p.title, t.depth + 1 FROM pages p
             JOIN tree t ON p.parent_id = t.id
             WHERE p.deleted_at IS NULL AND effective_role(p.id, $2) IS NOT NULL
+              -- Hàng của bảng dữ liệu cũng là trang con, nhưng không hiện trong cây (như Notion):
+              -- bảng 500 hàng không được thả 500 trang vào thanh bên. Hàng mở từ chính bảng.
+              AND NOT EXISTS (SELECT 1 FROM db_rows r WHERE r.page_id = p.id)
          )
          SELECT jsonb_build_object('id', id, 'parent_id', parent_id, 'title', title,
-                                   'depth', depth)
+                                   'depth', depth,
+                                   'role', effective_role(id, $2),
+                                   'is_database', EXISTS (SELECT 1 FROM db_tables d WHERE d.page_id = tree.id))
          FROM tree ORDER BY depth, id",
     )
     .bind(page.id)

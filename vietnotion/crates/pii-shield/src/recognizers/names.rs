@@ -7,41 +7,40 @@ use std::sync::OnceLock;
 /// Danh sách họ phổ biến ở Việt Nam (đã bỏ dấu và viết thường).
 const SURNAMES: &[&str] = &[
     "nguyen", "tran", "le", "pham", "hoang", "huynh", "phan", "vu", "vo", "dang", "bui", "do",
-    "ho", "ngo", "duong", "ly", "dao", "doan", "vuong", "trinh", "dinh", "lam", "mai", "ta",
-    "cao", "ha", "luu", "chu", "tang", "truong", "quach", "tong", "thai", "khong", "la", "to",
-    "phung", "chau", "ton", "mac", "kieu", "trieu", "van", "luong", "nghiem", "mach", "thach",
+    "ho", "ngo", "duong", "ly", "dao", "doan", "vuong", "trinh", "dinh", "lam", "mai", "ta", "cao",
+    "ha", "luu", "chu", "tang", "truong", "quach", "tong", "thai", "khong", "la", "to", "phung",
+    "chau", "ton", "mac", "kieu", "trieu", "van", "luong", "nghiem", "mach", "thach",
 ];
 
 /// Danh sách tên đệm phổ biến (đã bỏ dấu và viết thường).
 const MIDDLE_NAMES: &[&str] = &[
-    "van", "thi", "minh", "hoang", "gia", "duc", "huu", "quang", "thanh", "ngoc", "thu",
-    "phuong", "anh", "bao", "cong", "dinh", "hai", "hong", "huy", "khanh", "kim", "manh", "my",
-    "nhat", "phuc", "quoc", "son", "thao", "thien", "tien", "trong", "trung", "tuan", "tung",
-    "xuan", "yen", "tan", "thai", "thang", "tri", "viet", "vinh", "hoai", "khac", "ngoc",
-    "nhu", "phu", "si", "tuyet", "uy", "vu", "ba", "bich", "cat", "chi", "chau", "diep", "doan",
-    "duy", "ha", "han", "hien", "hieu", "hoa", "hung", "huong", "khang", "khoa", "khoi", "kien",
-    "lan", "linh", "loan", "long", "mai", "nam", "nga", "ngan", "nghia", "nguyen", "nhan",
-    "nhi", "nhung", "ninh", "oanh", "phat", "phong", "phuong", "quan", "quyen", "quynh", "tam",
-    "thao", "thi", "thien", "thinh", "thuy", "thu", "trang", "trinh", "truc", "truong", "tu",
-    "uyen", "vy",
+    "van", "thi", "minh", "hoang", "gia", "duc", "huu", "quang", "thanh", "ngoc", "thu", "phuong",
+    "anh", "bao", "cong", "dinh", "hai", "hong", "huy", "khanh", "kim", "manh", "my", "nhat",
+    "phuc", "quoc", "son", "thao", "thien", "tien", "trong", "trung", "tuan", "tung", "xuan",
+    "yen", "tan", "thai", "thang", "tri", "viet", "vinh", "hoai", "khac", "ngoc", "nhu", "phu",
+    "si", "tuyet", "uy", "vu", "ba", "bich", "cat", "chi", "chau", "diep", "doan", "duy", "ha",
+    "han", "hien", "hieu", "hoa", "hung", "huong", "khang", "khoa", "khoi", "kien", "lan", "linh",
+    "loan", "long", "mai", "nam", "nga", "ngan", "nghia", "nguyen", "nhan", "nhi", "nhung", "ninh",
+    "oanh", "phat", "phong", "phuong", "quan", "quyen", "quynh", "tam", "thao", "thi", "thien",
+    "thinh", "thuy", "thu", "trang", "trinh", "truc", "truong", "tu", "uyen", "vy",
 ];
 
 /// Danh sách tên gọi phổ biến ở Việt Nam (đã bỏ dấu và viết thường).
 const GIVEN_NAMES: &[&str] = &[
-    "an", "anh", "ba", "bach", "bao", "bay", "bich", "binh", "canh", "cat", "chau", "chi",
-    "chien", "chinh", "chuong", "cong", "cuc", "cuong", "dai", "dan", "dao", "dat", "dien",
-    "diep", "dinh", "doan", "dong", "duc", "dung", "duong", "duy", "giang", "giao", "ha", "hai",
-    "han", "hanh", "hang", "hao", "hau", "hien", "hieu", "hoa", "hoai", "hoan", "hoang",
-    "hong", "hue", "hung", "huy", "huyen", "huong", "huong", "khang", "khanh", "khoa", "khoi",
-    "khue", "kien", "kiet", "kim", "ky", "lam", "lan", "lang", "le", "lien", "lieu", "linh",
-    "loan", "loc", "loi", "long", "luan", "luong", "ly", "mai", "manh", "minh", "my", "nam",
-    "nga", "ngan", "nghi", "nghia", "ngoc", "nguyen", "nguyet", "nhan", "nhat", "nhi", "nhu",
-    "nhung", "ninh", "oanh", "phat", "phi", "phong", "phu", "phuc", "phuong", "phuong",
-    "quang", "quan", "quoc", "quy", "quyen", "quynh", "sang", "son", "suong", "tai", "tam",
-    "tan", "thach", "thai", "thang", "thanh", "thao", "the", "thi", "thien", "thinh", "thoa",
-    "thoai", "thu", "thuan", "thuy", "thuong", "tien", "tin", "toan", "tong", "tram", "trang",
-    "tri", "triet", "trieu", "trinh", "trong", "truc", "trung", "truong", "tu", "tuan", "tung",
-    "tuyen", "tuyet", "uyen", "van", "viet", "vinh", "vu", "vuong", "vy", "xuan", "yen",
+    "an", "anh", "ba", "bach", "bao", "bay", "bich", "binh", "canh", "cat", "chau", "chi", "chien",
+    "chinh", "chuong", "cong", "cuc", "cuong", "dai", "dan", "dao", "dat", "dien", "diep", "dinh",
+    "doan", "dong", "duc", "dung", "duong", "duy", "giang", "giao", "ha", "hai", "han", "hanh",
+    "hang", "hao", "hau", "hien", "hieu", "hoa", "hoai", "hoan", "hoang", "hong", "hue", "hung",
+    "huy", "huyen", "huong", "huong", "khang", "khanh", "khoa", "khoi", "khue", "kien", "kiet",
+    "kim", "ky", "lam", "lan", "lang", "le", "lien", "lieu", "linh", "loan", "loc", "loi", "long",
+    "luan", "luong", "ly", "mai", "manh", "minh", "my", "nam", "nga", "ngan", "nghi", "nghia",
+    "ngoc", "nguyen", "nguyet", "nhan", "nhat", "nhi", "nhu", "nhung", "ninh", "oanh", "phat",
+    "phi", "phong", "phu", "phuc", "phuong", "phuong", "quang", "quan", "quoc", "quy", "quyen",
+    "quynh", "sang", "son", "suong", "tai", "tam", "tan", "thach", "thai", "thang", "thanh",
+    "thao", "the", "thi", "thien", "thinh", "thoa", "thoai", "thu", "thuan", "thuy", "thuong",
+    "tien", "tin", "toan", "tong", "tram", "trang", "tri", "triet", "trieu", "trinh", "trong",
+    "truc", "trung", "truong", "tu", "tuan", "tung", "tuyen", "tuyet", "uyen", "van", "viet",
+    "vinh", "vu", "vuong", "vy", "xuan", "yen",
 ];
 
 struct WordSets {
@@ -69,7 +68,8 @@ fn is_word_continuation(ch: char) -> bool {
     ch.is_alphabetic()
         || matches!(
             ch,
-            '\u{0300}'..='\u{036F}' | '\u{200B}' | '\u{200C}' | '\u{200D}' | '\u{FEFF}' | '\u{00AD}'
+            '\u{0300}'
+                ..='\u{036F}' | '\u{200B}' | '\u{200C}' | '\u{200D}' | '\u{FEFF}' | '\u{00AD}'
         )
 }
 
@@ -112,11 +112,7 @@ pub(crate) fn tokenize_words(original: &str) -> Vec<WordToken> {
 }
 
 /// Khoảng phân tách giữa hai từ trong một tên người chỉ được phép là khoảng trắng ngang.
-pub(crate) fn is_plain_space_between(
-    original: &str,
-    a: &Range<usize>,
-    b: &Range<usize>,
-) -> bool {
+pub(crate) fn is_plain_space_between(original: &str, a: &Range<usize>, b: &Range<usize>) -> bool {
     let gap = &original[a.end..b.start];
     !gap.is_empty() && gap.chars().all(|c| c == ' ' || c == '\t')
 }

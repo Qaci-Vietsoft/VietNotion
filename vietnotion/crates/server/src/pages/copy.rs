@@ -26,18 +26,14 @@ impl Substitutions {
     /// Lấy ngày của máy chủ và tên người đang tạo trang.
     pub(crate) async fn load(ctx: &mut Ctx) -> Result<Self, ApiError> {
         let user = ctx.user;
-        let (date, subject): (String, String) = sqlx::query_as(
-            "SELECT current_date::text, subject FROM users WHERE id = $1",
-        )
-        .bind(user)
-        .fetch_one(ctx.db())
-        .await?;
+        let (date, subject): (String, String) =
+            sqlx::query_as("SELECT current_date::text, subject FROM users WHERE id = $1")
+                .bind(user)
+                .fetch_one(ctx.db())
+                .await?;
         Ok(Self {
             date,
-            creator: subject
-                .strip_prefix("dev:")
-                .unwrap_or(&subject)
-                .to_string(),
+            creator: subject.strip_prefix("dev:").unwrap_or(&subject).to_string(),
         })
     }
 

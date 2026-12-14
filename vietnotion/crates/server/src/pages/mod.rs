@@ -44,6 +44,7 @@ pub const MAX_ATTACHMENT_BYTES: usize = 26_214_400;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/pages/:page/children", post(tree::create_child))
+        .route("/api/pages/:page/title", patch(tree::rename))
         .route("/api/pages/:page/tree", get(tree::subtree))
         .route("/api/pages/:page/move", post(tree::move_page))
         .route("/api/pages/:page/trash", delete(tree::trash))
@@ -57,7 +58,10 @@ pub fn router() -> Router<AppState> {
             "/api/pages/:page/content/:block",
             patch(blocks::update).delete(blocks::remove),
         )
-        .route("/api/pages/:page/content/:block/move", post(blocks::move_block))
+        .route(
+            "/api/pages/:page/content/:block/move",
+            post(blocks::move_block),
+        )
         .route("/api/pages/:page/content/:block/raw", get(blocks::raw))
         .route(
             "/api/pages/:page/attachments/limits",
@@ -75,10 +79,7 @@ pub fn router() -> Router<AppState> {
         )
         .route("/api/pages/:page/copy", post(copy::copy_page))
         .route("/api/pages/:page/template", post(templates::mark))
-        .route(
-            "/api/workspaces/:workspace/templates",
-            get(templates::list),
-        )
+        .route("/api/workspaces/:workspace/templates", get(templates::list))
         .route("/api/pages/:page/instantiate", post(templates::instantiate))
         .route("/api/pages/:page/embeds", post(embeds::create))
         .route("/api/pages/:page/diagrams/render", post(diagram::render))

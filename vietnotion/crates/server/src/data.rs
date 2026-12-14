@@ -23,6 +23,8 @@ enum PageOperation {
     AddComment,
     Grant,
     Revoke,
+    Permissions,
+    SetInheritance,
     Export,
     Backlinks,
 }
@@ -35,7 +37,9 @@ impl PageOperation {
             }
             Self::AddComment => PageRole::Commenter,
             Self::EditBlock => PageRole::Editor,
-            Self::Grant | Self::Revoke => PageRole::Owner,
+            Self::Grant | Self::Revoke | Self::Permissions | Self::SetInheritance => {
+                PageRole::Owner
+            }
         }
     }
 }
@@ -43,6 +47,8 @@ impl PageOperation {
 #[derive(Clone, Copy)]
 enum Operation {
     Page(PageOperation),
+    Members,
+    AddMember,
     Search,
     Ask,
     RemoveMember,
@@ -96,6 +102,16 @@ const DATA_ROUTES: &[DataRoute] = &[
     ),
     page(
         MethodFilter::GET,
+        "/api/pages/:page/permissions",
+        PageOperation::Permissions,
+    ),
+    page(
+        MethodFilter::PUT,
+        "/api/pages/:page/inheritance",
+        PageOperation::SetInheritance,
+    ),
+    page(
+        MethodFilter::GET,
         "/api/pages/:page/export",
         PageOperation::Export,
     ),
@@ -119,6 +135,16 @@ const DATA_ROUTES: &[DataRoute] = &[
         path: "/api/workspaces/:workspace/members/:user",
         operation: Operation::RemoveMember,
     },
+    DataRoute {
+        method: MethodFilter::GET,
+        path: "/api/workspaces/:workspace/members",
+        operation: Operation::Members,
+    },
+    DataRoute {
+        method: MethodFilter::POST,
+        path: "/api/workspaces/:workspace/members",
+        operation: Operation::AddMember,
+    },
 ];
 
 pub(crate) fn router() -> Router<AppState> {
@@ -139,6 +165,28 @@ struct Ids {
     block: Option<i64>,
     user: Option<i64>,
     workspace: Option<i64>,
+}
+
+#[derive(Deserialize)]
+struct NewMember {
+    subject: String,
+    role: String,
+}
+
+#[derive(Deserialize)]
+struct Inheritance {
+    inherit: bool,
+}
+
+/// Vai trò trong không gian, dùng chung cho hai đường thành viên. Người ngoài nhận
+/// `NotFound` chứ không phải `Forbidden`, để không lộ sự tồn tại của không gian.
+async fn member_role(db: &mut PgConnection, workspace: i64, user: i64) -> Result<String, ApiError> {
+    sqlx::query_scalar("SELECT role FROM workspace_members WHERE workspace_id=$1 AND user_id=$2")
+        .bind(workspace)
+        .bind(user)
+        .fetch_optional(db)
+        .await?
+        .ok_or(ApiError::NotFound)
 }
 
 #[derive(Deserialize)]
@@ -175,6 +223,56 @@ async fn dispatch(
             } else {
                 json!({"count": matches.len(), "results": matches})
             }
+        }
+        Operation::Members => {
+            let workspace = ids.workspace.ok_or(ApiError::NotFound)?;
+            // Chỉ thành viên mới thấy danh sách; người ngoài không gian nhận NotFound.
+            member_role(&mut tx, workspace, user).await?;
+            json!(
+                sqlx::query_scalar::<_, Value>(
+                    "SELECT jsonb_build_object('id',u.id,'subject',u.subject,'role',m.role)
+                     FROM workspace_members m JOIN users u ON u.id = m.user_id
+                     WHERE m.workspace_id = $1 ORDER BY u.id",
+                )
+                .bind(workspace)
+                .fetch_all(&mut *tx)
+                .await?
+            )
+        }
+        Operation::AddMember => {
+            let workspace = ids.workspace.ok_or(ApiError::NotFound)?;
+            if member_role(&mut tx, workspace, user).await? != "admin" {
+                return Err(ApiError::Forbidden);
+            }
+            let input: NewMember = decode(&body)?;
+            if input.role != "admin" && input.role != "member" {
+                return Err(ApiError::InvalidInput);
+            }
+            // Nhận cả định danh đầy đủ lẫn tên người dùng gõ ở màn đăng nhập ("An" cho
+            // "dev:An"); định danh khớp đúng được ưu tiên. Người chưa đăng nhập lần nào thì
+            // chưa có tài khoản để thêm.
+            let name = input.subject.trim();
+            let (target, subject): (i64, String) = sqlx::query_as(
+                "SELECT id, subject FROM users WHERE subject = $1 OR subject = 'dev:' || $1
+                 ORDER BY subject = $1 DESC LIMIT 1",
+            )
+            .bind(name)
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or(ApiError::NotFound)?;
+            let added = sqlx::query(
+                "INSERT INTO workspace_members VALUES ($1,$2,$3)
+                 ON CONFLICT (workspace_id, user_id) DO NOTHING",
+            )
+            .bind(workspace)
+            .bind(target)
+            .bind(&input.role)
+            .execute(&mut *tx)
+            .await?;
+            if added.rows_affected() == 0 {
+                return Err(ApiError::InvalidInput);
+            }
+            json!({"id": target, "subject": subject, "role": input.role})
         }
         Operation::RemoveMember => {
             let workspace = ids.workspace.ok_or(ApiError::NotFound)?;
@@ -254,6 +352,47 @@ impl<'a> AuthorizedPage<'a> {
                 let target = ids.user.ok_or(ApiError::NotFound)?;
                 self.change_grant(target, None).await?;
                 Value::Null
+            }
+            PageOperation::Permissions => {
+                let inherit: bool =
+                    sqlx::query_scalar("SELECT inherit_permissions FROM pages WHERE id=$1")
+                        .bind(page)
+                        .fetch_one(&mut *db)
+                        .await?;
+                let grants: Vec<Value> = sqlx::query_scalar(
+                    "SELECT jsonb_build_object('id',u.id,'subject',u.subject,'role',acl.role::text)
+                     FROM page_permissions acl JOIN users u ON u.id = acl.user_id
+                     WHERE acl.page_id = $1 ORDER BY u.id",
+                )
+                .bind(page)
+                .fetch_all(&mut *db)
+                .await?;
+                json!({"inherit": inherit, "grants": grants})
+            }
+            PageOperation::SetInheritance => {
+                let input: Inheritance = decode(body)?;
+                if !input.inherit {
+                    // Chụp lại quyền đang có hiệu lực trước khi cắt thừa hưởng. Thiếu bước
+                    // này thì mọi người chỉ có quyền nhờ trang cha mất quyền ngay lập tức,
+                    // kể cả người vừa bấm, và trang thành không ai mở được.
+                    sqlx::query(
+                        "INSERT INTO page_permissions (page_id, user_id, role)
+                         SELECT $1, m.user_id, effective_role($1, m.user_id)
+                         FROM workspace_members m
+                         JOIN pages p ON p.id = $1 AND p.workspace_id = m.workspace_id
+                         WHERE effective_role($1, m.user_id) IS NOT NULL
+                         ON CONFLICT (page_id, user_id) DO NOTHING",
+                    )
+                    .bind(page)
+                    .execute(&mut *db)
+                    .await?;
+                }
+                sqlx::query("UPDATE pages SET inherit_permissions=$2 WHERE id=$1")
+                    .bind(page)
+                    .bind(input.inherit)
+                    .execute(&mut *db)
+                    .await?;
+                json!({"inherit": input.inherit})
             }
             PageOperation::Export => self.export().await?,
             PageOperation::Backlinks => json!(sqlx::query_scalar::<_, Value>(
@@ -383,6 +522,8 @@ mod tests {
     #[test]
     fn app_registers_data_routes_only_through_the_shared_dispatcher() {
         // So khớp cấu trúc đăng ký để phát hiện route, router lồng hoặc fallback mới đi tắt.
+        // `assistant::router()` (khung chat AI) đã được xét: phạm vi trang qua `authorize`, phạm
+        // vi rộng qua `retrieve` → `visible_pages` → `effective_role`; xem tests/assistant_chat.rs.
         let source = include_str!("lib.rs");
         let app_builder = source
             .split_once("pub fn app(")
@@ -402,6 +543,7 @@ mod tests {
                     .route("/api/auth/me", get(auth::current))
                     .route("/api/auth/logout", post(auth::logout))
                     .merge(data::router())
+                    .merge(assistant::router())
                     .merge(writing::router())
                     .merge(search_data::router())
                     .merge(pages::router())

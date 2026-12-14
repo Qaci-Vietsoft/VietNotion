@@ -41,7 +41,11 @@ async fn pages_page_tree__tao_trang_con_o_cap_sau() {
         assert_eq!(
             subtree,
             vec![
-                (current, Some(f.tree(root, &owner).await[18].0), "Cấp 20".to_string()),
+                (
+                    current,
+                    Some(f.tree(root, &owner).await[18].0),
+                    "Cấp 20".to_string()
+                ),
                 (
                     created["id"].as_i64().unwrap(),
                     Some(current),
@@ -101,7 +105,11 @@ async fn pages_page_tree__chuyen_trang_vao_chinh_trang_con_cua_no() {
         let before = f.tree(root, &owner).await;
 
         let (status, body) = f
-            .post(&format!("/api/pages/{a}/move"), &owner, json!({"parent": b}))
+            .post(
+                &format!("/api/pages/{a}/move"),
+                &owner,
+                json!({"parent": b}),
+            )
             .await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
         assert!(
@@ -121,7 +129,10 @@ async fn pages_page_tree__hai_nguoi_cung_chuyen_trang_tao_thanh_vong() {
         let b = f.child(root, &owner, "B").await;
 
         // Cùng lúc: A vào dưới B và B vào dưới A. Áp dụng cả hai sẽ tạo thành vòng.
-        let (a_move, b_move) = (format!("/api/pages/{a}/move"), format!("/api/pages/{b}/move"));
+        let (a_move, b_move) = (
+            format!("/api/pages/{a}/move"),
+            format!("/api/pages/{b}/move"),
+        );
         let (one, two) = tokio::join!(
             f.post(&a_move, &owner, json!({"parent": b})),
             f.post(&b_move, &owner, json!({"parent": a})),
@@ -165,7 +176,12 @@ async fn pages_page_tree__xoa_trang_co_trang_con() {
         }
 
         let deleted = f
-            .ok("DELETE", &format!("/api/pages/{parent}/trash"), &owner, json!({}))
+            .ok(
+                "DELETE",
+                &format!("/api/pages/{parent}/trash"),
+                &owner,
+                json!({}),
+            )
             .await;
         assert_eq!(deleted["trashed"], 4, "cả 4 trang vào thùng rác");
         assert_eq!(
@@ -195,7 +211,9 @@ async fn pages_page_tree__thieu_quyen_o_mot_trang_con() {
         let child = f.child(parent, &owner, "Trang con chỉ đọc").await;
         f.grant(child, 2, "viewer").await;
 
-        let (status, _) = f.delete(&format!("/api/pages/{parent}/trash"), &other).await;
+        let (status, _) = f
+            .delete(&format!("/api/pages/{parent}/trash"), &other)
+            .await;
         assert_eq!(status, StatusCode::FORBIDDEN);
         let trashed: i64 =
             sqlx::query_scalar("SELECT count(*) FROM pages WHERE deleted_at IS NOT NULL")
@@ -215,10 +233,20 @@ async fn pages_page_tree__khoi_phuc_khi_trang_cha_van_con() {
         let branch = f.child(parent, &owner, "Nhánh").await;
         let leaf = f.child(branch, &owner, "Lá").await;
 
-        f.ok("DELETE", &format!("/api/pages/{branch}/trash"), &owner, json!({}))
-            .await;
+        f.ok(
+            "DELETE",
+            &format!("/api/pages/{branch}/trash"),
+            &owner,
+            json!({}),
+        )
+        .await;
         let restored = f
-            .ok("POST", &format!("/api/pages/{branch}/restore"), &owner, json!({}))
+            .ok(
+                "POST",
+                &format!("/api/pages/{branch}/restore"),
+                &owner,
+                json!({}),
+            )
             .await;
         assert_eq!(restored["restored"], 2);
         assert_eq!(restored["parent_id"], parent);
@@ -242,16 +270,36 @@ async fn pages_page_tree__khoi_phuc_khi_trang_cha_da_mat() {
         let branch = f.child(parent, &owner, "Nhánh").await;
         let leaf = f.child(branch, &owner, "Lá").await;
 
-        f.ok("DELETE", &format!("/api/pages/{branch}/trash"), &owner, json!({}))
-            .await;
+        f.ok(
+            "DELETE",
+            &format!("/api/pages/{branch}/trash"),
+            &owner,
+            json!({}),
+        )
+        .await;
         // Trang cha cũ bị xóa vĩnh viễn trong lúc cây kia còn nằm trong thùng rác.
-        f.ok("DELETE", &format!("/api/pages/{parent}/trash"), &owner, json!({}))
-            .await;
-        f.ok("DELETE", &format!("/api/pages/{parent}/purge"), &owner, json!({}))
-            .await;
+        f.ok(
+            "DELETE",
+            &format!("/api/pages/{parent}/trash"),
+            &owner,
+            json!({}),
+        )
+        .await;
+        f.ok(
+            "DELETE",
+            &format!("/api/pages/{parent}/purge"),
+            &owner,
+            json!({}),
+        )
+        .await;
 
         let restored = f
-            .ok("POST", &format!("/api/pages/{branch}/restore"), &owner, json!({}))
+            .ok(
+                "POST",
+                &format!("/api/pages/{branch}/restore"),
+                &owner,
+                json!({}),
+            )
             .await;
         assert_eq!(restored["parent_id"], json!(null), "ra cấp ngoài cùng");
         assert_eq!(

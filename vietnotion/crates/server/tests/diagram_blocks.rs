@@ -66,20 +66,31 @@ async fn a_diagram_that_does_not_parse_is_still_stored_with_its_reason() {
     support::with_database(|db| async move {
         let (f, owner, _workspace, page) = setup(db).await;
         let before = f
-            .block(page, &owner, json!({"type": "paragraph", "content": "Đoạn trước"}))
+            .block(
+                page,
+                &owner,
+                json!({"type": "paragraph", "content": "Đoạn trước"}),
+            )
             .await;
         let broken = "graph TD\n  A[Chưa đóng ngoặc --> B";
         let block = f
             .block(page, &owner, json!({"type": "diagram", "content": broken}))
             .await;
         let after = f
-            .block(page, &owner, json!({"type": "paragraph", "content": "Đoạn sau"}))
+            .block(
+                page,
+                &owner,
+                json!({"type": "paragraph", "content": "Đoạn sau"}),
+            )
             .await;
 
         let blocks = f.blocks(page, &owner).await;
         let diagram_block = blocks.iter().find(|b| b["id"] == block).unwrap();
         assert_eq!(diagram_block["content"], broken);
-        assert!(diagram_block["props"]["error"].as_str().unwrap().contains("["));
+        assert!(diagram_block["props"]["error"]
+            .as_str()
+            .unwrap()
+            .contains("["));
         let ids: Vec<i64> = blocks.iter().map(|b| b["id"].as_i64().unwrap()).collect();
         assert_eq!(ids, vec![before, block, after]);
         assert!(blocks
@@ -157,7 +168,10 @@ async fn pages_diagram_blocks__dung_hinh_qua_han_thi_dung() {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
         let _ = std::fs::remove_file(&pidfile);
-        assert!(!alive, "tiến trình dựng hình {pid} phải bị dừng khi quá hạn");
+        assert!(
+            !alive,
+            "tiến trình dựng hình {pid} phải bị dừng khi quá hạn"
+        );
 
         // Máy chủ chính không bị ảnh hưởng: yêu cầu kế tiếp vẫn phục vụ bình thường.
         let blocks = f.blocks(page, &owner).await;
@@ -231,7 +245,11 @@ async fn pages_diagram_blocks__quan_tri_vien_tat_plantuml() {
                             "props": {"engine": "plantuml"}})),
             )
             .await;
-        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "không tạo thêm được khối PlantUML");
+        assert_eq!(
+            status,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "không tạo thêm được khối PlantUML"
+        );
 
         // Khối cũ không biến mất mà hiện nguyên văn chữ.
         let blocks = f.blocks(page, &admin).await;
@@ -240,8 +258,12 @@ async fn pages_diagram_blocks__quan_tri_vien_tat_plantuml() {
         assert_eq!(old["props"]["disabled"], true);
 
         // Mermaid không bị ảnh hưởng.
-        f.block(page, &admin, json!({"type": "diagram", "content": "graph TD\n A --> B"}))
-            .await;
+        f.block(
+            page,
+            &admin,
+            json!({"type": "diagram", "content": "graph TD\n A --> B"}),
+        )
+        .await;
     })
     .await;
 }
@@ -267,7 +289,11 @@ async fn pages_diagram_blocks__chi_quan_tri_vien_doi_duoc_cau_hinh() {
                 Some(json!({"plantuml_enabled": false})),
             )
             .await;
-        assert_eq!(status, StatusCode::FORBIDDEN, "thành viên thường không tắt được PlantUML");
+        assert_eq!(
+            status,
+            StatusCode::FORBIDDEN,
+            "thành viên thường không tắt được PlantUML"
+        );
     })
     .await;
 }
@@ -299,13 +325,11 @@ async fn pages_diagram_blocks__kiem_giay_phep_khi_dong_goi() {
         assert!(names.contains(&"mermaid") && names.contains(&"plantuml"));
 
         // PlantUML có giấy phép GPL nên bản phát hành không được mang nó theo.
-        let plantuml = renderers
-            .iter()
-            .find(|r| r["name"] == "plantuml")
-            .unwrap();
+        let plantuml = renderers.iter().find(|r| r["name"] == "plantuml").unwrap();
         assert_eq!(plantuml["bundled"], false);
-        assert!(!diagram::BUNDLING_ALLOWED_LICENSES
-            .contains(&plantuml["license"].as_str().unwrap()));
+        assert!(
+            !diagram::BUNDLING_ALLOWED_LICENSES.contains(&plantuml["license"].as_str().unwrap())
+        );
     })
     .await;
 }

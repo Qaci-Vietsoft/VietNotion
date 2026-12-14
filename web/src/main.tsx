@@ -9,3 +9,9 @@ import "./styles.css";
 const container = document.getElementById("root");
 if (!container) throw new Error("Thiếu phần tử #root");
 createRoot(container).render(<App />);
+
+// Vỏ ứng dụng cho lúc mất mạng (`public/sw.js`). Chỉ ở bản dựng: lúc phát triển, Vite tự nạp
+// lại mô-đun và một service worker chen giữa chỉ gây khó hiểu.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+}

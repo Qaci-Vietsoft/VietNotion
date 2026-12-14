@@ -30,7 +30,10 @@ fn block_markdown(block: &BlockRowRaw, children: &[&BlockRowRaw]) -> String {
         "bulleted_list" => format!("- {content}"),
         "numbered_list" => format!("1. {content}"),
         "todo" => {
-            let checked = props.get("checked").and_then(Value::as_bool).unwrap_or(false);
+            let checked = props
+                .get("checked")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
             format!("- [{}] {content}", if checked { "x" } else { " " })
         }
         "quote" => format!("> {content}"),

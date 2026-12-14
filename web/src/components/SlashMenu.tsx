@@ -1,4 +1,5 @@
 import type { SuggestionMenuProps } from "@blocknote/react";
+import { useEffect, useRef } from "react";
 
 import type { SlashCommand } from "../editor/slashCommands";
 
@@ -15,12 +16,33 @@ import type { SlashCommand } from "../editor/slashCommands";
  *    "Không tìm thấy mục nào" và chỉ đóng sau ba ký tự nữa; đặc tả đòi đóng ngay. Ở đây không
  *    có mục thì không vẽ gì, nên không còn danh sách trên màn hình.
  * 2. **Nhóm mục theo đầu mục**, cho giống cách Notion chia "Văn bản / Danh sách / Khối / Chèn".
+ *
+ * Tự vẽ thì phải tự làm lại một việc bản sẵn có vẫn làm: **cuộn mục đang chọn vào khung
+ * nhìn** khi người dùng bấm phím mũi tên. Thiếu bước này, bấm ↓ quá mục thứ sáu thì vệt chọn
+ * chạy ra ngoài đáy danh sách mà danh sách đứng yên.
  */
 export function SlashMenu({
   items,
   selectedIndex,
   onItemClick,
 }: SuggestionMenuProps<SlashCommand>) {
+  const menu = useRef<HTMLDivElement>(null);
+
+  // Gọi trước lần `return null` bên dưới: hook phải chạy cùng một thứ tự ở mọi lần vẽ.
+  useEffect(() => {
+    const root = menu.current;
+    if (!root || selectedIndex === undefined) return;
+    const item = root.querySelector<HTMLElement>(`#bn-suggestion-menu-item-${selectedIndex}`);
+    // `nearest` chỉ cuộn khi mục đã khuất, nên di chuột hay bấm trong vùng đang thấy thì
+    // danh sách không giật. jsdom chưa có `scrollIntoView`, nên gọi có điều kiện.
+    item?.scrollIntoView?.({ block: "nearest" });
+    // Mục đầu nhóm: kéo cả đầu mục vào khung, kẻo quay lên mà vẫn không thấy tên nhóm.
+    const label = item?.previousElementSibling;
+    if (label?.classList.contains("vn-slash-group-label")) {
+      (label as HTMLElement).scrollIntoView?.({ block: "nearest" });
+    }
+  }, [selectedIndex]);
+
   // Không khớp lệnh nào: đóng hẳn, chữ người dùng gõ vẫn là văn bản thường.
   if (items.length === 0) return null;
 
@@ -34,7 +56,7 @@ export function SlashMenu({
   });
 
   return (
-    <div className="vn-slash-menu" id="bn-suggestion-menu" role="listbox">
+    <div ref={menu} className="vn-slash-menu" id="bn-suggestion-menu" role="listbox">
       {rows.map((row) => (
         <div className="vn-slash-group" key={row.group}>
           {row.group ? <div className="vn-slash-group-label">{row.group}</div> : null}

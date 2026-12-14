@@ -1,3 +1,4 @@
+import { recall, remember, setOffline } from "./offline";
 import type { DraftBlock, ServerBlock } from "./editor/serialize";
 
 /**
@@ -63,9 +64,21 @@ async function request<T>(
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
+    // Mất mạng: đọc thì trả bản đã lưu trên máy (nếu có), ghi thì báo lỗi như cũ.
+    if (method === "GET") {
+      const cached = await recall(path).catch(() => undefined);
+      if (cached) {
+        setOffline(true, cached.at);
+        return cached.value as T;
+      }
+    }
+    setOffline(true);
     throw new NetworkError();
   }
-  return read<T>(response);
+  setOffline(false);
+  const value = await read<T>(response);
+  if (method === "GET") void remember(path, value).catch(() => undefined);
+  return value;
 }
 
 /**
@@ -131,6 +144,10 @@ export interface PageNode {
   parent_id: number | null;
   title: string;
   depth: number;
+  /** Trang này là một bảng dữ liệu (hàng của bảng không hiện trong cây). */
+  is_database?: boolean;
+  /** Vai trò của người đang xem trên trang này; quyết định nút nào hiện ở thanh bên. */
+  role?: PageRole;
 }
 
 export interface SearchHit {
@@ -204,6 +221,156 @@ export type BlockChange =
 export interface TemplateSummary {
   id: number;
   title: string;
+  /** Khối chữ đầu tiên của mẫu, làm mô tả trên thẻ. */
+  description?: string | null;
+  /** Số trang con đi kèm mẫu. */
+  children?: number;
+}
+
+/** Bốn vai trò trên một trang, xếp theo quyền tăng dần. */
+export type PageRole = "viewer" | "commenter" | "editor" | "owner";
+
+export interface PageGrant {
+  id: number;
+  /** Định danh tài khoản ở tầng xác thực; ở chế độ phát triển là `dev:<tên>`. */
+  subject: string;
+  role: PageRole;
+}
+
+export interface PagePermissions {
+  /** Trang đang thừa hưởng quyền từ trang cha, hay đã đặt quyền riêng. */
+  inherit: boolean;
+  grants: PageGrant[];
+}
+
+export type WorkspaceRole = "admin" | "member";
+
+export interface WorkspaceMember {
+  id: number;
+  subject: string;
+  role: WorkspaceRole;
+}
+
+/** Kiểu cột của bảng dữ liệu (khác `ColumnKind` của màn nhập CSV, chỉ có ba kiểu). */
+export type DbColumnKind = "text" | "number" | "checkbox" | "date" | "select";
+
+/** Đặt một hàng hay cột ngay trước (`before`) hoặc ngay sau (`after`) hàng/cột khác. */
+export type DbPlace = { before?: number; after?: number };
+
+export interface DbColumn {
+  id: number;
+  name: string;
+  kind: DbColumnKind;
+  required: boolean;
+}
+
+export type DbCondition = { column: number; op: string; value?: unknown };
+export type DbFilter = { all: DbFilter[] } | { any: DbFilter[] } | DbCondition;
+
+export interface DbView {
+  id: number;
+  name: string;
+  kind: "table" | "kanban" | "list";
+  group_by: number | null;
+  hidden_columns: number[];
+  column_order: number[];
+  filter: DbFilter | null;
+  sorts: Array<{ column: number; descending?: boolean }>;
+}
+
+export interface DbTable {
+  table: number;
+  columns: DbColumn[];
+  views: DbView[];
+}
+
+export interface DbRow {
+  id: number;
+  title: string;
+  table: number;
+  trashed: boolean;
+  /** Khoá là id cột dạng chuỗi. */
+  cells: Record<string, unknown>;
+}
+
+export interface DbViewRows {
+  view: DbView;
+  visible_columns: DbColumn[];
+  count: number;
+  rows: DbRow[];
+  next_cursor: string | null;
+  groups: Array<{ value: unknown; count: number }> | null;
+}
+
+export interface PageComment {
+  id: number;
+  author_id: number;
+  author_name: string;
+  /** "HH:MM DD/MM" theo giờ Việt Nam. */
+  created: string;
+  content: string;
+  resolved: boolean;
+  mentions: number[];
+  /** Khối được nhận xét; `null` nếu nhận xét chung hoặc khối đã bị xoá. */
+  block_id: number | null;
+  anchor_text: string;
+  anchor_lost: boolean;
+}
+
+export interface AppNotification {
+  id: number;
+  page_id: number;
+  comment_id: number | null;
+  page_title: string;
+  author: string | null;
+  excerpt: string | null;
+  read: boolean;
+  created_at: string;
+}
+
+/** Phạm vi khung chat AI được phép đọc, hẹp tới rộng. */
+export type ChatScope = "page" | "workspace" | "all";
+
+export interface ChatSource {
+  n: number;
+  page_id: number;
+  title: string;
+  workspace_id: number;
+  workspace: string;
+}
+
+/** Một đoạn tìm được: nguyên một khối của trang, kèm vị trí (UTF-16) các chữ khớp câu hỏi. */
+export interface ChatPassage {
+  /** Id khối để mở trang và cuộn tới; `null` với dòng ô của hàng bảng dữ liệu. */
+  block_id: number | null;
+  text: string;
+  score: number;
+  marks: Array<[number, number]>;
+}
+
+/** Một trang tìm được, theo thứ tự của tầng truy xuất (như ô tìm kiếm). */
+export interface ChatResult {
+  page_id: number;
+  title: string;
+  workspace_id: number;
+  workspace: string;
+  /** Điểm truy xuất; `null` khi chỉ đọc trang đang mở. */
+  score: number | null;
+  passages: ChatPassage[];
+}
+
+export interface ChatReply {
+  /** Các đoạn tìm được — giao diện hiện cái này. */
+  results: ChatResult[];
+  answer: string;
+  scope: ChatScope;
+  /** Có nguồn nào trong phạm vi nói tới câu hỏi không — máy chủ tự tính, không suy từ mô hình. */
+  found: boolean;
+  /** Phạm vi rộng hơn để xin phép người dùng, khi phạm vi hiện tại chưa có câu trả lời. */
+  suggest_scope: ChatScope | null;
+  sources: ChatSource[];
+  /** Nguyên văn phần đã gửi tới mô hình, sau khi che định danh. */
+  prompt_sent: string;
 }
 
 export const api = {
@@ -219,6 +386,24 @@ export const api = {
     request<{ pages: PageNode[] }>("GET", `/api/workspaces/${workspace}/pages`).then(
       (r) => r.pages,
     ),
+  sharedPages: (workspace: number) =>
+    request<{ pages: PageNode[] }>("GET", `/api/workspaces/${workspace}/shared`).then(
+      (r) => r.pages,
+    ),
+  /** Tệp nén cả không gian (chỉ phần mình xem được) và số trang bị loại vì ngoài quyền. */
+  exportWorkspace: async (workspace: number): Promise<{ blob: Blob; excluded: number }> => {
+    const token = storedToken();
+    let response: Response;
+    try {
+      response = await fetch(`/api/workspaces/${workspace}/export`, {
+        headers: token ? { authorization: `Bearer ${token}` } : {},
+      });
+    } catch {
+      throw new NetworkError();
+    }
+    if (!response.ok) await read(response);
+    return { blob: await response.blob(), excluded: Number(response.headers.get("x-excluded-pages") ?? 0) };
+  },
   trashedPages: (workspace: number) =>
     request<{ pages: Array<{ id: number; title: string }> }>(
       "GET",
@@ -236,6 +421,92 @@ export const api = {
   trashPage: (page: number) => request<{ trashed: number }>("DELETE", `/api/pages/${page}/trash`),
   restorePage: (page: number) =>
     request<{ restored: number }>("POST", `/api/pages/${page}/restore`),
+
+  /** Bảng dữ liệu nằm ở một trang: id bảng chính là id trang. Trang thường trả 404. */
+  database: (table: number) => request<DbTable>("GET", `/api/databases/${table}`),
+  createDatabase: (page: number, columns: Array<{ name: string; kind: DbColumnKind }>) =>
+    request<DbTable>("POST", `/api/pages/${page}/database`, { columns }),
+  /** `before` / `after`: chèn cột ngay trước / ngay sau cột đó; không có thì thêm vào cuối. */
+  addColumn: (table: number, column: { name: string; kind: DbColumnKind } & DbPlace) =>
+    request<DbColumn>("POST", `/api/databases/${table}/columns`, column),
+  /** Đổi kiểu cột làm mất giá trị thì máy chủ trả 409 kèm danh sách; gửi lại với `confirm`. */
+  updateColumn: (table: number, column: number, change: { name?: string; kind?: DbColumnKind } & DbPlace, confirm = false) =>
+    request<DbColumn>(
+      "PATCH",
+      `/api/databases/${table}/columns/${column}${confirm ? "?confirm=true" : ""}`,
+      { ...change, confirm },
+    ),
+  deleteColumn: (table: number, column: number, confirm = false) =>
+    request<{ deleted: number }>(
+      "DELETE",
+      `/api/databases/${table}/columns/${column}${confirm ? "?confirm=true" : ""}`,
+    ),
+  /** `before` / `after`: chèn hàng ngay trên / ngay dưới hàng đó (khi gửi kèm `updateRow` là dời hàng). */
+  addRow: (table: number, row: { title?: string; cells?: Record<string, unknown>; view?: number; group?: unknown } & DbPlace) =>
+    request<DbRow>("POST", `/api/databases/${table}/rows`, row),
+  updateRow: (table: number, row: number, change: { title?: string; cells?: Record<string, unknown>; view?: number; group?: unknown } & DbPlace) =>
+    request<DbRow>("PATCH", `/api/databases/${table}/rows/${row}`, change),
+  createView: (table: number, view: Partial<Omit<DbView, "id">>) =>
+    request<DbView>("POST", `/api/databases/${table}/views`, view),
+  updateView: (table: number, view: number, change: Partial<Omit<DbView, "id">>) =>
+    request<DbView>("PATCH", `/api/databases/${table}/views/${view}`, change),
+  viewRows: (table: number, view: number) =>
+    request<DbViewRows>("GET", `/api/databases/${table}/views/${view}/rows?limit=200`),
+
+  comments: (page: number, includeResolved = false) =>
+    request<{ comments: PageComment[] }>(
+      "GET",
+      `/api/pages/${page}/collab/comments${includeResolved ? "?include_resolved=true" : ""}`,
+    ).then((r) => r.comments),
+  addComment: (page: number, comment: { content: string; block_id?: number; mentions: number[] }) =>
+    request<{ id: number }>("POST", `/api/pages/${page}/collab/comments`, comment),
+  resolveComment: (page: number, comment: number, resolved: boolean) =>
+    request<{ id: number; resolved: boolean }>(
+      "POST",
+      `/api/pages/${page}/collab/comments/${comment}/resolution`,
+      { resolved },
+    ),
+  /** Người nhắc tên được: chỉ người có quyền xem trang (máy chủ lọc bằng hàm kiểm quyền chung). */
+  mentionCandidates: (page: number, q: string) =>
+    request<{ candidates: Array<{ id: number; name: string }> }>(
+      "GET",
+      `/api/pages/${page}/collab/mention-candidates?q=${encodeURIComponent(q)}`,
+    ).then((r) => r.candidates),
+  notifications: () =>
+    request<{ count: number; unread: number; notifications: AppNotification[] }>("GET", "/api/notifications"),
+  /** Mở thông báo — đồng thời đánh dấu đã đọc. */
+  openNotification: (id: number) =>
+    request<{ page_id: number; comment_id: number | null }>("GET", `/api/notifications/${id}`),
+
+  renamePage: (page: number, title: string) =>
+    request<{ id: number; title: string }>("PATCH", `/api/pages/${page}/title`, { title }),
+
+  chat: (input: { question: string; scope: ChatScope; page?: number; workspace?: number }) =>
+    request<ChatReply>("POST", "/api/ai/chat", input),
+
+  /** Tiêu đề và **vai trò của người đang xem** trên trang, để giao diện biết được làm gì. */
+  page: (page: number) =>
+    request<{ id: number; title: string; role: PageRole }>("GET", `/api/pages/${page}`),
+  permissions: (page: number) =>
+    request<PagePermissions>("GET", `/api/pages/${page}/permissions`),
+  /** Thân yêu cầu là đúng một chuỗi JSON, ví dụ `"editor"`, khớp `PageRole` của máy chủ. */
+  grant: (page: number, user: number, role: PageRole) =>
+    request<void>("PUT", `/api/pages/${page}/permissions/${user}`, role),
+  revoke: (page: number, user: number) =>
+    request<void>("DELETE", `/api/pages/${page}/permissions/${user}`),
+  /**
+   * Cắt thừa hưởng thì máy chủ chụp lại quyền đang có hiệu lực thành cấp quyền riêng của
+   * trang, nên không ai mất quyền ngay lúc bấm.
+   */
+  setInheritance: (page: number, inherit: boolean) =>
+    request<{ inherit: boolean }>("PUT", `/api/pages/${page}/inheritance`, { inherit }),
+
+  members: (workspace: number) =>
+    request<WorkspaceMember[]>("GET", `/api/workspaces/${workspace}/members`),
+  addMember: (workspace: number, subject: string, role: WorkspaceRole) =>
+    request<WorkspaceMember>("POST", `/api/workspaces/${workspace}/members`, { subject, role }),
+  removeMember: (workspace: number, user: number) =>
+    request<void>("DELETE", `/api/workspaces/${workspace}/members/${user}`),
 
   /** Bộ dựng sơ đồ không gian này cho dùng, và PlantUML có đang bật không. */
   diagramSettings: (workspace: number) =>
@@ -371,7 +642,7 @@ export const api = {
     ),
   createBlock: (
     page: number,
-    block: DraftBlock & { parent_block_id?: number | null; after?: number | null },
+    block: DraftBlock & { parent_block_id?: number | null; after?: number | null; first?: boolean },
   ) =>
     request<ServerBlock>("POST", `/api/pages/${page}/content`, {
       type: block.type,
@@ -379,6 +650,18 @@ export const api = {
       props: block.props,
       parent_block_id: block.parent_block_id ?? null,
       after: block.after ?? null,
+      first: block.first ?? false,
+    }),
+  /** Chuyển khối: ngay sau `after`, hoặc lên đầu cấp (`first`), trong khối cha `parent_block_id`. */
+  moveBlock: (
+    page: number,
+    block: number,
+    to: { parent_block_id: number | null; after?: number | null; first?: boolean },
+  ) =>
+    request<ServerBlock>("POST", `/api/pages/${page}/content/${block}/move`, {
+      parent_block_id: to.parent_block_id,
+      after: to.after ?? null,
+      first: to.first ?? false,
     }),
   updateBlock: (page: number, block: number, patch: Partial<DraftBlock>) =>
     request<ServerBlock>("PATCH", `/api/pages/${page}/content/${block}`, patch),

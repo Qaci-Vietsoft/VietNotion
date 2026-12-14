@@ -139,7 +139,18 @@ pub(crate) async fn list(
 async fn roots(ctx: &mut Ctx, workspace: i64) -> Result<Vec<Value>, ApiError> {
     let user = ctx.user;
     Ok(sqlx::query_scalar(
-        "SELECT jsonb_build_object('id', p.id, 'title', p.title)
+        // Kèm một dòng mô tả (khối chữ đầu tiên không phải tiêu đề) và số trang con, để thư
+        // viện mẫu hiện được thẻ có nội dung thay vì chỉ một cái tên.
+        "SELECT jsonb_build_object(
+                    'id', p.id,
+                    'title', p.title,
+                    'description', (SELECT b.content FROM page_blocks b
+                                     WHERE b.page_id = p.id
+                                       AND b.block_type IN ('paragraph', 'callout', 'quote')
+                                       AND b.content <> ''
+                                     ORDER BY b.position, b.id LIMIT 1),
+                    'children', (SELECT count(*) FROM pages c
+                                  WHERE c.parent_id = p.id AND c.deleted_at IS NULL))
          FROM pages p
          WHERE p.workspace_id = $1 AND p.is_template AND p.deleted_at IS NULL
            AND NOT EXISTS (

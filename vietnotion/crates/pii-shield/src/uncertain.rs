@@ -9,9 +9,9 @@
 
 use crate::error::ShieldError;
 use crate::kind::PiiKind;
-use crate::matched::{overlaps_any, Match};
+use crate::matched::{Match, overlaps_any};
 use crate::recognizers::{
-    is_given_name, is_middle_name, is_plain_space_between, is_surname, tokenize_words, WordToken,
+    WordToken, is_given_name, is_middle_name, is_plain_space_between, is_surname, tokenize_words,
 };
 use std::ops::Range;
 
@@ -291,7 +291,11 @@ mod tests {
     #[test]
     fn does_not_touch_spans_already_claimed_by_earlier_layers() {
         let text = "Liên hệ +84 912 345 678 ngay.";
-        let existing = vec![Match::single(PiiKind::SoDienThoai, 11..25, "84 912 345 678")];
+        let existing = vec![Match::single(
+            PiiKind::SoDienThoai,
+            11..25,
+            "84 912 345 678",
+        )];
         assert!(LocalSpanModel.detect(text, &existing).unwrap().is_empty());
     }
 }

@@ -1,5 +1,5 @@
 use crate::error::ShieldError;
-use crate::matched::{overlaps_any, Match};
+use crate::matched::{Match, overlaps_any};
 use crate::patterns::{find_plate, find_structured};
 use crate::recognizers::{find_email, find_names};
 use crate::session::ShieldSession;

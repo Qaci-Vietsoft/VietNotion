@@ -243,7 +243,9 @@ pub struct Client {
 impl Client {
     pub async fn connect(addr: SocketAddr, page: i64, token: &str) -> Result<Self, String> {
         let url = format!("ws://{addr}/api/pages/{page}/collab/ws?token={token}");
-        let (socket, _) = connect_async(url).await.map_err(|error| error.to_string())?;
+        let (socket, _) = connect_async(url)
+            .await
+            .map_err(|error| error.to_string())?;
         let doc = new_doc();
         let text = body_of(&doc);
         let mut client = Self {
@@ -254,7 +256,10 @@ impl Client {
             close_reason: None,
         };
         // Thông điệp đầu tiên luôn là toàn bộ trạng thái tài liệu.
-        let hello = client.recv().await.expect("máy chủ phải gửi trạng thái đầu");
+        let hello = client
+            .recv()
+            .await
+            .expect("máy chủ phải gửi trạng thái đầu");
         assert_eq!(hello["type"], "sync", "{hello}");
         Ok(client)
     }

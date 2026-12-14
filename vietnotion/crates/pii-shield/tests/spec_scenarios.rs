@@ -3,8 +3,8 @@
 use pii_shield::dataset::synthetic_dataset;
 use pii_shield::eval::evaluate;
 use pii_shield::{Match, PiiKind, PiiShield, ShieldError, ShieldSession, UncertainRecognizer};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[test]
 fn ai_pii_shield__ngu_canh_lay_tu_tai_lieu_co_dinh_danh() {

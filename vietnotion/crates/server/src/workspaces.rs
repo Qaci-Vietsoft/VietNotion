@@ -27,6 +27,7 @@ pub fn router() -> Router<AppState> {
             get(root_pages).post(create_root_page),
         )
         .route("/api/workspaces/:workspace/trash", get(trashed_pages))
+        .route("/api/workspaces/:workspace/shared", get(shared_pages))
 }
 
 #[derive(Deserialize)]
@@ -50,11 +51,7 @@ fn check_name(name: &str) -> Result<(), ApiError> {
 ///
 /// Người ngoài không được biết không gian đó có tồn tại, nên trả `NotFound` chứ không phải
 /// `Forbidden`.
-async fn member_role(
-    db: &mut PgConnection,
-    workspace: i64,
-    user: i64,
-) -> Result<String, ApiError> {
+async fn member_role(db: &mut PgConnection, workspace: i64, user: i64) -> Result<String, ApiError> {
     sqlx::query_scalar(
         "SELECT role FROM workspace_members WHERE workspace_id = $1 AND user_id = $2",
     )
@@ -65,10 +62,7 @@ async fn member_role(
     .ok_or(ApiError::NotFound)
 }
 
-async fn list(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-) -> Result<Json<Value>, ApiError> {
+async fn list(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
     let user = state.user(&headers).await?;
     let rows: Vec<Value> = sqlx::query_scalar(
         "SELECT jsonb_build_object('id', w.id, 'name', w.name, 'role', m.role)
@@ -114,11 +108,45 @@ async fn root_pages(
     member_role(&mut tx, workspace, user).await?;
     let rows: Vec<Value> = sqlx::query_scalar(
         "SELECT jsonb_build_object('id', p.id, 'parent_id', NULL::bigint, 'title', p.title,
-                                   'depth', 1)
+                                   'depth', 1, 'role', effective_role(p.id, $2))
            FROM pages p
           WHERE p.workspace_id = $1 AND p.parent_id IS NULL AND p.deleted_at IS NULL
             AND p.is_template = false AND effective_role(p.id, $2) IS NOT NULL
           ORDER BY p.id",
+    )
+    .bind(workspace)
+    .bind(user)
+    .fetch_all(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"count": rows.len(), "pages": rows})))
+}
+
+/// "Được chia sẻ với tôi" (như Notion): trang ngoài cùng mà **người khác** tạo rồi chia sẻ cho
+/// mình, cộng trang không với tới được từ cây vì không xem được trang cha (ví dụ được cấp riêng
+/// một trang con của trang hạn chế). Trang có cha xem được thì đã hiện trong cây con của cha,
+/// nên không liệt kê lại — mỗi trang chỉ hiện một chỗ.
+async fn shared_pages(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(workspace): Path<i64>,
+) -> Result<Json<Value>, ApiError> {
+    let user = state.user(&headers).await?;
+    let mut tx = state.pool()?.begin().await?;
+    member_role(&mut tx, workspace, user).await?;
+    let rows: Vec<Value> = sqlx::query_scalar(
+        "SELECT jsonb_build_object('id', p.id, 'parent_id', NULL::bigint, 'title', p.title,
+                                   'depth', 1, 'role', effective_role(p.id, $2),
+                                   'orphan', p.parent_id IS NOT NULL)
+           FROM pages p
+          WHERE p.workspace_id = $1 AND p.deleted_at IS NULL AND p.is_template = false
+            AND NOT EXISTS (SELECT 1 FROM db_rows r WHERE r.page_id = p.id)
+            AND effective_role(p.id, $2) IS NOT NULL
+            AND (
+                 (p.parent_id IS NOT NULL AND effective_role(p.parent_id, $2) IS NULL)
+              OR (p.parent_id IS NULL AND p.created_by IS DISTINCT FROM $2)
+            )
+          ORDER BY p.title, p.id",
     )
     .bind(workspace)
     .bind(user)

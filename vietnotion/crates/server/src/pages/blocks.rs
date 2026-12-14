@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use sqlx::PgConnection;
 
-use super::{code, decode, diagram, handwriting, math, Ctx, Ids, Trash};
+use super::{code, decode, diagram, embeds, handwriting, math, Ctx, Ids, Trash};
 use crate::{permissions::PageRole, ApiError, AppState};
 
 /// Các kiểu khối đợt MVP. Trùng với ràng buộc `page_blocks_type_known` trong di trú 0004.
@@ -55,6 +55,10 @@ pub(crate) struct NewBlock {
     /// Chèn ngay sau khối này; không có thì thêm vào cuối.
     #[serde(default)]
     pub after: Option<i64>,
+    /// Đặt lên đầu danh sách cùng cấp (bỏ qua `after`). Thiếu cờ này thì không có cách nào chèn
+    /// một khối lên đầu trang mà giữ được danh tính các khối phía dưới.
+    #[serde(default)]
+    pub first: bool,
 }
 
 #[derive(Deserialize)]
@@ -71,6 +75,9 @@ struct BlockPatch {
 struct BlockMove {
     #[serde(default)]
     after: Option<i64>,
+    /// Chuyển lên đầu danh sách cùng cấp.
+    #[serde(default)]
+    first: bool,
     #[serde(default)]
     parent_block_id: Option<i64>,
 }
@@ -93,11 +100,7 @@ const SELECT_BLOCK: &str =
 
 /// Chuẩn hóa thuộc tính theo kiểu khối. Công thức sai cú pháp không bị từ chối: khối vẫn giữ
 /// nguyên văn và mang theo thông báo lỗi để hiện ngay tại khối.
-pub(crate) fn normalize(
-    block_type: &str,
-    content: &str,
-    props: &Value,
-) -> Result<Value, ApiError> {
+pub(crate) fn normalize(block_type: &str, content: &str, props: &Value) -> Result<Value, ApiError> {
     if !BLOCK_TYPES.contains(&block_type) {
         return Err(ApiError::Rejected(format!(
             "Kiểu khối không được hỗ trợ: {block_type}"
@@ -116,11 +119,18 @@ pub(crate) fn normalize(
     }
     match block_type {
         "heading" => {
-            let level = props.get("level").and_then(Value::as_i64).unwrap_or(1).clamp(1, 6);
+            let level = props
+                .get("level")
+                .and_then(Value::as_i64)
+                .unwrap_or(1)
+                .clamp(1, 6);
             props.insert("level".into(), json!(level));
         }
         "todo" => {
-            let checked = props.get("checked").and_then(Value::as_bool).unwrap_or(false);
+            let checked = props
+                .get("checked")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
             props.insert("checked".into(), json!(checked));
         }
         "toggle" => {
@@ -192,6 +202,7 @@ pub(crate) fn normalize(
             }
         }
         "handwriting" => handwriting::normalize(&mut props)?,
+        "embed" => embeds::normalize(&mut props)?,
         "image" if props.get("attachment").and_then(Value::as_str).is_none() => {
             return Err(ApiError::Rejected(
                 "Khối ảnh cần tham chiếu tới tệp trong kho tệp".into(),
@@ -202,13 +213,24 @@ pub(crate) fn normalize(
     Ok(Value::Object(props))
 }
 
-/// Vị trí cho một khối mới: ngay sau `after`, hoặc cuối danh sách cùng cấp.
+/// Vị trí cho một khối mới: đầu danh sách cùng cấp (`first`), ngay sau `after`, hoặc cuối.
 async fn next_position(
     db: &mut PgConnection,
     page: i64,
     parent: Option<i64>,
     after: Option<i64>,
+    first: bool,
 ) -> Result<f64, ApiError> {
+    if first {
+        return Ok(sqlx::query_scalar(
+            "SELECT coalesce(min(position) - 1, 0) FROM page_blocks
+             WHERE page_id = $1 AND parent_block_id IS NOT DISTINCT FROM $2",
+        )
+        .bind(page)
+        .bind(parent)
+        .fetch_one(db)
+        .await?);
+    }
     let Some(after) = after else {
         return Ok(sqlx::query_scalar(
             "SELECT coalesce(max(position) + 1, 0) FROM page_blocks
@@ -219,12 +241,13 @@ async fn next_position(
         .fetch_one(db)
         .await?);
     };
-    let current: f64 = sqlx::query_scalar("SELECT position FROM page_blocks WHERE id=$1 AND page_id=$2")
-        .bind(after)
-        .bind(page)
-        .fetch_optional(&mut *db)
-        .await?
-        .ok_or(ApiError::NotFound)?;
+    let current: f64 =
+        sqlx::query_scalar("SELECT position FROM page_blocks WHERE id=$1 AND page_id=$2")
+            .bind(after)
+            .bind(page)
+            .fetch_optional(&mut *db)
+            .await?
+            .ok_or(ApiError::NotFound)?;
     let following: Option<f64> = sqlx::query_scalar(
         "SELECT min(position) FROM page_blocks
          WHERE page_id = $1 AND parent_block_id IS NOT DISTINCT FROM $2 AND position > $3",
@@ -247,12 +270,13 @@ async fn check_block_parent(
     let Some(parent) = parent else {
         return Ok(());
     };
-    let kind: String = sqlx::query_scalar("SELECT block_type FROM page_blocks WHERE id=$1 AND page_id=$2")
-        .bind(parent)
-        .bind(page)
-        .fetch_optional(db)
-        .await?
-        .ok_or(ApiError::NotFound)?;
+    let kind: String =
+        sqlx::query_scalar("SELECT block_type FROM page_blocks WHERE id=$1 AND page_id=$2")
+            .bind(parent)
+            .bind(page)
+            .fetch_optional(db)
+            .await?
+            .ok_or(ApiError::NotFound)?;
     if kind != "toggle" {
         return Err(ApiError::Rejected(
             "Chỉ khối gấp mở mới chứa được khối con".into(),
@@ -261,11 +285,7 @@ async fn check_block_parent(
     Ok(())
 }
 
-async fn check_attachment(
-    db: &mut PgConnection,
-    page: i64,
-    props: &Value,
-) -> Result<(), ApiError> {
+async fn check_attachment(db: &mut PgConnection, page: i64, props: &Value) -> Result<(), ApiError> {
     let Some(attachment) = props.get("attachment").and_then(Value::as_str) else {
         return Ok(());
     };
@@ -395,7 +415,14 @@ pub(crate) async fn insert(ctx: &mut Ctx, page: i64, input: NewBlock) -> Result<
     check_block_parent(ctx.db(), page, input.parent_block_id).await?;
     check_attachment(ctx.db(), page, &props).await?;
     check_diagram_allowed(ctx.db(), page, &input.block_type, &props).await?;
-    let position = next_position(ctx.db(), page, input.parent_block_id, input.after).await?;
+    let position = next_position(
+        ctx.db(),
+        page,
+        input.parent_block_id,
+        input.after,
+        input.first,
+    )
+    .await?;
     let row: BlockRow = sqlx::query_as(
         "INSERT INTO page_blocks(page_id, block_type, content, props, parent_block_id, position)
          VALUES ($1, $2, $3, $4, $5, $6)
@@ -514,7 +541,14 @@ pub(crate) async fn move_block(
         return Err(ApiError::Rejected("Khối không chứa được chính nó".into()));
     }
     check_block_parent(ctx.db(), page.id, input.parent_block_id).await?;
-    let position = next_position(ctx.db(), page.id, input.parent_block_id, input.after).await?;
+    let position = next_position(
+        ctx.db(),
+        page.id,
+        input.parent_block_id,
+        input.after,
+        input.first,
+    )
+    .await?;
     let row: BlockRow = sqlx::query_as(
         "UPDATE page_blocks SET parent_block_id = $3, position = $4
          WHERE id = $1 AND page_id = $2
@@ -541,13 +575,14 @@ pub(crate) async fn raw(
     let mut ctx = Ctx::begin(&state, &headers).await?;
     let page = ctx.open(ids.page()?, PageRole::Viewer, Trash::Live).await?;
     let block = ids.block()?;
-    let row: (String, String, Value) =
-        sqlx::query_as("SELECT block_type, content, props FROM page_blocks WHERE id=$1 AND page_id=$2")
-            .bind(block)
-            .bind(page.id)
-            .fetch_optional(ctx.db())
-            .await?
-            .ok_or(ApiError::NotFound)?;
+    let row: (String, String, Value) = sqlx::query_as(
+        "SELECT block_type, content, props FROM page_blocks WHERE id=$1 AND page_id=$2",
+    )
+    .bind(block)
+    .bind(page.id)
+    .fetch_optional(ctx.db())
+    .await?
+    .ok_or(ApiError::NotFound)?;
     ctx.commit().await?;
     let lines = row.1.lines().count();
     Ok(Json(json!({

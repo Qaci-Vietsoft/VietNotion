@@ -35,3 +35,16 @@ export function matchesQuery(
     (hay) => hay.startsWith(needle) || hay.split(" ").some((word) => word.startsWith(needle)),
   );
 }
+
+/**
+ * Khớp tên trang theo từng từ: mọi từ trong truy vấn phải là đầu của một từ nào đó trong tên,
+ * không kể thứ tự, bỏ dấu và bỏ dấu câu. Nhờ vậy "mau bao cao" khớp "Mẫu: Báo cáo tuần" — so
+ * khớp chuỗi con thì trượt vì dấu hai chấm chen giữa.
+ */
+export function matchesWords(query: string, title: string): boolean {
+  const split = (text: string) => foldForMatch(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const needles = split(query);
+  if (needles.length === 0) return true;
+  const words = split(title);
+  return needles.every((needle) => words.some((word) => word.startsWith(needle)));
+}

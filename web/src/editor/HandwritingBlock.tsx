@@ -106,6 +106,8 @@ export const HandwritingBlock = createReactBlockSpec(
       // Lúc lưu lên máy chủ nó được đọc lại thành mảng (`serialize.ts`).
       strokes: { default: "[]" },
       height: { default: 220 },
+      /** Chú thích do người viết đặt; là phần chữ duy nhất mà tìm kiếm và AI đọc được. */
+      caption: { default: "" },
     },
   },
   {
@@ -115,6 +117,10 @@ export const HandwritingBlock = createReactBlockSpec(
       const [color, setColor] = useState(COLORS[0].value);
       const [drawing, setDrawing] = useState<Stroke | null>(null);
       const surface = useRef<SVGSVGElement>(null);
+      const [caption, setCaption] = useState<string>(block.props.caption);
+      const saveCaption = () => {
+        if (caption !== block.props.caption) editor.updateBlock(block, { props: { caption } });
+      };
       const height = Number(block.props.height) || 220;
 
       const commit = useCallback(
@@ -260,6 +266,27 @@ export const HandwritingBlock = createReactBlockSpec(
               ))}
             </g>
           </svg>
+          {editor.isEditable ? (
+            <input
+              className="vn-ink-caption"
+              aria-label="Chú thích khung viết tay"
+              placeholder="Chú thích (ví dụ: Sơ đồ luồng duyệt nghỉ phép) — để tìm kiếm và AI đọc được"
+              value={caption}
+              contentEditable={false}
+              onChange={(event) => setCaption(event.target.value)}
+              onBlur={saveCaption}
+              onKeyDown={(event) => {
+                // Không để trình soạn thảo bắt phím (Enter tách khối, Backspace xoá khối…).
+                event.stopPropagation();
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  saveCaption();
+                }
+              }}
+            />
+          ) : block.props.caption ? (
+            <p className="vn-ink-caption">{block.props.caption}</p>
+          ) : null}
         </div>
       );
     },

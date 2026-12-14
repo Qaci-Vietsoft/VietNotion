@@ -41,52 +41,124 @@ function sameProps(left: unknown, right: unknown): boolean {
   return JSON.stringify(left ?? {}) === JSON.stringify(right ?? {});
 }
 
+/**
+ * Id BlockNote → id máy chủ của các khối đã lưu trong phiên này, theo từng trang.
+ *
+ * Khối nạp từ máy chủ mang sẵn id máy chủ (chuỗi số). Khối vừa gõ mang id ngẫu nhiên của BlockNote;
+ * sau lần lưu đầu nó có id máy chủ, và bảng này nhớ điều đó để lần lưu sau sửa đúng khối ấy thay
+ * vì xoá đi tạo lại.
+ */
+export type IdMap = Map<string, number>;
+
+/** Khối máy chủ mà một khối nháp vốn là, nếu có. */
+function identityOf(draft: DraftBlock, known: IdMap): number | undefined {
+  if (!draft.local_id) return undefined;
+  if (/^\d+$/.test(draft.local_id)) return Number(draft.local_id);
+  return known.get(draft.local_id);
+}
+
+/**
+ * Lưu theo **danh tính**, không theo vị trí.
+ *
+ * Bản cũ ghép khối nháp thứ i với khối đã lưu thứ i: chèn một đoạn lên đầu trang thì mọi khối phía
+ * dưới bị ghi đè nội dung sang id khác — nhận xét neo theo khối nhảy sang chỗ khác, lịch sử ghi
+ * "sửa" thay vì "chèn". Giờ mỗi khối nháp tìm đúng khối máy chủ của nó; khối đứng sai chỗ thì được
+ * chuyển (`move`), khối mới được tạo đúng chỗ, khối không còn ai nhận thì bị xoá.
+ *
+ * Hàng của bảng là ngoại lệ: một bảng BlockNote là nhiều khối máy chủ, chỉ hàng đầu mang id; các
+ * hàng sau nhận khối `table` đứng ngay sau hàng vừa dùng.
+ */
 export async function savePage(
   page: number,
   saved: ServerBlock[],
   drafts: DraftBlock[],
+  known: IdMap = new Map(),
 ): Promise<ServerBlock[]> {
   const flat = flatten(drafts, null, []);
   const ordered = orderSaved(saved);
-  const ids: Array<number | null> = [];
+  const byId = new Map(saved.map((block) => [block.id, block]));
+  // Id đã có khối nháp nhận làm của mình: không đem dùng cho khối khác.
+  const claimed = new Set<number>();
+  for (const { draft } of flat) {
+    const id = identityOf(draft, known);
+    if (id !== undefined && byId.has(id)) claimed.add(id);
+  }
+
+  // Thứ tự hiện có ở máy chủ theo từng khối cha, cập nhật dần khi tạo hay chuyển khối.
+  const order = new Map<number | null, number[]>();
+  const listOf = (parent: number | null) => {
+    if (!order.has(parent)) order.set(parent, []);
+    return order.get(parent)!;
+  };
+  for (const block of ordered) listOf(block.parent_block_id ?? null).push(block.id);
+  const place = (id: number, parent: number | null, after: number | null) => {
+    for (const list of order.values()) {
+      const at = list.indexOf(id);
+      if (at >= 0) list.splice(at, 1);
+    }
+    const list = listOf(parent);
+    list.splice(after === null ? 0 : list.indexOf(after) + 1, 0, id);
+  };
+
+  const ids: number[] = [];
   const keep = new Set<number>();
-  const lastAtParent = new Map<number | null, number | null>();
+  const lastAt = new Map<number | null, number | null>();
+  let previous: { id: number; type: string } | null = null;
 
-  for (let index = 0; index < flat.length; index += 1) {
-    const { draft, parent } = flat[index];
+  for (const { draft, parent } of flat) {
     const parentId = parent === null ? null : ids[parent];
-    const candidate = ordered[index];
-    const reusable =
-      candidate !== undefined &&
-      (candidate.parent_block_id ?? null) === parentId &&
-      !keep.has(candidate.id);
+    const after = lastAt.get(parentId) ?? null;
+    const identity = identityOf(draft, known);
 
-    if (reusable) {
+    let candidate: ServerBlock | undefined;
+    if (identity !== undefined && byId.has(identity) && !keep.has(identity)) {
+      candidate = byId.get(identity);
+    } else if (identity === undefined && draft.type === "table" && previous?.type === "table") {
+      const next = ordered[ordered.findIndex((block) => block.id === previous!.id) + 1];
+      if (next && next.type === "table" && !keep.has(next.id) && !claimed.has(next.id)) candidate = next;
+    }
+
+    let id: number;
+    if (candidate) {
+      id = candidate.id;
+      // Khối đứng trước trong thứ tự hiện có, bỏ qua các khối sắp bị xoá (không ai nhận, chưa
+      // dùng): xoá khối đầu không được kéo theo một lệnh chuyển thừa cho khối thứ hai.
+      const list = listOf(candidate.parent_block_id ?? null);
+      let before: number | null = null;
+      for (let at = list.indexOf(id) - 1; at >= 0; at -= 1) {
+        if (claimed.has(list[at]) || keep.has(list[at])) {
+          before = list[at];
+          break;
+        }
+      }
+      if ((candidate.parent_block_id ?? null) !== parentId || before !== after) {
+        await api.moveBlock(page, id, { parent_block_id: parentId, after, first: after === null });
+        place(id, parentId, after);
+      }
       const unchanged =
         candidate.type === draft.type &&
         candidate.content === draft.content &&
         sameProps(candidate.props, draft.props);
       if (!unchanged) {
-        await api.updateBlock(page, candidate.id, {
-          type: draft.type,
-          content: draft.content,
-          props: draft.props,
-        });
+        await api.updateBlock(page, id, { type: draft.type, content: draft.content, props: draft.props });
       }
-      ids.push(candidate.id);
-      keep.add(candidate.id);
-      lastAtParent.set(parentId, candidate.id);
-      continue;
+    } else {
+      const created = await api.createBlock(page, {
+        type: draft.type,
+        content: draft.content,
+        props: draft.props,
+        parent_block_id: parentId,
+        after,
+        first: after === null,
+      });
+      id = created.id;
+      place(id, parentId, after);
     }
-
-    const created = await api.createBlock(page, {
-      ...draft,
-      parent_block_id: parentId,
-      after: lastAtParent.get(parentId) ?? null,
-    });
-    ids.push(created.id);
-    keep.add(created.id);
-    lastAtParent.set(parentId, created.id);
+    if (draft.local_id) known.set(draft.local_id, id);
+    ids.push(id);
+    keep.add(id);
+    lastAt.set(parentId, id);
+    previous = { id, type: draft.type };
   }
 
   for (const block of ordered) {

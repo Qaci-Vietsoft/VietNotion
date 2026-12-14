@@ -12,9 +12,12 @@
 
 use std::collections::{HashMap, HashSet};
 
+use std::io::Write as _;
+
 use axum::{
     extract::{Path, State},
-    http::HeaderMap,
+    http::{header, HeaderMap},
+    response::{IntoResponse, Response},
     routing::get,
     Json, Router,
 };
@@ -38,7 +41,9 @@ pub const VIETNAMESE_FONT: &[u8] = include_bytes!("../../assets/fonts/DejaVuSans
 const MAX_DEPTH: i32 = 32;
 
 pub(crate) fn router() -> Router<AppState> {
-    Router::new().route("/api/pages/:page/export/:format", get(export))
+    Router::new()
+        .route("/api/pages/:page/export/:format", get(export))
+        .route("/api/workspaces/:workspace/export", get(export_workspace))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -100,12 +105,14 @@ async fn collect(db: &mut PgConnection, root: i64, user: i64) -> Result<Export, 
              UNION ALL
              SELECT p.id, p.parent_id, p.title, t.depth + 1
                FROM pages p JOIN tree t ON p.parent_id = t.id
-              WHERE t.depth < $3
+              WHERE t.depth < $3 AND p.deleted_at IS NULL
          )
          SELECT t.id, t.parent_id, t.title,
                 effective_role(t.id, $2) IS NOT NULL AS visible,
+                -- Theo vị trí, không theo id: khối chèn lên đầu trang có id lớn hơn nhưng
+                -- phải đứng đầu trong bản xuất.
                 ARRAY(SELECT b.content FROM page_blocks b
-                       WHERE b.page_id = t.id ORDER BY b.id) AS blocks
+                       WHERE b.page_id = t.id ORDER BY b.position, b.id) AS blocks
            FROM tree t ORDER BY t.id",
     )
     .bind(root)
@@ -154,6 +161,14 @@ async fn collect(db: &mut PgConnection, root: i64, user: i64) -> Result<Export, 
 /// Đổi liên kết tới trang: cùng bản xuất thì thành liên kết nội bộ, ngoài bản xuất thì chỉ còn
 /// lại chữ, không dẫn ra ngoài tệp.
 fn rewrite_links(text: &str, included: &HashSet<i64>) -> String {
+    rewrite_links_with(text, |page| {
+        included.contains(&page).then(|| format!("#page-{page}"))
+    })
+}
+
+/// Như [`rewrite_links`], nhưng nơi đến của liên kết trang do `target` quyết (bản xuất nhiều
+/// tệp trỏ tới tệp `.md` của trang thay vì một mỏ neo trong cùng tệp).
+fn rewrite_links_with(text: &str, target: impl Fn(i64) -> Option<String>) -> String {
     let mut output = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(start) = rest.find('[') {
@@ -170,20 +185,19 @@ fn rewrite_links(text: &str, included: &HashSet<i64>) -> String {
             rest = &candidate[1..];
             continue;
         };
-        let Some((target, after_link)) = after_label.split_once(')') else {
+        let Some((link, after_link)) = after_label.split_once(')') else {
             output.push('[');
             rest = &candidate[1..];
             continue;
         };
-        match target
+        match link
             .strip_prefix("/pages/")
             .and_then(|id| id.parse().ok())
+            .and_then(&target)
         {
-            Some(page) if included.contains(&page) => {
-                output.push_str(&format!("[{label}](#page-{page})"));
-            }
+            Some(destination) => output.push_str(&format!("[{label}]({destination})")),
             // Liên kết tới trang không có trong bản xuất — hoặc tới chỗ nào khác — chỉ còn chữ.
-            _ => output.push_str(label),
+            None => output.push_str(label),
         }
         rest = after_link;
     }
@@ -373,6 +387,292 @@ async fn export(
         }
     }
     Ok(Json(body))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Xuất toàn bộ không gian (NOT-14.1, X-1)
+// ---------------------------------------------------------------------------------------------
+
+/// Thư mục chứa tệp đính kèm trong tệp nén.
+const ATTACHMENT_DIR: &str = "_tep_dinh_kem";
+
+/// Một trang của không gian, đọc kèm kết luận quyền của người xuất.
+#[derive(sqlx::FromRow)]
+struct WorkspaceRow {
+    id: i64,
+    parent_id: Option<i64>,
+    title: String,
+    visible: bool,
+    blocks: Vec<String>,
+    /// Ô của hàng bảng dữ liệu ("Tên: giá trị · …"); `None` với trang thường.
+    cells: Option<String>,
+}
+
+/// Tên tệp an toàn trên mọi hệ điều hành, vẫn giữ dấu tiếng Việt.
+fn file_name(title: &str) -> String {
+    let cleaned: String = title
+        .chars()
+        .map(|c| {
+            if c.is_control() || "/\\:*?\"<>|".contains(c) {
+                '-'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let cleaned = cleaned.trim().trim_matches('.').trim();
+    let cut: String = cleaned.chars().take(80).collect();
+    if cut.is_empty() {
+        "Trang không tên".into()
+    } else {
+        cut
+    }
+}
+
+/// Đường dẫn tương đối từ tệp `from` tới tệp `to` (cả hai tính từ gốc tệp nén).
+fn relative(from: &str, to: &str) -> String {
+    let depth = from.matches('/').count();
+    let mut out = "../".repeat(depth);
+    out.push_str(
+        &to.split('/')
+            .map(encode_segment)
+            .collect::<Vec<_>>()
+            .join("/"),
+    );
+    out
+}
+
+/// Mã hoá phần đường dẫn cho liên kết Markdown: dấu cách và ngoặc làm hỏng cú pháp liên kết.
+fn encode_segment(segment: &str) -> String {
+    segment
+        .chars()
+        .map(|c| match c {
+            ' ' => "%20".to_string(),
+            '(' => "%28".to_string(),
+            ')' => "%29".to_string(),
+            '#' => "%23".to_string(),
+            '%' => "%25".to_string(),
+            _ => c.to_string(),
+        })
+        .collect()
+}
+
+/// Một trang đã xếp chỗ trong tệp nén.
+struct Placed<'a> {
+    row: &'a WorkspaceRow,
+    /// Đường dẫn tệp `.md` của trang.
+    path: String,
+    depth: usize,
+}
+
+/// Xếp mỗi trang **được xem** vào một tệp: trang con nằm trong thư mục mang tên trang cha.
+/// Trang mà người xuất không xem được bị bỏ hẳn, kể cả tên (không thành tên thư mục): trang con
+/// xem được của nó được đưa lên dưới tổ tiên gần nhất xem được, hoặc lên gốc.
+fn place(rows: &[WorkspaceRow]) -> Vec<Placed<'_>> {
+    let by_id: HashMap<i64, &WorkspaceRow> = rows.iter().map(|row| (row.id, row)).collect();
+    let visible_parent = |row: &WorkspaceRow| -> Option<i64> {
+        let mut cursor = row.parent_id;
+        let mut guard = 0;
+        while let Some(id) = cursor {
+            let parent = by_id.get(&id)?;
+            if parent.visible {
+                return Some(id);
+            }
+            cursor = parent.parent_id;
+            guard += 1;
+            if guard > MAX_DEPTH {
+                return None;
+            }
+        }
+        None
+    };
+    let mut children: HashMap<Option<i64>, Vec<&WorkspaceRow>> = HashMap::new();
+    for row in rows.iter().filter(|row| row.visible) {
+        children.entry(visible_parent(row)).or_default().push(row);
+    }
+    let mut placed = Vec::new();
+    let mut stack: Vec<(Option<i64>, String, usize)> = vec![(None, String::new(), 0)];
+    while let Some((parent, folder, depth)) = stack.pop() {
+        let Some(list) = children.get(&parent) else {
+            continue;
+        };
+        let mut taken: HashSet<String> = HashSet::new();
+        for row in list {
+            let mut name = file_name(&row.title);
+            if !taken.insert(name.to_lowercase()) {
+                name = format!("{name} ({})", row.id);
+                taken.insert(name.to_lowercase());
+            }
+            let path = format!("{folder}{name}.md");
+            stack.push((Some(row.id), format!("{folder}{name}/"), depth + 1));
+            placed.push(Placed { row, path, depth });
+        }
+    }
+    placed.sort_by(|a, b| a.path.cmp(&b.path));
+    placed
+}
+
+/// Gom cả không gian thành một tệp nén: mỗi trang một tệp Markdown theo cây, tệp đính kèm của
+/// các trang đó, và `README.md` làm mục lục.
+async fn export_workspace(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(workspace): Path<i64>,
+) -> Result<Response, ApiError> {
+    let user = state.user(&headers).await?;
+    let pool = state.db.as_ref().ok_or(ApiError::Unavailable)?;
+    let mut tx = pool.begin().await?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
+        .execute(&mut *tx)
+        .await?;
+    // Người ngoài không gian không được biết không gian có tồn tại.
+    let name: String = sqlx::query_scalar(
+        "SELECT w.name FROM workspaces w
+           JOIN workspace_members m ON m.workspace_id = w.id AND m.user_id = $2
+          WHERE w.id = $1",
+    )
+    .bind(workspace)
+    .bind(user)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+
+    let rows: Vec<WorkspaceRow> = sqlx::query_as(&format!(
+        "SELECT p.id, p.parent_id, p.title,
+                effective_role(p.id, $2) IS NOT NULL AS visible,
+                ARRAY(SELECT b.content FROM page_blocks b
+                       WHERE b.page_id = p.id ORDER BY b.position, b.id) AS blocks,
+                {cells} AS cells
+           FROM pages p
+          WHERE p.workspace_id = $1 AND p.deleted_at IS NULL AND p.is_template = false
+          ORDER BY p.id",
+        cells = super::retrieval::ROW_CELLS_SQL,
+    ))
+    .bind(workspace)
+    .bind(user)
+    .fetch_all(&mut *tx)
+    .await?;
+    let visible: Vec<i64> = rows
+        .iter()
+        .filter(|row| row.visible)
+        .map(|row| row.id)
+        .collect();
+    let attachments: Vec<(String, String, Vec<u8>)> = sqlx::query_as(
+        "SELECT id::text, filename, bytes FROM attachments WHERE page_id = ANY($1) ORDER BY uploaded_at, id",
+    )
+    .bind(&visible)
+    .fetch_all(&mut *tx)
+    .await?;
+    tx.commit().await?;
+
+    let excluded = rows.len() - visible.len();
+    let bytes = build_archive(&name, &rows, &attachments, excluded)?;
+    let ascii = "vietnotion-khong-gian.zip";
+    let encoded: String = file_name(&name)
+        .bytes()
+        .map(|b| {
+            if b.is_ascii_alphanumeric() {
+                (b as char).to_string()
+            } else {
+                format!("%{b:02X}")
+            }
+        })
+        .collect();
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/zip".to_string()),
+            (
+                header::CONTENT_DISPOSITION,
+                format!("attachment; filename=\"{ascii}\"; filename*=UTF-8''{encoded}.zip"),
+            ),
+            (
+                header::HeaderName::from_static("x-excluded-pages"),
+                excluded.to_string(),
+            ),
+        ],
+        bytes,
+    )
+        .into_response())
+}
+
+fn build_archive(
+    workspace: &str,
+    rows: &[WorkspaceRow],
+    attachments: &[(String, String, Vec<u8>)],
+    excluded: usize,
+) -> Result<Vec<u8>, ApiError> {
+    let placed = place(rows);
+    let paths: HashMap<i64, &str> = placed.iter().map(|p| (p.row.id, p.path.as_str())).collect();
+    let files: HashMap<&str, String> = attachments
+        .iter()
+        .map(|(id, filename, _)| {
+            (
+                id.as_str(),
+                format!("{ATTACHMENT_DIR}/{}-{}", &id[..8], file_name(filename)),
+            )
+        })
+        .collect();
+
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let fail = |_| ApiError::Rejected("Không dựng được tệp nén".into());
+
+    for page in &placed {
+        let mut text = format!("# {}\n\n", page.row.title);
+        if let Some(cells) = page.row.cells.as_deref().filter(|c| !c.is_empty()) {
+            for cell in cells.split(" · ") {
+                text.push_str(&format!("- {cell}\n"));
+            }
+            text.push('\n');
+        }
+        for raw in &page.row.blocks {
+            let mut line = rewrite_links_with(&Block::parse(raw).to_markdown(), |id| {
+                paths.get(&id).map(|to| relative(&page.path, to))
+            });
+            for (id, file) in &files {
+                line = line.replace(
+                    &format!("/api/attachments/{id}"),
+                    &relative(&page.path, file),
+                );
+            }
+            text.push_str(&line);
+            text.push_str("\n\n");
+        }
+        zip.start_file(page.path.as_str(), options).map_err(fail)?;
+        zip.write_all(text.as_bytes())
+            .map_err(|_| ApiError::Rejected("Không ghi được tệp nén".into()))?;
+    }
+    for (id, _, bytes) in attachments {
+        zip.start_file(files[id.as_str()].as_str(), options)
+            .map_err(fail)?;
+        zip.write_all(bytes)
+            .map_err(|_| ApiError::Rejected("Không ghi được tệp nén".into()))?;
+    }
+
+    let mut index = format!(
+        "# {workspace}\n\nBản xuất toàn bộ không gian từ VietNotion: {} trang, {} tệp đính kèm.\n",
+        placed.len(),
+        attachments.len()
+    );
+    if excluded > 0 {
+        index.push_str(&format!(
+            "\n{excluded} trang không có trong bản xuất vì bạn không có quyền xem.\n"
+        ));
+    }
+    index.push_str("\n## Mục lục\n\n");
+    for page in &placed {
+        index.push_str(&format!(
+            "{}- [{}]({})\n",
+            "  ".repeat(page.depth),
+            page.row.title,
+            relative("README.md", &page.path)
+        ));
+    }
+    zip.start_file("README.md", options).map_err(fail)?;
+    zip.write_all(index.as_bytes())
+        .map_err(|_| ApiError::Rejected("Không ghi được tệp nén".into()))?;
+    Ok(zip.finish().map_err(fail)?.into_inner())
 }
 
 #[cfg(test)]

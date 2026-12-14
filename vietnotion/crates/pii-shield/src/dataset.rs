@@ -142,7 +142,10 @@ pub fn synthetic_dataset() -> Vec<DatasetSample> {
         DatasetSample {
             id: "email-thu-hai",
             text: "Tài khoản nhận thông báo là hoa_le99@example.com trong hệ thống.",
-            entities: vec![LabeledEntity::standard(PiiKind::Email, "hoa_le99@example.com")],
+            entities: vec![LabeledEntity::standard(
+                PiiKind::Email,
+                "hoa_le99@example.com",
+            )],
         },
         DatasetSample {
             id: "ten-co-dau",
