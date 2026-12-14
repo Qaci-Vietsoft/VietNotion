@@ -17,20 +17,33 @@ const config = {
 
 export const firebaseEnabled = Boolean(config.apiKey && config.authDomain && config.projectId);
 
-let authPromise: Promise<Auth> | null = null;
+type AuthModule = typeof import("firebase/auth");
 
-async function auth(): Promise<Auth> {
-  if (!firebaseEnabled) throw new Error("Chưa cấu hình Firebase");
+let authPromise: Promise<{ auth: Auth; mod: AuthModule }> | null = null;
+/** Có giá trị khi SDK đã nạp xong: nút Google cần gọi được Firebase ngay trong cú bấm. */
+let ready: { auth: Auth; mod: AuthModule } | null = null;
+
+/**
+ * Nạp SDK Firebase. Màn đăng nhập gọi hàm này ngay khi hiện, vì trình duyệt chỉ cho mở cửa sổ
+ * đăng nhập Google khi lệnh mở chạy trong chính cú bấm — nạp SDK sau cú bấm là bị chặn.
+ */
+export function prepareFirebase(): Promise<{ auth: Auth; mod: AuthModule }> {
+  if (!firebaseEnabled) return Promise.reject(new Error("Chưa cấu hình Firebase"));
   authPromise ??= (async () => {
-    const [{ initializeApp }, { getAuth }] = await Promise.all([
+    const [{ initializeApp }, mod] = await Promise.all([
       import("firebase/app"),
       import("firebase/auth"),
     ]);
-    const auth = getAuth(initializeApp(config));
+    const auth = mod.getAuth(initializeApp(config));
     auth.languageCode = "vi";
-    return auth;
+    ready = { auth, mod };
+    return ready;
   })();
   return authPromise;
+}
+
+async function auth(): Promise<Auth> {
+  return (await prepareFirebase()).auth;
 }
 
 /** Kết quả một lần đăng nhập: có ID token dùng được, hoặc email còn chờ xác minh. */
@@ -44,12 +57,58 @@ async function outcome(user: User): Promise<FirebaseOutcome> {
   return { kind: "token", idToken: await user.getIdToken(true) };
 }
 
-export async function signInWithGoogle(): Promise<FirebaseOutcome> {
-  const { GoogleAuthProvider, signInWithPopup } = await import("firebase/auth");
-  const provider = new GoogleAuthProvider();
+function googleProvider(mod: AuthModule) {
+  const provider = new mod.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
-  const result = await signInWithPopup(await auth(), provider);
-  return outcome(result.user);
+  return provider;
+}
+
+/**
+ * Mở cửa sổ đăng nhập Google. Không có `await` nào trước `signInWithPopup`, để lệnh mở cửa sổ
+ * vẫn nằm trong cú bấm của người dùng. Trình duyệt vẫn chặn thì chuyển cả trang sang Google
+ * (kết quả nhận lại ở `finishRedirectSignIn` khi trang tải lại).
+ */
+export function signInWithGoogle(): Promise<FirebaseOutcome | null> {
+  if (!ready) {
+    return prepareFirebase().then(() => {
+      throw new Error("Đang tải trình đăng nhập Google, bấm lại một lần nữa.");
+    });
+  }
+  const { auth, mod } = ready;
+  return mod.signInWithPopup(auth, googleProvider(mod)).then(
+    (result) => outcome(result.user),
+    async (reason: unknown) => {
+      if ((reason as { code?: string } | null)?.code !== "auth/popup-blocked") throw reason;
+      try {
+        window.sessionStorage.setItem(REDIRECT_FLAG, "1");
+      } catch {
+        // Không ghi được sessionStorage thì sau khi quay về không nhận kết quả tự động;
+        // người dùng bấm Google lần nữa là xong vì Firebase đã nhớ phiên.
+      }
+      await mod.signInWithRedirect(auth, googleProvider(mod));
+      return null;
+    },
+  );
+}
+
+const REDIRECT_FLAG = "vn-google-redirect";
+
+/**
+ * Trang vừa quay về từ Google sau khi đăng nhập kiểu chuyển trang: lấy kết quả. Chỉ hỏi Firebase
+ * khi chính trang này đã chuyển đi, vì `getRedirectResult` chậm và khoá màn đăng nhập trong lúc chờ.
+ */
+export async function finishRedirectSignIn(): Promise<FirebaseOutcome | null> {
+  let pending = false;
+  try {
+    pending = window.sessionStorage.getItem(REDIRECT_FLAG) === "1";
+    window.sessionStorage.removeItem(REDIRECT_FLAG);
+  } catch {
+    pending = false;
+  }
+  if (!pending) return null;
+  const { auth, mod } = await prepareFirebase();
+  const result = await mod.getRedirectResult(auth);
+  return result ? outcome(result.user) : null;
 }
 
 export async function signInWithEmail(email: string, password: string): Promise<FirebaseOutcome> {
@@ -87,8 +146,8 @@ export async function resetPassword(email: string): Promise<void> {
 
 export async function firebaseSignOut(): Promise<void> {
   if (!firebaseEnabled || authPromise === null) return;
-  const { signOut } = await import("firebase/auth");
-  await signOut(await auth());
+  const { auth, mod } = await authPromise;
+  await mod.signOut(auth);
 }
 
 /** Mã lỗi Firebase thành câu tiếng Việt người dùng hiểu được. */

@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { api, storeToken } from "../api";
 import {
+  finishRedirectSignIn,
   firebaseEnabled,
   firebaseMessage,
+  prepareFirebase,
   recheckVerification,
   resendVerification,
   resetPassword,
@@ -80,6 +82,7 @@ function FirebaseSignIn({ onSignedIn }: { onSignedIn: (token: string) => void })
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   /** Chạy một bước Firebase; có ID token thì đổi lấy phiên của máy chủ VietNotion. */
   async function run(step: () => Promise<FirebaseOutcome | null | void>) {
@@ -102,6 +105,25 @@ function FirebaseSignIn({ onSignedIn }: { onSignedIn: (token: string) => void })
       setBusy(false);
     }
   }
+
+  // Nạp SDK ngay khi màn hiện (để nút Google mở được cửa sổ), và nhận kết quả nếu trang vừa
+  // quay về từ Google sau đăng nhập kiểu chuyển trang.
+  useEffect(() => {
+    let cancelled = false;
+    prepareFirebase()
+      .then(() => {
+        if (cancelled) return;
+        setLoaded(true);
+        void run(finishRedirectSignIn);
+      })
+      .catch((reason) => {
+        if (!cancelled) setError(firebaseMessage(reason));
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (pending !== null) {
     return (
@@ -174,7 +196,7 @@ function FirebaseSignIn({ onSignedIn }: { onSignedIn: (token: string) => void })
         }}
       >
         <h1>VietNotion</h1>
-        <button type="button" disabled={busy} onClick={() => void run(signInWithGoogle)}>
+        <button type="button" disabled={busy || !loaded} onClick={() => void run(signInWithGoogle)}>
           Đăng nhập bằng Google
         </button>
         <p className="vn-signin-or">hoặc dùng email</p>
