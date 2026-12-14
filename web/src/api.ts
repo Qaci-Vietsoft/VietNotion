@@ -155,6 +155,8 @@ export interface SearchHit {
   title: string;
   excerpt: string | null;
   score: number;
+  /** Đoạn khớp nhất trong trang (mở kết quả thì cuộn tới và nháy sáng); `null` khi chỉ khớp theo tên. */
+  passage?: { block_id: number; text: string; marks: Array<[number, number]>; score: number } | null;
 }
 
 /** Một trang được nhắc tới ở chỗ khác: chỉ cần định danh và tiêu đề hiện hành. */
@@ -227,6 +229,8 @@ export interface TemplateSummary {
   description?: string | null;
   /** Số trang con đi kèm mẫu. */
   children?: number;
+  /** Nhóm của mẫu (Công việc, Học tập…); mẫu người dùng tự đánh dấu thì không có. */
+  category?: string | null;
 }
 
 /** Bốn vai trò trên một trang, xếp theo quyền tăng dần. */
@@ -246,6 +250,25 @@ export interface PagePermissions {
 }
 
 export type WorkspaceRole = "admin" | "member";
+
+export type AutomationTrigger = { type: "row_created" } | { type: "cell_changed"; column: number; to?: unknown; from?: unknown };
+export type AutomationAction =
+  | { type: "set_cell"; column: number; value: unknown }
+  | { type: "notify"; user?: number; person_column?: number; message?: string };
+
+export interface AutomationInput {
+  name: string;
+  trigger: AutomationTrigger;
+  actions: AutomationAction[];
+}
+
+export interface Automation extends AutomationInput {
+  id: number;
+  enabled: boolean;
+  last_run_at: string | null;
+  run_count: number;
+  last_error: string | null;
+}
 
 export interface ApiToken {
   id: number;
@@ -419,6 +442,8 @@ export interface AppNotification {
   page_title: string;
   author: string | null;
   excerpt: string | null;
+  /** Lời nhắn của luật tự động; không có thì là thông báo nhắc tên. */
+  message?: string | null;
   read: boolean;
   created_at: string;
 }
@@ -565,6 +590,9 @@ export const api = {
       { resolved },
     ),
   /** Người nhắc tên được: chỉ người có quyền xem trang (máy chủ lọc bằng hàm kiểm quyền chung). */
+  /** Nhắc tên một người ngay trong nội dung trang (tạo thông báo cho họ). */
+  mentionInPage: (page: number, user: number) =>
+    request<{ mentioned: number }>("POST", `/api/pages/${page}/collab/mentions`, { user }),
   mentionCandidates: (page: number, q: string) =>
     request<{ candidates: Array<{ id: number; name: string }> }>(
       "GET",
@@ -696,6 +724,15 @@ export const api = {
     request<{ deleted: number }>("DELETE", `/api/workspaces/${workspace}/webhooks/${id}`),
   testWebhook: (workspace: number, id: number) =>
     request<{ ok: boolean; status: number | null; error: string | null }>("POST", `/api/workspaces/${workspace}/webhooks/${id}/test`, {}),
+  /** Tự động hóa của bảng dữ liệu. Chỉ chủ bảng lập, sửa, xoá; người sửa được bảng xem được danh sách. */
+  automations: (table: number) =>
+    request<{ automations: Automation[]; limit: number }>("GET", `/api/databases/${table}/automations`),
+  createAutomation: (table: number, rule: AutomationInput) =>
+    request<Automation>("POST", `/api/databases/${table}/automations`, rule),
+  updateAutomation: (table: number, id: number, change: Partial<AutomationInput> & { enabled?: boolean }) =>
+    request<Automation>("PATCH", `/api/databases/${table}/automations/${id}`, change),
+  deleteAutomation: (table: number, id: number) =>
+    request<{ deleted: number }>("DELETE", `/api/databases/${table}/automations/${id}`),
   permissions: (page: number) =>
     request<PagePermissions>("GET", `/api/pages/${page}/permissions`),
   /** Thân yêu cầu là đúng một chuỗi JSON, ví dụ `"editor"`, khớp `PageRole` của máy chủ. */
@@ -832,6 +869,9 @@ export const api = {
       `/api/workspaces/${workspace}/templates`,
     ).then((r) => r.templates),
   /** Tạo trang mới từ một mẫu; máy chủ sao chép cả cây và điền ngày, người tạo. */
+  /** Thêm các mẫu dựng sẵn còn thiếu vào không gian (không ghi đè mẫu cùng tên đã có). */
+  addStarterTemplates: (workspace: number) =>
+    request<{ added: number; total: number }>("POST", `/api/workspaces/${workspace}/templates/starter`, {}),
   instantiateTemplate: (template: number, parent?: number | null) =>
     request<{ page: number; skipped: number; message: string }>(
       "POST",

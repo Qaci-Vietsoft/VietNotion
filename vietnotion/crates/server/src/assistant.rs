@@ -206,6 +206,29 @@ fn page_rank(
     title_pairs as f64 * 6.0 + title_words as f64 * 3.0 + best + breadth
 }
 
+/// Đoạn khớp nhất của một trang với `query` — cho ô tìm kiếm mở thẳng tới đúng chỗ. Cùng cách chấm với
+/// Hỏi VietNotion (cặp âm tiết khớp 2 điểm, âm tiết lẻ 1 điểm, bỏ hư từ), nên hai nơi dẫn tới cùng một
+/// đoạn. `None` khi không đoạn nào đủ khớp (trang chỉ khớp nhờ tên): giao diện khi đó chỉ mở trang.
+pub(crate) async fn best_passage(db: &mut PgConnection, page: i64, query: &str) -> Option<Value> {
+    let source = load(db, page).await.ok()?;
+    let results = passages(query, std::slice::from_ref(&source));
+    let best = results
+        .first()?
+        .get("passages")?
+        .as_array()?
+        .iter()
+        // Điểm bằng nhau thì lấy đoạn đứng trước (đọc từ trên xuống).
+        .fold(None::<&Value>, |best, item| match best {
+            Some(current) if current["score"].as_u64() >= item["score"].as_u64() => Some(current),
+            _ => Some(item),
+        })?
+        .clone();
+    // Khối tiêu đề trang (`block_id` rỗng) là dòng ô của bảng, không có khối để cuộn tới.
+    best["block_id"].as_i64()?;
+    // Điểm 0 là đoạn đầu trang đưa kèm vì tên trang khớp (Hỏi VietNotion cần), không phải đoạn khớp thật.
+    (best["score"].as_u64()? > 0).then_some(best)
+}
+
 /// Vị trí `[đầu, cuối)` (đơn vị UTF-16) của các từ trong `text` trùng một từ của câu hỏi.
 fn marks(text: &str, words: &[&String]) -> Vec<[usize; 2]> {
     let mut found = Vec::new();
@@ -424,6 +447,7 @@ async fn load(db: &mut PgConnection, page: i64) -> Result<Source, ApiError> {
         .filter(|(_, kind, content)| {
             !content.trim().is_empty()
                 && !(kind == "handwriting" && content.starts_with("Ghi chép viết tay ("))
+                && !(kind == "canvas" && content.starts_with("Bảng vẽ tự do ("))
         })
         .map(|(id, _, content)| (Some(id), content))
         .collect();

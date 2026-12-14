@@ -42,6 +42,7 @@ pub fn router() -> Router<AppState> {
             "/api/pages/:page/collab/versions/:version/restore",
             post(versions::restore),
         )
+        .route("/api/pages/:page/collab/mentions", post(notify::mention_in_page))
         .route("/api/notifications", get(notify::list))
         .route("/api/notifications/:notification", get(notify::open))
 }

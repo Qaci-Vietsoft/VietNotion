@@ -217,7 +217,7 @@ async fn search(
         .execute(&mut *tx)
         .await?;
     let hits = retrieve(&state, &mut tx, workspace, user, &query, limit).await?;
-    let results = describe(&mut tx, &hits).await?;
+    let results = describe(&mut tx, &hits, &query).await?;
     tx.commit().await?;
 
     Ok(Json(json!({"count": results.len(), "results": results})))
@@ -243,6 +243,7 @@ pub(crate) async fn retrieve(
 async fn describe(
     db: &mut PgConnection,
     hits: &[search::SearchHit],
+    query: &str,
 ) -> Result<Vec<Value>, ApiError> {
     let mut results = Vec::with_capacity(hits.len());
     for hit in hits {
@@ -257,11 +258,14 @@ async fn describe(
         let Some((title, excerpt)) = row else {
             continue;
         };
+        // Đoạn khớp nhất trong trang (để bấm vào là tới đúng chỗ và nháy sáng); không có thì chỉ mở trang.
+        let passage = crate::assistant::best_passage(&mut *db, hit.page_id.0, query).await;
         results.push(json!({
             "page_id": hit.page_id.0,
             "title": title,
             "excerpt": excerpt,
             "score": hit.score,
+            "passage": passage,
         }));
     }
     Ok(results)

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { api, NetworkError, type ApprovalState, type PageComment, type PageRef, type PageRole } from "../api";
 import { editorOptions } from "../editor/createEditor";
-import { blocksToDoc, docToBlocks, type ServerBlock } from "../editor/serialize";
+import { blocksToDoc, editorBlockId, docToBlocks, type ServerBlock } from "../editor/serialize";
 import type { VietNotionPartialBlock } from "../editor/schema";
 import { setDiagramPage } from "../editor/diagramRuntime";
 import { savePage, type IdMap } from "../pageSync";
@@ -221,9 +221,11 @@ export function PageEditor({
           // Nháy bằng quy tắc CSS theo id khối, không gắn class vào DOM: ProseMirror xoá ngay mọi
           // class lạ trên phần nó quản.
           window.setTimeout(() => {
-            document.querySelector(`.vn-editor [data-id="${focusBlock}"]`)?.scrollIntoView?.({ block: "center" });
-            setFlash(focusBlock);
-            window.setTimeout(() => setFlash(null), 2600);
+            // Đoạn nằm trong bảng thì nháy cả bảng (khối của trình soạn thảo mang mã hàng đầu).
+            const target = editorBlockId(blocks, focusBlock);
+            document.querySelector(`.vn-editor [data-id="${target}"]`)?.scrollIntoView?.({ block: "center" });
+            setFlash(target);
+            window.setTimeout(() => setFlash(null), 3400);
           }, 80);
         }
       })
@@ -575,9 +577,25 @@ export function PageEditor({
           </p>
         ) : null}
       <div className="vn-editor-shell">
-        {isDatabase ? null : <EditorSurface editor={editor} className="vn-editor" editable={canWrite && !reading} />}
+        {isDatabase ? null : <EditorSurface
+            editor={editor}
+            className="vn-editor"
+            editable={canWrite && !reading}
+            onOpenPage={onOpen}
+            mentions={
+              canWrite
+                ? {
+                    people: (query) => api.mentionCandidates(page, query),
+                    pages,
+                    current: page,
+                    onMention: (user) => void api.mentionInPage(page, user).catch(() => undefined),
+                    onLink: (target) => void api.createLink(page, target).catch(() => undefined),
+                  }
+                : undefined
+            }
+          />}
       </div>
-      {isDatabase ? <DatabaseView table={page} canEdit={canEdit} onOpen={onOpen} databases={pages.filter((p) => p.is_database)} /> : null}
+      {isDatabase ? <DatabaseView table={page} workspace={workspace} canEdit={canEdit} onOpen={onOpen} databases={pages.filter((p) => p.is_database)} /> : null}
       {/* Tô nền các đoạn đang có nhận xét mở — bằng CSS sinh từ danh sách, không sửa DOM của
           trình soạn thảo (ProseMirror ghi đè thay đổi nó không biết). */}
       <style>
@@ -589,7 +607,7 @@ export function PageEditor({
           )
           .join("\n")}
         {flash !== null
-          ? `\n.vn-editor [data-id="${flash}"] > .bn-block > .bn-block-content { animation: vn-flash 2.4s ease-out; border-radius: 4px; }`
+          ? `\n.vn-editor [data-id="${flash}"] > .bn-block > .bn-block-content { animation: vn-flash 3.2s ease-out; border-radius: 4px; }`
           : ""}
       </style>
       <LinksPanel page={page} pages={pages} onOpen={onOpen} canEdit={canEdit} />

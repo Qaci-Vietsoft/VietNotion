@@ -2,6 +2,7 @@ import { BlockNoteView } from "@blocknote/mantine";
 import { SuggestionMenuController } from "@blocknote/react";
 
 import type { VietNotionEditor } from "../editor/createEditor";
+import { mentionItems, type MentionSource } from "../editor/mentionItems";
 import { filterCommands, slashCommands, type SlashCommand } from "../editor/slashCommands";
 import { SlashMenu } from "./SlashMenu";
 
@@ -18,13 +19,30 @@ export function EditorSurface({
   editor,
   className,
   editable = true,
+  mentions,
+  onOpenPage,
 }: {
   editor: VietNotionEditor;
   className?: string;
+  /** Nguồn gợi ý khi gõ `@` (nhắc tên, liên kết trang). Không có thì `@` là chữ thường. */
+  mentions?: MentionSource;
+  /** Bấm một liên kết trang (`#page-N`) trong nội dung thì mở trang đó thay vì nhảy neo. */
+  onOpenPage?: (page: number) => void;
   /** Tắt khi người xem chỉ có quyền xem hoặc nhận xét: máy chủ sẽ từ chối mọi lần lưu. */
   editable?: boolean;
 }) {
   return (
+    <div
+      className="vn-editor-wrap"
+      onClickCapture={(event) => {
+        const anchor = (event.target as HTMLElement).closest?.("a[href^='#page-']");
+        const id = Number(anchor?.getAttribute("href")?.slice("#page-".length));
+        if (anchor && id && onOpenPage) {
+          event.preventDefault();
+          onOpenPage(id);
+        }
+      }}
+    >
     <BlockNoteView
       editor={editor}
       className={className}
@@ -44,6 +62,10 @@ export function EditorSurface({
         getItems={async (query) => filterCommands(query, slashCommands(editor))}
         suggestionMenuComponent={SlashMenu}
       />
+      {mentions ? (
+        <SuggestionMenuController triggerCharacter="@" getItems={(query) => mentionItems(editor, mentions, query)} />
+      ) : null}
     </BlockNoteView>
+    </div>
   );
 }

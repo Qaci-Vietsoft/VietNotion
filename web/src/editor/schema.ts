@@ -3,6 +3,7 @@ import { BlockNoteSchema, defaultBlockSpecs } from "@blocknote/core";
 import { Callout, MathBlock } from "./blocks";
 import { DiagramBlock } from "./DiagramBlock";
 import { EmbedBlock } from "./EmbedBlock";
+import { CanvasBlock } from "./CanvasBlock";
 import { HandwritingBlock } from "./HandwritingBlock";
 
 /**
@@ -32,6 +33,7 @@ export const schema = BlockNoteSchema.create({
     callout: Callout(),
     diagram: DiagramBlock(),
     handwriting: HandwritingBlock(),
+    canvas: CanvasBlock(),
     embed: EmbedBlock(),
   },
 });

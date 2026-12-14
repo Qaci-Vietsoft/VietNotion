@@ -338,7 +338,14 @@ export function App() {
               ))}
             </select>
           </div>
-          {workspace !== null ? <SearchBox workspace={workspace} onOpen={openPage} /> : null}
+          {workspace !== null ? <SearchBox
+              workspace={workspace}
+              onOpen={(page, block) => {
+                openPage(page);
+                // Sau `openPage` (nó xoá đoạn cần cuộn tới) mới đặt đoạn của kết quả này.
+                setFocusBlock(block ?? null);
+              }}
+            /> : null}
         </div>
         <nav className="vn-nav" aria-label="Điều hướng">
           <button
@@ -389,7 +396,15 @@ export function App() {
                   className={item.read ? "" : "is-unread"}
                   onClick={() => openNotification(item)}
                 >
-                  <strong>{item.author ?? "Ai đó"}</strong> nhắc bạn trong <strong>{item.page_title}</strong>
+                  {item.message ? (
+                    <>
+                      ⚡ {item.message} <span className="vn-hint">— {item.page_title}</span>
+                    </>
+                  ) : (
+                    <>
+                      <strong>{item.author ?? "Ai đó"}</strong> nhắc bạn trong <strong>{item.page_title}</strong>
+                    </>
+                  )}
                   {item.excerpt ? <span className="vn-hint">“{item.excerpt}”</span> : null}
                 </button>
               ))}

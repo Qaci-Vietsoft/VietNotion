@@ -278,6 +278,7 @@ pub(crate) fn normalize(props: &mut serde_json::Map<String, Value>) -> Result<()
         },
     );
     props.insert("referrer_policy".into(), json!("no-referrer"));
+    super::handwriting::clamp_height(props, 120.0, 2_400.0);
     Ok(())
 }
 

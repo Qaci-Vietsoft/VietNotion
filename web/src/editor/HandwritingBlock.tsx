@@ -1,5 +1,7 @@
 import { createReactBlockSpec } from "@blocknote/react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { FrameResizeGrip } from "./FrameResize";
 
 /**
  * Khung riêng cho chữ viết tay.
@@ -121,7 +123,11 @@ export const HandwritingBlock = createReactBlockSpec(
       const saveCaption = () => {
         if (caption !== block.props.caption) editor.updateBlock(block, { props: { caption } });
       };
-      const height = Number(block.props.height) || 220;
+      const savedHeight = Number(block.props.height) || 220;
+      // Trong lúc kéo tay nắm: chiều cao hiển thị đi trước, chưa ghi vào khối.
+      const [liveHeight, setLiveHeight] = useState<number | null>(null);
+      useEffect(() => setLiveHeight(null), [savedHeight]);
+      const height = liveHeight ?? savedHeight;
 
       const commit = useCallback(
         (next: Stroke[]) => {
@@ -266,6 +272,14 @@ export const HandwritingBlock = createReactBlockSpec(
               ))}
             </g>
           </svg>
+          {editor.isEditable ? (
+            <FrameResizeGrip
+              height={height}
+              fallback={220}
+              onLive={setLiveHeight}
+              onCommit={(next) => editor.updateBlock(block, { props: { height: next } })}
+            />
+          ) : null}
           {editor.isEditable ? (
             <input
               className="vn-ink-caption"

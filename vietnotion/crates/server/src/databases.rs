@@ -5,6 +5,7 @@
 //! kết quả cũng không tiết lộ hàng ngoài quyền.
 
 pub mod filter;
+pub mod automation;
 pub mod compute;
 pub mod formula;
 pub mod kind;
@@ -91,6 +92,10 @@ enum Operation {
     GetView,
     UpdateView,
     ViewRows,
+    ListAutomations,
+    CreateAutomation,
+    UpdateAutomation,
+    DeleteAutomation,
 }
 
 /// Trang nào quyết định quyền cho mỗi thao tác.
@@ -113,6 +118,8 @@ impl Operation {
     fn required_role(self) -> PageRole {
         match self {
             Self::GetTable | Self::GetRow | Self::GetView | Self::ViewRows => PageRole::Viewer,
+            // Luật tự động ghi ô và gửi thông báo thay người khác: chỉ chủ bảng lập và sửa.
+            Self::CreateAutomation | Self::UpdateAutomation | Self::DeleteAutomation => PageRole::Owner,
             _ => PageRole::Editor,
         }
     }
@@ -185,6 +192,26 @@ const ROUTES: &[Route] = &[
         path: "/api/databases/:table/views/:view/rows",
         operation: Operation::ViewRows,
     },
+    Route {
+        method: MethodFilter::GET,
+        path: "/api/databases/:table/automations",
+        operation: Operation::ListAutomations,
+    },
+    Route {
+        method: MethodFilter::POST,
+        path: "/api/databases/:table/automations",
+        operation: Operation::CreateAutomation,
+    },
+    Route {
+        method: MethodFilter::PATCH,
+        path: "/api/databases/:table/automations/:automation",
+        operation: Operation::UpdateAutomation,
+    },
+    Route {
+        method: MethodFilter::DELETE,
+        path: "/api/databases/:table/automations/:automation",
+        operation: Operation::DeleteAutomation,
+    },
 ];
 
 pub fn router() -> Router<AppState> {
@@ -206,6 +233,7 @@ struct Ids {
     column: Option<i64>,
     row: Option<i64>,
     view: Option<i64>,
+    automation: Option<i64>,
 }
 
 #[derive(Deserialize, Default)]
@@ -290,6 +318,18 @@ async fn run(
         }
         Operation::UpdateView => update_view(db, table_of(ids)?, view_of(ids)?, body).await,
         Operation::ViewRows => view_rows(db, table_of(ids)?, view_of(ids)?, user, params).await,
+        Operation::ListAutomations => automation::list(db, table_of(ids)?).await,
+        Operation::CreateAutomation => {
+            let table = table_of(ids)?;
+            let columns = load_columns(&mut *db, table).await?;
+            automation::create(db, table, user, &columns, decode(body)?).await
+        }
+        Operation::UpdateAutomation => {
+            let table = table_of(ids)?;
+            let columns = load_columns(&mut *db, table).await?;
+            automation::update(db, table, ids.automation.ok_or(ApiError::NotFound)?, &columns, decode(body)?).await
+        }
+        Operation::DeleteAutomation => automation::delete(db, table_of(ids)?, ids.automation.ok_or(ApiError::NotFound)?).await,
     }
 }
 
@@ -933,7 +973,21 @@ async fn create_row(
     .await?
     .ok_or(ApiError::NotFound)?;
     apply_writes(&mut *db, row, &writes).await?;
+    let after = cells_of(&mut *db, row).await?;
+    let follow = automation::run(&mut *db, table, row, user, &columns, true, &Map::new(), &after).await?;
+    apply_writes(&mut *db, row, &follow).await?;
     read_row(db, table, row, user).await
+}
+
+/// Các ô của một hàng (khoá là mã cột dạng chuỗi) — để so trước / sau cho luật tự động.
+async fn cells_of(db: &mut PgConnection, row: i64) -> Result<Map<String, Value>, DbError> {
+    let value: Value = sqlx::query_scalar(
+        "SELECT COALESCE(jsonb_object_agg(column_id::text, value), '{}'::jsonb) FROM db_cells WHERE row_id = $1",
+    )
+    .bind(row)
+    .fetch_one(db)
+    .await?;
+    Ok(value.as_object().cloned().unwrap_or_default())
 }
 
 async fn read_row(db: &mut PgConnection, table: i64, row: i64, user: i64) -> Result<Value, DbError> {
@@ -968,6 +1022,7 @@ async fn update_row(
     let mut writes = checked_writes(&columns, &input.cells)?;
     writes.extend(group_write(&mut *db, table, &columns, input.view, input.group.as_ref()).await?);
     compute::check_relation_writes(&mut *db, user, &columns, &writes).await?;
+    let before = cells_of(&mut *db, row).await?;
     if let Some(title) = &input.title {
         sqlx::query("UPDATE pages SET title = $2, updated_at = now() WHERE id = $1")
             .bind(row)
@@ -976,6 +1031,9 @@ async fn update_row(
             .await?;
     }
     apply_writes(&mut *db, row, &writes).await?;
+    let after = cells_of(&mut *db, row).await?;
+    let follow = automation::run(&mut *db, table, row, user, &columns, false, &before, &after).await?;
+    apply_writes(&mut *db, row, &follow).await?;
     if let Some(position) =
         row_position(&mut *db, table, Some(row), input.before, input.after).await?
     {

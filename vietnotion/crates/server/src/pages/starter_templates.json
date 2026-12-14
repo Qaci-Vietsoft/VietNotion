@@ -1,0 +1,5462 @@
+[
+ {
+  "title": "📋 Biên bản họp",
+  "category": "Công việc",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Thời gian:** …   **Địa điểm:** …   **Chủ trì:** …   **Thư ký:** …",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Thành phần tham dự",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Họ tên | Vai trò | Có mặt |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  | ☐ |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  | ☐ |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  | ☐ |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Nội dung trao đổi",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- Vấn đề thứ nhất: …",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- Vấn đề thứ hai: …",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Quyết định",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "callout",
+    "content": "Ghi rõ điều đã chốt, ai chốt. Cái gì chưa chốt thì để ở mục Việc sau họp.",
+    "props": {
+     "level": "success"
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- …",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Việc sau họp",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Việc | Người phụ trách | Hạn | Trạng thái |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  | Chưa làm |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  | Chưa làm |",
+    "props": {
+     "row": 2
+    }
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🗓️ Kế hoạch ngày",
+  "category": "Cuộc sống",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Hôm nay tập trung vào:** một việc quan trọng nhất, viết ra trước khi mở email.",
+    "props": {
+     "level": "warning"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Ba việc ưu tiên",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- ",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- ",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- ",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Việc cần làm",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Lịch trong ngày",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Giờ | Việc |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 8:00 |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 9:00 |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 10:00 |  |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 11:00 |  |",
+    "props": {
+     "row": 4
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 12:00 |  |",
+    "props": {
+     "row": 5
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 13:00 |  |",
+    "props": {
+     "row": 6
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 14:00 |  |",
+    "props": {
+     "row": 7
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 15:00 |  |",
+    "props": {
+     "row": 8
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 16:00 |  |",
+    "props": {
+     "row": 9
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 17:00 |  |",
+    "props": {
+     "row": 10
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 18:00 |  |",
+    "props": {
+     "row": 11
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Ghi chú",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "paragraph",
+    "content": "",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Cuối ngày nhìn lại",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "toggle",
+    "content": "Điều làm tốt hôm nay",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "",
+      "props": {}
+     }
+    ]
+   },
+   {
+    "type": "toggle",
+    "content": "Điều sẽ làm khác ngày mai",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "",
+      "props": {}
+     }
+    ]
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "📆 Kế hoạch tuần",
+  "category": "Cuộc sống",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Mục tiêu tuần:** …",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "### Thứ Hai",
+    "props": {
+     "level": 3
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "heading",
+    "content": "### Thứ Ba",
+    "props": {
+     "level": 3
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "heading",
+    "content": "### Thứ Tư",
+    "props": {
+     "level": 3
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "heading",
+    "content": "### Thứ Năm",
+    "props": {
+     "level": 3
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "heading",
+    "content": "### Thứ Sáu",
+    "props": {
+     "level": 3
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "heading",
+    "content": "### Cuối tuần",
+    "props": {
+     "level": 3
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "divider",
+    "content": "---",
+    "props": {}
+   },
+   {
+    "type": "quote",
+    "content": "> Cuối tuần: chuyển việc chưa xong sang tuần sau, đừng xoá.",
+    "props": {}
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "✅ Theo dõi thói quen",
+  "category": "Cuộc sống",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "Đánh ☑ vào ô mỗi ngày làm được. Đều đặn quan trọng hơn hoàn hảo.",
+    "props": {
+     "level": "success"
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Thói quen | T2 | T3 | T4 | T5 | T6 | T7 | CN |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Đọc sách 20 phút | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Tập thể dục | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Uống đủ nước | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Viết nhật ký | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |",
+    "props": {
+     "row": 4
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Ngủ đủ 8 tiếng | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |",
+    "props": {
+     "row": 5
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Ghi chú tuần",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "paragraph",
+    "content": "",
+    "props": {}
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🚀 Kế hoạch dự án",
+  "category": "Dự án",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Mục tiêu:** dự án này xong thì điều gì khác đi? Viết một câu đo được.",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Phạm vi",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- **Làm:** …",
+    "props": {}
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- **Không làm:** …",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Mốc thời gian",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Mốc | Hạn | Người phụ trách | Trạng thái |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Chốt yêu cầu |  |  | Chưa làm |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Bản chạy thử |  |  | Chưa làm |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Bàn giao |  |  | Chưa làm |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Rủi ro",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Rủi ro | Mức | Cách xử lý |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  | Cao / Vừa / Thấp |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Người liên quan",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Họ tên | Vai trò | Cần biết gì |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |",
+    "props": {
+     "row": 1
+    }
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "👋 Onboarding nhân viên mới",
+  "category": "Nhân sự",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "Chào mừng bạn tới công ty! Trang này là việc của tuần đầu tiên — làm theo thứ tự.",
+    "props": {
+     "level": "success"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Ngày đầu tiên",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Nhận máy và tài khoản",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Đọc Sổ tay nhân viên",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Gặp người hướng dẫn",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Tài khoản cần có",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Hệ thống | Ai cấp | Đã có |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Email công ty | Bộ phận kỹ thuật | ☐ |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| VietNotion | Quản trị không gian | ☐ |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Chấm công | Nhân sự | ☐ |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Người cần gặp",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Họ tên | Vai trò | Gặp để làm gì |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  | Người hướng dẫn |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  | Quản lý trực tiếp |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Hỏi đáp thường gặp",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "toggle",
+    "content": "Nghỉ phép thế nào?",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "Xem trang Quy trình nghỉ phép.",
+      "props": {}
+     }
+    ]
+   },
+   {
+    "type": "toggle",
+    "content": "Hỏi ai khi máy hỏng?",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "Bộ phận kỹ thuật, qua kênh hỗ trợ.",
+      "props": {}
+     }
+    ]
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "📊 Báo cáo tuần",
+  "category": "Công việc",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Tuần:** …   **Người viết:** …",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Đã xong",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- ",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Đang làm",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Việc | Tiến độ | Dự kiến xong |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  | 0% |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Vướng, cần quyết định",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "callout",
+    "content": "Mỗi dòng một việc cần người khác quyết, ghi rõ cần ai.",
+    "props": {
+     "level": "danger"
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- ",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Tuần sau",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🎨 Hệ thống thiết kế",
+  "category": "Thiết kế",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "Nơi gom tài nguyên và thành phần giao diện mà thiết kế và lập trình dùng chung — một nguồn duy nhất.",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Kiểu chữ",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Cấp | Cỡ | Độ đậm | Dùng cho |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Tiêu đề 1 | 32px | 700 | Tên trang |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Tiêu đề 2 | 24px | 600 | Mục lớn |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Thân | 16px | 400 | Nội dung |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Chú thích | 13px | 400 | Ghi chú, nhãn |",
+    "props": {
+     "row": 4
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Màu",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Tên | Mã màu | Dùng cho |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Nền | #0a0a0a | Nền ứng dụng |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Thanh bên | #171717 | Điều hướng |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Chữ | #f0f0f0 | Nội dung chính |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Chữ phụ | #acacac | Gợi ý, nhãn |",
+    "props": {
+     "row": 4
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Nhấn AI | #a78bfa | Mọi thứ liên quan trợ lý AI |",
+    "props": {
+     "row": 5
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Khoảng cách",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Bậc | Giá trị | Dùng cho |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 1 | 4px | Trong nút |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 2 | 8px | Giữa các phần tử |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 3 | 16px | Giữa các khối |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Thành phần",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- **Nút:** chính, phụ, chỉ biểu tượng",
+    "props": {}
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- **Ô nhập:** chữ, tìm kiếm, chọn",
+    "props": {}
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- **Thẻ, hộp thoại, menu thả xuống**",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Biểu tượng",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "paragraph",
+    "content": "Liệt kê bộ biểu tượng đang dùng và nguồn tải.",
+    "props": {}
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🧰 Thư viện tài nguyên UX/UI",
+  "category": "Thiết kế",
+  "blocks": [
+   {
+    "type": "toggle",
+    "content": "Chào mừng tới thư viện! Bấm để xem cách dùng",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "Mọi đường link \"để dành đọc sau\" gom về một chỗ: công cụ, bài viết, cảm hứng.",
+      "props": {}
+     },
+     {
+      "type": "bulleted_list",
+      "content": "- Thêm một dòng vào bảng Công cụ yêu thích khi gặp công cụ hay.",
+      "props": {}
+     },
+     {
+      "type": "bulleted_list",
+      "content": "- Mỗi trang con là một ngăn: Học tập, Công cụ, Cảm hứng, Ghi nháp.",
+      "props": {}
+     }
+    ]
+   },
+   {
+    "type": "heading",
+    "content": "## Công cụ yêu thích",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Tên | Dùng để | Nhãn | Liên kết |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Figma | Thiết kế giao diện | Thiết kế | figma.com |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Coolors | Tạo bảng màu | Màu | coolors.co |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Contrast Checker | Kiểm độ tương phản màu | Trợ năng | webaim.org |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Google Fonts | Chọn phông chữ | Kiểu chữ | fonts.google.com |",
+    "props": {
+     "row": 4
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Danh sách kiểm tra thiết kế",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Độ tương phản chữ đạt chuẩn",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Dùng được bằng bàn phím",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Hiển thị đúng ở màn hình điện thoại",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Có trạng thái trống, đang tải, lỗi",
+    "props": {
+     "checked": false
+    }
+   }
+  ],
+  "children": [
+   {
+    "title": "📚 Học tập",
+    "blocks": [
+     {
+      "type": "callout",
+      "content": "Bài viết, khoá học, tài liệu đáng đọc.",
+      "props": {
+       "level": "note"
+      }
+     },
+     {
+      "type": "table",
+      "content": "| Tiêu đề | Loại | Đã đọc |",
+      "props": {
+       "row": 0
+      }
+     },
+     {
+      "type": "table",
+      "content": "| --- | --- | --- |",
+      "props": {
+       "separator": true
+      }
+     },
+     {
+      "type": "table",
+      "content": "|  | Bài viết | ☐ |",
+      "props": {
+       "row": 1
+      }
+     }
+    ]
+   },
+   {
+    "title": "🛠️ Công cụ",
+    "blocks": [
+     {
+      "type": "table",
+      "content": "| Tên | Dùng để | Miễn phí |",
+      "props": {
+       "row": 0
+      }
+     },
+     {
+      "type": "table",
+      "content": "| --- | --- | --- |",
+      "props": {
+       "separator": true
+      }
+     },
+     {
+      "type": "table",
+      "content": "|  |  | ☐ |",
+      "props": {
+       "row": 1
+      }
+     }
+    ]
+   },
+   {
+    "title": "💡 Cảm hứng",
+    "blocks": [
+     {
+      "type": "paragraph",
+      "content": "Ảnh chụp màn hình và đường link những thiết kế đẹp gặp được.",
+      "props": {}
+     },
+     {
+      "type": "bulleted_list",
+      "content": "- ",
+      "props": {}
+     }
+    ]
+   },
+   {
+    "title": "🧠 Ghi nháp",
+    "blocks": [
+     {
+      "type": "paragraph",
+      "content": "Viết nhanh mọi ý tưởng, sắp xếp sau.",
+      "props": {}
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "title": "📝 Ghi chép môn học",
+  "category": "Học tập",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Môn:** …   **Buổi:** …   **Ngày:** …",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Ý chính",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- ",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Công thức",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "math",
+    "content": "E = mc^2",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Cần hỏi lại",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "toggle",
+    "content": "Tóm tắt sau buổi học",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "",
+      "props": {}
+     }
+    ]
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🎓 Đồ án nhóm",
+  "category": "Học tập",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Đề tài:** …   **Hạn nộp:** …",
+    "props": {
+     "level": "warning"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Thành viên và phần việc",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Tên | Phần việc | Hạn | Xong |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  | ☐ |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  | ☐ |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Kiến trúc",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "diagram",
+    "content": "graph TD\n  A[Giao diện] --> B[Máy chủ]\n  B --> C[(Cơ sở dữ liệu)]",
+    "props": {
+     "engine": "mermaid"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Nhật ký tiến độ",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- ",
+    "props": {}
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🎯 Mục tiêu quý (OKR)",
+  "category": "Công việc",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Quý:** …   **Chủ sở hữu:** {{nguoi_tao}}   **Cập nhật:** {{ngay}}",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "paragraph",
+    "content": "Mục tiêu (O) trả lời “đi đâu”, kết quả then chốt (KR) trả lời “biết đã tới chưa” — phải đo được bằng con số.",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Mục tiêu 1",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Kết quả then chốt (KR) | Hiện tại | Mục tiêu | Tiến độ | Ghi chú |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| KR1: … | 0 | 100 | 0% |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| KR2: … | 0 | 100 | 0% |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| KR3: … | 0 | 100 | 0% |  |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Mục tiêu 2",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Kết quả then chốt (KR) | Hiện tại | Mục tiêu | Tiến độ | Ghi chú |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| KR1: … | 0 | 100 | 0% |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| KR2: … | 0 | 100 | 0% |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Nhìn lại cuối quý",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "toggle",
+    "content": "Điều đã làm được",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "",
+      "props": {}
+     }
+    ]
+   },
+   {
+    "type": "toggle",
+    "content": "Điều chưa làm được và vì sao",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "",
+      "props": {}
+     }
+    ]
+   },
+   {
+    "type": "callout",
+    "content": "Chấm 0,0–1,0: 0,7 là “đạt tốt”. Đạt trọn 1,0 thường nghĩa là mục tiêu đặt chưa đủ tham vọng.",
+    "props": {
+     "level": "success"
+    }
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "📑 Quy trình chuẩn (SOP)",
+  "category": "Công việc",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Tên quy trình:** …   **Phiên bản:** 1.0   **Chủ quy trình:** {{nguoi_tao}}   **Hiệu lực từ:** {{ngay}}",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Mục đích và phạm vi",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "paragraph",
+    "content": "Quy trình này dùng để … Áp dụng cho … Không áp dụng cho …",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Các bước",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- Bước 1: … (ai làm, trong bao lâu)",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- Bước 2: …",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- Bước 3: …",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Sơ đồ",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "diagram",
+    "content": "graph LR\n  A[Bắt đầu] --> B{Điều kiện?}\n  B -- Có --> C[Thực hiện]\n  B -- Không --> D[Trả lại / bổ sung]\n  C --> E[Hoàn tất]",
+    "props": {
+     "engine": "mermaid"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Biểu mẫu và công cụ liên quan",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- …",
+    "props": {}
+   },
+   {
+    "type": "callout",
+    "content": "Gặp trường hợp ngoại lệ không có trong quy trình: hỏi chủ quy trình, rồi cập nhật tài liệu này.",
+    "props": {
+     "level": "warning"
+    }
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🤝 Họp 1-1",
+  "category": "Công việc",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Với:** …   **Ngày:** {{ngay}}   **Chu kỳ:** hai tuần một lần",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Nhìn lại từ lần trước",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Việc đã hẹn: …",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Việc đã hẹn: …",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Hôm nay muốn bàn",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Chủ đề | Của ai | Ghi chú |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Phản hồi hai chiều",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "toggle",
+    "content": "Điều đang làm tốt",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "",
+      "props": {}
+     }
+    ]
+   },
+   {
+    "type": "toggle",
+    "content": "Điều cần cải thiện",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "",
+      "props": {}
+     }
+    ]
+   },
+   {
+    "type": "toggle",
+    "content": "Tôi có thể giúp gì thêm?",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "",
+      "props": {}
+     }
+    ]
+   },
+   {
+    "type": "heading",
+    "content": "## Việc sau buổi này",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🗂️ Sổ tay phòng ban",
+  "category": "Công việc",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "Một nơi để người mới đọc là hiểu phòng làm gì, ai làm gì, xin gì ở đâu.",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Phòng ban làm gì",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "paragraph",
+    "content": "Sứ mệnh một câu: …",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Con người",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Họ tên | Vai trò | Việc hay được hỏi | Liên hệ |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Quy trình thường dùng",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- Xin thiết bị: …",
+    "props": {}
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- Xin nghỉ phép: …",
+    "props": {}
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- Thanh toán chi phí: …",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Hỏi đáp nhanh",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "toggle",
+    "content": "Làm sao liên hệ khi cần gấp?",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "",
+      "props": {}
+     }
+    ]
+   },
+   {
+    "type": "toggle",
+    "content": "Họp định kỳ của phòng ở đâu, khi nào?",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "",
+      "props": {}
+     }
+    ]
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🗺️ Lộ trình theo quý",
+  "category": "Dự án",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "Lộ trình là **hướng đi**, không phải lời hứa ngày giao. Ghi rõ điều chắc chắn và điều còn thử nghiệm.",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Quý | Chủ đề | Việc chính | Trạng thái |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Q1 | … | … | Đang làm |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Q2 | … | … | Dự kiến |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Q3 | … | … | Dự kiến |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Q4 | … | … | Ý tưởng |",
+    "props": {
+     "row": 4
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Ghi chú cho từng chủ đề",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "toggle",
+    "content": "Chủ đề Q1: vì sao làm, đo thành công thế nào",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "",
+      "props": {}
+     }
+    ]
+   },
+   {
+    "type": "toggle",
+    "content": "Chủ đề Q2",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "",
+      "props": {}
+     }
+    ]
+   },
+   {
+    "type": "heading",
+    "content": "## Chưa xếp vào quý nào",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- …",
+    "props": {}
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "👥 Ma trận RACI",
+  "category": "Dự án",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**R**ealize (làm) · **A**ccountable (chịu trách nhiệm cuối — mỗi việc chỉ MỘT người) · **C**onsulted (hỏi ý kiến) · **I**nformed (được báo).",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Công việc | Người A | Người B | Người C | Người D |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Lập kế hoạch | A | R | C | I |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Thiết kế | I | A | R | C |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Triển khai | C | I | A/R | I |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Nghiệm thu | A | C | R | I |",
+    "props": {
+     "row": 4
+    }
+   },
+   {
+    "type": "callout",
+    "content": "Kiểm tra: mỗi dòng đúng một chữ A; không ai ôm quá nhiều chữ R cùng lúc.",
+    "props": {
+     "level": "warning"
+    }
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🧱 Cấu trúc phân rã công việc (WBS)",
+  "category": "Dự án",
+  "blocks": [
+   {
+    "type": "paragraph",
+    "content": "Chia sản phẩm cuối của dự án thành các gói việc nhỏ dần cho tới khi giao được cho một người trong vài ngày.",
+    "props": {}
+   },
+   {
+    "type": "toggle",
+    "content": "1. Khởi động",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "bulleted_list",
+      "content": "- 1.1 Chốt phạm vi",
+      "props": {}
+     },
+     {
+      "type": "bulleted_list",
+      "content": "- 1.2 Lập nhóm",
+      "props": {}
+     },
+     {
+      "type": "bulleted_list",
+      "content": "- 1.3 Họp khởi động",
+      "props": {}
+     }
+    ]
+   },
+   {
+    "type": "toggle",
+    "content": "2. Thiết kế",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "bulleted_list",
+      "content": "- 2.1 Yêu cầu",
+      "props": {}
+     },
+     {
+      "type": "bulleted_list",
+      "content": "- 2.2 Giải pháp",
+      "props": {}
+     },
+     {
+      "type": "bulleted_list",
+      "content": "- 2.3 Duyệt thiết kế",
+      "props": {}
+     }
+    ]
+   },
+   {
+    "type": "toggle",
+    "content": "3. Thực hiện",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "bulleted_list",
+      "content": "- 3.1 …",
+      "props": {}
+     },
+     {
+      "type": "bulleted_list",
+      "content": "- 3.2 …",
+      "props": {}
+     }
+    ]
+   },
+   {
+    "type": "toggle",
+    "content": "4. Nghiệm thu và bàn giao",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "bulleted_list",
+      "content": "- 4.1 Kiểm thử",
+      "props": {}
+     },
+     {
+      "type": "bulleted_list",
+      "content": "- 4.2 Đào tạo",
+      "props": {}
+     },
+     {
+      "type": "bulleted_list",
+      "content": "- 4.3 Bàn giao",
+      "props": {}
+     }
+    ]
+   },
+   {
+    "type": "heading",
+    "content": "## Ước lượng",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Gói việc | Người làm | Số ngày | Phụ thuộc |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 1.1 |  |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 2.1 |  |  | 1.1 |",
+    "props": {
+     "row": 2
+    }
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🏃 Backlog và Sprint",
+  "category": "Dự án",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Sprint:** …   **Từ:** …   **Đến:** …   **Mục tiêu sprint:** một câu.",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Sprint hiện tại",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Việc | Người làm | Điểm | Trạng thái |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  | 3 | Chưa làm |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  | 5 | Đang làm |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  | 2 | Xong |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Backlog đã xếp ưu tiên",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- …",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- …",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- …",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Buổi nhìn lại (retro)",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "toggle",
+    "content": "Làm tốt",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "",
+      "props": {}
+     }
+    ]
+   },
+   {
+    "type": "toggle",
+    "content": "Làm chưa tốt",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "",
+      "props": {}
+     }
+    ]
+   },
+   {
+    "type": "toggle",
+    "content": "Sẽ thử ở sprint sau",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "",
+      "props": {}
+     }
+    ]
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🧯 Quản lý rủi ro",
+  "category": "Dự án",
+  "blocks": [
+   {
+    "type": "paragraph",
+    "content": "Rủi ro là điều **có thể** xảy ra. Điều đã xảy ra là vấn đề — chuyển sang bảng việc.",
+    "props": {}
+   },
+   {
+    "type": "table",
+    "content": "| Rủi ro | Khả năng (1–5) | Tác động (1–5) | Điểm | Cách giảm / dự phòng | Người theo dõi |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| … | 3 | 4 | 12 |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| … | 2 | 5 | 10 |  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| … | 4 | 2 | 8 |  |  |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "callout",
+    "content": "Điểm = Khả năng × Tác động. Từ 15 trở lên: bàn ngay trong buổi họp dự án gần nhất.",
+    "props": {
+     "level": "danger"
+    }
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "📘 Đặc tả sản phẩm (PRD)",
+  "category": "Kỹ thuật & Sản phẩm",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Tính năng:** …   **Chủ sản phẩm:** {{nguoi_tao}}   **Trạng thái:** Nháp   **Cập nhật:** {{ngay}}",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Vấn đề",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "paragraph",
+    "content": "Ai gặp vấn đề gì, bao nhiêu người, hiện họ xoay xở ra sao?",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Mục tiêu và cách đo",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Mục tiêu | Chỉ số | Hiện tại | Mục tiêu |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Không nằm trong phạm vi",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- …",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Yêu cầu",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| # | Người dùng cần | Để | Ưu tiên |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 1 | … | … | Phải có |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 2 | … | … | Nên có |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Thiết kế và luồng",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "paragraph",
+    "content": "Dán liên kết thiết kế, sơ đồ luồng.",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Câu hỏi còn mở",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Kế hoạch ra mắt",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Mốc | Ngày | Người phụ trách |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Nội bộ dùng thử |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Ra mắt giới hạn |  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Ra mắt rộng |  |  |",
+    "props": {
+     "row": 3
+    }
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🏗️ Tài liệu thiết kế kỹ thuật",
+  "category": "Kỹ thuật & Sản phẩm",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Hệ thống:** …   **Tác giả:** {{nguoi_tao}}   **Người duyệt:** …   **Ngày:** {{ngay}}",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Bối cảnh và mục tiêu",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "paragraph",
+    "content": "Vì sao cần thay đổi này, và thế nào là xong?",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Kiến trúc đề xuất",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "diagram",
+    "content": "graph TD\n  Client[Ứng dụng] --> API[Máy chủ API]\n  API --> DB[(Cơ sở dữ liệu)]\n  API --> Queue[[Hàng đợi]]\n  Queue --> Worker[Tiến trình nền]",
+    "props": {
+     "engine": "mermaid"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Giao diện giữa các thành phần",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "code",
+    "content": "POST /api/ví-dụ\n{\n  \"trường\": \"giá trị\"\n}",
+    "props": {
+     "language": "http"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Các phương án đã cân nhắc",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Phương án | Ưu | Nhược | Chọn? |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| A |  |  | ☐ |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| B |  |  | ☐ |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Bảo mật, hiệu năng, vận hành",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- Dữ liệu nhạy cảm đi qua đâu, ai đọc được?",
+    "props": {}
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- Tải dự kiến và giới hạn",
+    "props": {}
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- Cách theo dõi và lùi về",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Kế hoạch triển khai",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- …",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- …",
+    "props": {
+     "index": 1
+    }
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🐞 Báo cáo sự cố (postmortem)",
+  "category": "Kỹ thuật & Sản phẩm",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "Mục đích là **học và sửa quy trình**, không tìm người để đổ lỗi.",
+    "props": {
+     "level": "warning"
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Mục | Nội dung |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Sự cố | … |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Mức độ | Nghiêm trọng / Cao / Trung bình |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Bắt đầu – kết thúc | … |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Ai bị ảnh hưởng | … |",
+    "props": {
+     "row": 4
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Người viết | {{nguoi_tao}} — {{ngay}} |",
+    "props": {
+     "row": 5
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Diễn biến theo thời gian",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Giờ | Điều xảy ra | Ai làm gì |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  | Phát hiện |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  | Xác định nguyên nhân |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  | Khắc phục |  |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Nguyên nhân gốc",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "paragraph",
+    "content": "Hỏi “vì sao” ít nhất năm lần.",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Điều làm tốt / chưa tốt",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- Tốt: …",
+    "props": {}
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- Chưa tốt: …",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Việc phòng ngừa",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Việc | Người phụ trách | Hạn |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |",
+    "props": {
+     "row": 2
+    }
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🚢 Ghi chú phát hành",
+  "category": "Kỹ thuật & Sản phẩm",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Phiên bản:** …   **Ngày phát hành:** {{ngay}}",
+    "props": {
+     "level": "success"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Có gì mới",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- ✨ …",
+    "props": {}
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- ✨ …",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Cải thiện",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- ⚡ …",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Đã sửa lỗi",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- 🐞 …",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Lưu ý khi nâng cấp",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "callout",
+    "content": "Thay đổi không tương thích, bước di trú dữ liệu, tính năng bị gỡ…",
+    "props": {
+     "level": "warning"
+    }
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🧪 Kế hoạch kiểm thử",
+  "category": "Kỹ thuật & Sản phẩm",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Tính năng:** …   **Người kiểm:** {{nguoi_tao}}   **Môi trường:** …",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Phạm vi",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- Kiểm: …",
+    "props": {}
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- Không kiểm: …",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Ca kiểm thử",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| # | Điều kiện | Thao tác | Kết quả mong đợi | Đạt? |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 1 |  |  |  | ☐ |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 2 |  |  |  | ☐ |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 3 |  |  |  | ☐ |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Lỗi tìm được",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Lỗi | Mức độ | Người sửa | Trạng thái |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  | Mới |",
+    "props": {
+     "row": 1
+    }
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "📅 Lịch nội dung",
+  "category": "Marketing & Bán hàng",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "Tuần nào cũng có thứ để đăng nhờ có lịch — đừng viết tối trước ngày đăng.",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Ngày đăng | Kênh | Chủ đề | Dạng | Người viết | Trạng thái |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  | Facebook |  | Bài ngắn |  | Ý tưởng |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  | Blog |  | Bài dài |  | Đang viết |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  | Email |  | Bản tin |  | Chờ duyệt |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  | TikTok |  | Video |  | Ý tưởng |",
+    "props": {
+     "row": 4
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Ngân hàng ý tưởng",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- ",
+    "props": {}
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- ",
+    "props": {}
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "📢 Kế hoạch chiến dịch",
+  "category": "Marketing & Bán hàng",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Chiến dịch:** …   **Thời gian:** …   **Ngân sách:** …   **Phụ trách:** {{nguoi_tao}}",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Mục tiêu",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Mục tiêu | Chỉ số | Mục tiêu số |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Nhận biết | Lượt tiếp cận |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Quan tâm | Lượt nhấp |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Chuyển đổi | Đơn / đăng ký |  |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Đối tượng",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "paragraph",
+    "content": "Họ là ai, đang gặp gì, đọc ở đâu?",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Thông điệp chính",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "quote",
+    "content": "> Một câu mà khách hàng nhớ sau khi nhìn thấy.",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Kênh và ngân sách",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Kênh | Việc | Ngân sách | Phụ trách |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Kết quả sau chiến dịch",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "paragraph",
+    "content": "",
+    "props": {}
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🧲 Theo dõi khách hàng tiềm năng",
+  "category": "Marketing & Bán hàng",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "Cập nhật cột “Bước tiếp” sau MỖI lần liên hệ. Khách không có bước tiếp là khách đang rơi mất.",
+    "props": {
+     "level": "warning"
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Khách hàng | Liên hệ | Nguồn | Giai đoạn | Giá trị dự kiến | Bước tiếp | Ngày |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  | Mới |  |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  | Đã gọi |  |  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  | Báo giá |  |  |  |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Quy ước giai đoạn",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- Mới → Đã gọi → Gặp mặt → Báo giá → Chốt / Mất",
+    "props": {}
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🧑‍💼 Mô tả vị trí tuyển dụng",
+  "category": "Nhân sự",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Vị trí:** …   **Phòng:** …   **Báo cáo cho:** …   **Địa điểm:** …   **Cập nhật:** {{ngay}}",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Vì sao vị trí này tồn tại",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "paragraph",
+    "content": "Một đoạn nói công việc giải quyết vấn đề gì cho công ty.",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Bạn sẽ làm",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- …",
+    "props": {}
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- …",
+    "props": {}
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- …",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Chúng tôi tìm người",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Bắt buộc | Là điểm cộng |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| … | … |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| … | … |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Quy trình tuyển",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- Sàng lọc hồ sơ",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- Phỏng vấn đầu",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- Bài thực hành nhỏ",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- Phỏng vấn cuối",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- Đề nghị",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Quyền lợi",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- …",
+    "props": {}
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "📝 Phiếu phỏng vấn",
+  "category": "Nhân sự",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Ứng viên:** …   **Vị trí:** …   **Người phỏng vấn:** {{nguoi_tao}}   **Ngày:** {{ngay}}",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Chấm theo tiêu chí (1–5)",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Tiêu chí | Điểm | Bằng chứng cụ thể |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Chuyên môn |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Giải quyết vấn đề |  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Giao tiếp |  |  |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Hợp văn hoá nhóm |  |  |",
+    "props": {
+     "row": 4
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Câu hỏi đã hỏi",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- …",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Điểm nổi bật / điều còn băn khoăn",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "toggle",
+    "content": "Nổi bật",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "",
+      "props": {}
+     }
+    ]
+   },
+   {
+    "type": "toggle",
+    "content": "Băn khoăn",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "",
+      "props": {}
+     }
+    ]
+   },
+   {
+    "type": "heading",
+    "content": "## Đề xuất",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "callout",
+    "content": "☐ Mời tiếp   ☐ Cân nhắc   ☐ Không phù hợp — ghi lý do bằng sự việc, không bằng cảm giác.",
+    "props": {
+     "level": "warning"
+    }
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🌱 Kế hoạch phát triển cá nhân",
+  "category": "Nhân sự",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Người học:** {{nguoi_tao}}   **Quản lý:** …   **Giai đoạn:** …   **Lập:** {{ngay}}",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Tôi muốn đi tới đâu",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "paragraph",
+    "content": "Một đến hai năm nữa tôi muốn làm vai trò gì, giỏi điều gì?",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Kỹ năng cần phát triển",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Kỹ năng | Hiện tại (1–5) | Cần đạt | Cách học | Hạn |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Rà soát mỗi quý",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Quý 1:",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Quý 2:",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Quý 3:",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Quý 4:",
+    "props": {
+     "checked": false
+    }
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "📖 Ghi chép Cornell",
+  "category": "Học tập",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Môn:** …   **Bài:** …   **Ngày:** {{ngay}}",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Gợi nhớ (viết SAU buổi học) | Ghi chép (viết TRONG buổi học) |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Câu hỏi, từ khoá | Ý chính, ví dụ, công thức |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |",
+    "props": {
+     "row": 4
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Tóm tắt bằng lời của mình",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "paragraph",
+    "content": "Hai, ba câu: bài này nói gì và liên hệ với điều đã biết ra sao?",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Công thức",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "math",
+    "content": "a^2 + b^2 = c^2",
+    "props": {}
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🗓️ Kế hoạch ôn thi",
+  "category": "Học tập",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Môn thi:** …   **Ngày thi:** …   **Điểm mục tiêu:** …",
+    "props": {
+     "level": "warning"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Chủ đề cần ôn",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Chủ đề | Mức tự tin (1–5) | Ôn lần 1 | Ôn lần 2 | Làm đề |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  | ☐ | ☐ | ☐ |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  | ☐ | ☐ | ☐ |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  | ☐ | ☐ | ☐ |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Lịch ôn theo tuần",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Tuần | Chủ đề | Giờ/ngày |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| -3 |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| -2 |  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| -1 |  |  |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Tuần thi | Chỉ ôn lại, ngủ đủ |  |",
+    "props": {
+     "row": 4
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Sai ở đâu thì ghi vào đây",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- …",
+    "props": {}
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🏆 Hồ sơ học bổng",
+  "category": "Học tập",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Học bổng:** …   **Hạn nộp:** …   **Cập nhật:** {{ngay}}",
+    "props": {
+     "level": "warning"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Hồ sơ cần chuẩn bị",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Đơn / thư xin học bổng",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Bảng điểm",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Thư giới thiệu (2)",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Chứng chỉ ngoại ngữ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Bài luận cá nhân",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Bài luận: dàn ý",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- Câu chuyện mở đầu",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- Điều đã làm, đo bằng kết quả",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- Vì sao học bổng này",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- Sẽ đóng góp lại thế nào",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Theo dõi nộp",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Học bổng | Hạn | Đã nộp | Kết quả |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  | ☐ |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  | ☐ |  |",
+    "props": {
+     "row": 2
+    }
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🧑‍🏫 Giáo án một buổi",
+  "category": "Học tập",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Bài:** …   **Lớp:** …   **Thời lượng:** …   **Ngày dạy:** {{ngay}}",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Mục tiêu: học sinh làm được gì sau buổi này",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- …",
+    "props": {}
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- …",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Diễn tiến",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Phút | Hoạt động | Cách làm | Chuẩn bị |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 0–5 | Khởi động |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 5–25 | Giảng và ví dụ |  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 25–40 | Thực hành |  |  |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "table",
+    "content": "| 40–45 | Tổng kết |  |  |",
+    "props": {
+     "row": 4
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Kiểm tra mức hiểu",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "paragraph",
+    "content": "Câu hỏi nhanh cuối buổi: …",
+    "props": {}
+   },
+   {
+    "type": "toggle",
+    "content": "Rút kinh nghiệm sau buổi dạy",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "",
+      "props": {}
+     }
+    ]
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "💼 Theo dõi ứng tuyển việc làm",
+  "category": "Học tập",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "Mỗi lần gửi hồ sơ ghi ngay một dòng. Sau 7 ngày chưa có tin thì nhắn hỏi thăm.",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Công ty | Vị trí | Ngày nộp | Giai đoạn | Người liên hệ | Bước tiếp |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  | Đã nộp |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  | Phỏng vấn |  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  | Đề nghị |  |  |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Câu chuyện của tôi",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "paragraph",
+    "content": "Ba câu chuyện thành tích, mỗi câu theo mẫu: bối cảnh → việc tôi làm → kết quả.",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Câu hỏi hay gặp",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "toggle",
+    "content": "Hãy giới thiệu về bản thân",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "",
+      "props": {}
+     }
+    ]
+   },
+   {
+    "type": "toggle",
+    "content": "Điểm yếu của bạn là gì?",
+    "props": {
+     "collapsed": true
+    },
+    "children": [
+     {
+      "type": "paragraph",
+      "content": "",
+      "props": {}
+     }
+    ]
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "📚 Kế hoạch học kỳ",
+  "category": "Học tập",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "Lập ngày {{ngay}} bởi {{nguoi_tao}}. Xem lại mỗi tuần.",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Môn học",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Môn | Tín chỉ | Giảng viên | Lịch học | Thi |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  |  |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Mục tiêu điểm",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- …",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Mốc quan trọng",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Ngày | Việc |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  | Nộp đồ án |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  | Giữa kỳ |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  | Cuối kỳ |",
+    "props": {
+     "row": 3
+    }
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "💰 Ngân sách tháng",
+  "category": "Cuộc sống",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "Quy tắc 50/30/20 để bắt đầu: 50% nhu cầu, 30% mong muốn, 20% tiết kiệm.",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Thu nhập",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Nguồn | Số tiền |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Lương |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Khác |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| **Tổng** |  |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Chi tiêu",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Khoản | Dự kiến | Thực tế | Chênh |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Nhà ở |  |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Ăn uống |  |  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Đi lại |  |  |  |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Học tập |  |  |  |",
+    "props": {
+     "row": 4
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Giải trí |  |  |  |",
+    "props": {
+     "row": 5
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Khác |  |  |  |",
+    "props": {
+     "row": 6
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Tiết kiệm",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Chuyển tiết kiệm ngay khi nhận lương",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Quỹ khẩn cấp (3–6 tháng chi tiêu)",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Nhìn lại",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "paragraph",
+    "content": "Khoản nào vượt, vì sao?",
+    "props": {}
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "✈️ Lịch trình du lịch",
+  "category": "Cuộc sống",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Đi đâu:** …   **Từ:** …   **Đến:** …   **Đi cùng:** …",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Trước chuyến đi",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Giấy tờ (hộ chiếu, căn cước)",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Đặt vé",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Đặt chỗ ở",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Bảo hiểm du lịch",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Đổi tiền / thẻ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Lịch trình",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Ngày | Buổi sáng | Buổi chiều | Buổi tối | Chỗ ở |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Ngày 1 |  |  |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Ngày 2 |  |  |  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Ngày 3 |  |  |  |  |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Ngân sách",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Khoản | Dự kiến | Thực tế |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Vé |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Chỗ ở |  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Ăn uống |  |  |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Tham quan |  |  |",
+    "props": {
+     "row": 4
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Danh sách mang theo",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- ",
+    "props": {
+     "checked": false
+    }
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🍲 Thực đơn tuần",
+  "category": "Cuộc sống",
+  "blocks": [
+   {
+    "type": "table",
+    "content": "|  | Sáng | Trưa | Tối |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Thứ Hai |  |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Thứ Ba |  |  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Thứ Tư |  |  |  |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Thứ Năm |  |  |  |",
+    "props": {
+     "row": 4
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Thứ Sáu |  |  |  |",
+    "props": {
+     "row": 5
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Thứ Bảy |  |  |  |",
+    "props": {
+     "row": 6
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Chủ nhật |  |  |  |",
+    "props": {
+     "row": 7
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Danh sách đi chợ",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Rau củ",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Thịt cá",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Trứng sữa",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Gia vị",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "todo",
+    "content": "- Khác",
+    "props": {
+     "checked": false
+    }
+   },
+   {
+    "type": "callout",
+    "content": "Nấu một lần, ăn hai bữa: chọn món có thể làm sẵn vào Chủ nhật.",
+    "props": {
+     "level": "success"
+    }
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "📚 Sách đã đọc và muốn đọc",
+  "category": "Cuộc sống",
+  "blocks": [
+   {
+    "type": "heading",
+    "content": "## Đang đọc",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Sách | Tác giả | Bắt đầu | Trang hiện tại |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Muốn đọc",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Sách | Tác giả | Vì sao | Ưu tiên |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Đã đọc",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Sách | Điểm (1–5) | Điều đọng lại |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "quote",
+    "content": "> Ghi lại một câu tâm đắc nhất của mỗi cuốn ngay khi đọc xong.",
+    "props": {}
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🏃 Nhật ký tập luyện",
+  "category": "Cuộc sống",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Mục tiêu:** …   **Bắt đầu:** {{ngay}}",
+    "props": {
+     "level": "success"
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Ngày | Bài tập | Thời lượng | Cường độ (1–5) | Cảm giác |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  |  |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  |  |",
+    "props": {
+     "row": 4
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Số đo hàng tháng",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Tháng | Cân nặng | Vòng eo | Ghi chú |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Giấc ngủ và nước uống",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- Ngủ ≥ 7 tiếng",
+    "props": {}
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- Uống đủ 2 lít nước",
+    "props": {}
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "🧾 Hoá đơn",
+  "category": "Làm tự do",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Hoá đơn số:** …   **Ngày:** {{ngay}}   **Hạn thanh toán:** …",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Từ | Gửi tới |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| {{nguoi_tao}} | Tên khách hàng |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Địa chỉ, mã số thuế | Địa chỉ, mã số thuế |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Hạng mục",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Mô tả | Số lượng | Đơn giá | Thành tiền |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  | 1 |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  | 1 |  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  | 1 |  |  |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Cộng |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Thuế (nếu có) |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| **Tổng cần thanh toán** |  |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Thanh toán",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "paragraph",
+    "content": "Ngân hàng: …  Số tài khoản: …  Nội dung chuyển khoản: số hoá đơn.",
+    "props": {}
+   },
+   {
+    "type": "callout",
+    "content": "Quá hạn 7 ngày: nhắn nhắc nhẹ; 14 ngày: gọi điện.",
+    "props": {
+     "level": "warning"
+    }
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "📄 Đề xuất dịch vụ",
+  "category": "Làm tự do",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "**Gửi:** tên khách   **Từ:** {{nguoi_tao}}   **Ngày:** {{ngay}}   **Có hiệu lực:** 14 ngày",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Hiểu về nhu cầu của bạn",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "paragraph",
+    "content": "Nhắc lại bằng lời của khách: họ đang cần gì và vì sao quan trọng.",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Đề xuất",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- Việc sẽ làm: …",
+    "props": {}
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- Sản phẩm bàn giao: …",
+    "props": {}
+   },
+   {
+    "type": "bulleted_list",
+    "content": "- Không bao gồm: …",
+    "props": {}
+   },
+   {
+    "type": "heading",
+    "content": "## Tiến độ",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Giai đoạn | Thời gian | Bàn giao |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Chi phí",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Hạng mục | Chi phí |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| **Tổng** |  |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Bước tiếp theo",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- Hai bên thống nhất phạm vi",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- Ký thoả thuận, đặt cọc",
+    "props": {
+     "index": 1
+    }
+   },
+   {
+    "type": "numbered_list",
+    "content": "- Bắt đầu",
+    "props": {
+     "index": 1
+    }
+   }
+  ],
+  "children": []
+ },
+ {
+  "title": "⏱️ Theo dõi giờ làm",
+  "category": "Làm tự do",
+  "blocks": [
+   {
+    "type": "callout",
+    "content": "Ghi giờ ngay khi làm xong, đừng đợi cuối tuần mới nhớ.",
+    "props": {
+     "level": "note"
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Ngày | Khách hàng / Dự án | Việc | Giờ | Tính phí? |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  | ☑ |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  | ☑ |",
+    "props": {
+     "row": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  | ☐ |",
+    "props": {
+     "row": 3
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  | ☑ |",
+    "props": {
+     "row": 4
+    }
+   },
+   {
+    "type": "heading",
+    "content": "## Tổng kết tuần",
+    "props": {
+     "level": 2
+    }
+   },
+   {
+    "type": "table",
+    "content": "| Dự án | Giờ | Giá/giờ | Thành tiền |",
+    "props": {
+     "row": 0
+    }
+   },
+   {
+    "type": "table",
+    "content": "| --- | --- | --- | --- |",
+    "props": {
+     "separator": true
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  |",
+    "props": {
+     "row": 1
+    }
+   },
+   {
+    "type": "table",
+    "content": "|  |  |  |  |",
+    "props": {
+     "row": 2
+    }
+   }
+  ],
+  "children": []
+ }
+]

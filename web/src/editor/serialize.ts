@@ -1,3 +1,4 @@
+import { parseScene } from "./CanvasBlock";
 import { parseStrokes } from "./HandwritingBlock";
 import { parseInlineStyles, type StyledText } from "./markdown";
 
@@ -161,6 +162,12 @@ export function attachmentOf(url: string): string {
 }
 
 /** Tài liệu BlockNote → chuỗi khối phẳng (khối con nằm trong `children`). */
+/** Chiều cao khung người dùng đã kéo; không phải số hợp lệ thì không lưu (khung dùng mặc định). */
+function heightProp(value: unknown): { height?: number } {
+  const height = Number(value);
+  return Number.isFinite(height) && height > 0 ? { height: Math.round(height) } : {};
+}
+
 export function docToBlocks(document: EditorBlock[]): DraftBlock[] {
   const blocks: DraftBlock[] = [];
 
@@ -272,7 +279,20 @@ export function docToBlocks(document: EditorBlock[]): DraftBlock[] {
           withChildren({
             type: "handwriting",
             content: caption || `Ghi chép viết tay (${strokes.length} nét)`,
-            props: { strokes, caption },
+            props: { strokes, caption, ...heightProp(props.height) },
+          }),
+        );
+        break;
+      }
+      case "canvas": {
+        // Bảng vẽ không có chữ: `content` là chú thích (tìm kiếm và AI đọc được) hoặc một câu mô tả.
+        const scene = parseScene(props.scene);
+        const caption = ((props.caption as string) ?? "").trim();
+        blocks.push(
+          withChildren({
+            type: "canvas",
+            content: caption || `Bảng vẽ tự do (${scene.length} đối tượng)`,
+            props: { scene, preview: (props.preview as string) ?? "", caption, ...heightProp(props.height) },
           }),
         );
         break;
@@ -282,7 +302,7 @@ export function docToBlocks(document: EditorBlock[]): DraftBlock[] {
         const url = ((props.url as string) ?? "").trim();
         if (!url) break;
         const title = ((props.title as string) ?? "").trim();
-        blocks.push(withChildren({ type: "embed", content: title || url, props: { url, title } }));
+        blocks.push(withChildren({ type: "embed", content: title || url, props: { url, title, ...heightProp(props.height) } }));
         break;
       }
       case "callout": {
@@ -499,6 +519,22 @@ function convert(blocks: ServerBlock[]): EditorBlock[] {
             props: {
               strokes: JSON.stringify(block.props?.strokes ?? []),
               caption: (block.props?.caption as string) ?? "",
+              ...heightProp(block.props?.height),
+            },
+          }),
+        );
+        index += 1;
+        break;
+      }
+      case "canvas": {
+        document.push(
+          withChildren(block, {
+            type: "canvas",
+            props: {
+              scene: JSON.stringify(block.props?.scene ?? []),
+              preview: (block.props?.preview as string) ?? "",
+              caption: (block.props?.caption as string) ?? "",
+              ...heightProp(block.props?.height),
             },
           }),
         );
@@ -514,6 +550,7 @@ function convert(blocks: ServerBlock[]): EditorBlock[] {
               url,
               // Khối tạo từ `POST /embeds` mang tiêu đề trong `content`; trùng địa chỉ thì bỏ.
               title: (block.props?.title as string) || (block.content !== url ? block.content : ""),
+              ...heightProp(block.props?.height),
             },
           }),
         );
@@ -602,6 +639,19 @@ function convert(blocks: ServerBlock[]): EditorBlock[] {
  *
  * Trang rỗng vẫn phải ra một đoạn văn trống: BlockNote không nhận tài liệu không có khối nào.
  */
+/**
+ * Khối của trình soạn thảo chứa khối máy chủ `id`. Một bảng là nhiều khối máy chủ (mỗi hàng một khối)
+ * nhưng chỉ một khối ở trình soạn thảo, mang mã của hàng đầu; nên một hàng bảng phải quy về hàng đầu
+ * của cả dãy hàng liền nhau — nếu không, cuộn tới và nháy sáng một đoạn nằm trong bảng sẽ trượt.
+ */
+export function editorBlockId(blocks: ServerBlock[], id: number): number {
+  const roots = blocks.filter((b) => b.parent_block_id === null).sort((a, b) => a.position - b.position || a.id - b.id);
+  let at = roots.findIndex((b) => b.id === id);
+  if (at < 0 || roots[at].type !== "table") return id;
+  while (at > 0 && roots[at - 1].type === "table") at -= 1;
+  return roots[at].id;
+}
+
 export function blocksToDoc(blocks: ServerBlock[]): EditorBlock[] {
   const document = convert(blocks);
   return document.length ? document : [{ type: "paragraph", content: [] }];

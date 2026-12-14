@@ -14,6 +14,7 @@ import {
   type PageRef,
 } from "../api";
 import { cellText, ColumnConfigFields, ComputedCell, isComputed, RelationCell, type NewConfig } from "./DbComputed";
+import { AutomationPanel } from "./AutomationPanel";
 import { CalendarView, GalleryView, TimelineView } from "./DbExtraViews";
 
 /**
@@ -82,8 +83,11 @@ export function DatabaseView({
   canEdit,
   onOpen,
   databases = [],
+  workspace,
 }: {
   table: number;
+  /** Không gian chứa bảng: cần để chọn người nhận trong luật tự động. */
+  workspace?: number;
   canEdit: boolean;
   onOpen: (page: number) => void;
   /** Các bảng dữ liệu trong không gian (gồm cả bảng này, cho việc con / phụ thuộc), để chọn làm đích của cột quan hệ. */
@@ -97,6 +101,7 @@ export function DatabaseView({
   const [dragging, setDragging] = useState<number | null>(null);
   /** Hàng vừa xoá, để bấm Hoàn tác (hàng nằm trong thùng rác như mọi trang). */
   const [removed, setRemoved] = useState<DbRow | null>(null);
+  const [automating, setAutomating] = useState(false);
 
   const view = schema?.views.find((item) => item.id === viewId) ?? null;
   // Chế độ xem đang hiện, đọc qua ref: `act` chạy sau khi đổi chế độ xem phải nạp hàng của chế độ
@@ -319,6 +324,11 @@ export function DatabaseView({
           </>
         ) : null}
         <span className="vn-spacer" />
+        {canEdit && workspace !== undefined ? (
+          <button type="button" onClick={() => setAutomating(true)}>
+            ⚡ Tự động hóa
+          </button>
+        ) : null}
         <button type="button" aria-pressed={panel === "filter"} onClick={() => setPanel(panel === "filter" ? null : "filter")}>
           Lọc{conditions.length ? ` (${conditions.length})` : ""}
         </button>
@@ -412,6 +422,9 @@ export function DatabaseView({
             ))}
           </select>
         </div>
+      ) : null}
+      {automating && workspace !== undefined ? (
+        <AutomationPanel table={table} workspace={workspace} columns={allColumns} onClose={() => setAutomating(false)} />
       ) : null}
       {panel === "column" && canEdit ? (
         <NewColumn

@@ -1,7 +1,13 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { api, type TemplateSummary } from "../api";
+import { foldForMatch } from "../editor/vietnamese";
 import { Panel } from "./Panel";
+
+const ALL = "Tất cả";
+const MINE = "Của tôi";
+/** Thứ tự nhóm trong thư viện mẫu. */
+const ORDER = ["Công việc", "Dự án", "Kỹ thuật & Sản phẩm", "Marketing & Bán hàng", "Nhân sự", "Thiết kế", "Học tập", "Cuộc sống", "Làm tự do", MINE];
 
 /**
  * Chọn một mẫu rồi tạo trang mới từ nó.
@@ -21,17 +27,46 @@ export function TemplatePicker({
   const [templates, setTemplates] = useState<TemplateSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
+  const [category, setCategory] = useState<string>(ALL);
+  const [query, setQuery] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
 
+  const load = useCallback(
+    () => api.templates(workspace).then(setTemplates).catch((reason: Error) => setError(reason.message)),
+    [workspace],
+  );
   useEffect(() => {
-    let cancelled = false;
+    void load();
+  }, [load]);
+
+  const addStarters = () => {
+    setAdding(true);
+    setError(null);
     api
-      .templates(workspace)
-      .then((list) => !cancelled && setTemplates(list))
-      .catch((reason: Error) => !cancelled && setError(reason.message));
-    return () => {
-      cancelled = true;
-    };
-  }, [workspace]);
+      .addStarterTemplates(workspace)
+      .then(async (result) => {
+        setNote(result.added ? `Đã thêm ${result.added} mẫu có sẵn.` : "Bạn đã có đủ các mẫu có sẵn.");
+        await load();
+      })
+      .catch((reason: Error) => setError(reason.message))
+      .finally(() => setAdding(false));
+  };
+
+  // Nhóm theo thứ tự cố định, nhóm lạ (do người dùng tự đặt) và mẫu không nhóm xếp cuối là "Của tôi".
+  const groupOf = (template: TemplateSummary) => template.category || MINE;
+  const groups = useMemo(() => {
+    const present = new Set((templates ?? []).map(groupOf));
+    return [...ORDER.filter((name) => present.has(name)), ...[...present].filter((name) => !ORDER.includes(name))];
+  }, [templates]);
+  const shown = useMemo(() => {
+    const wanted = foldForMatch(query);
+    return (templates ?? []).filter(
+      (template) =>
+        (category === ALL || groupOf(template) === category) &&
+        (wanted === "" || foldForMatch(template.title).includes(wanted) || foldForMatch(template.description ?? "").includes(wanted)),
+    );
+  }, [templates, category, query]);
 
   const create = (template: TemplateSummary) => {
     setBusy(template.id);
@@ -56,8 +91,27 @@ export function TemplatePicker({
           để biến cả cây trang đó thành mẫu.
         </p>
       ) : (
+        <>
+        <div className="vn-template-tools">
+          <input
+            type="search"
+            aria-label="Tìm mẫu"
+            placeholder="Tìm mẫu (gõ không dấu cũng được)"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <div className="vn-template-chips" role="tablist" aria-label="Nhóm mẫu">
+            {[ALL, ...groups].map((name) => (
+              <button key={name} type="button" role="tab" aria-selected={category === name} onClick={() => setCategory(name)}>
+                {name}
+                <span className="vn-hint"> {name === ALL ? templates.length : templates.filter((t) => groupOf(t) === name).length}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        {shown.length === 0 ? <p className="vn-hint">Không có mẫu nào khớp.</p> : null}
         <div className="vn-gallery">
-          {templates.map((template) => {
+          {shown.map((template) => {
             const { icon, name } = splitIcon(template.title);
             return (
               <button
@@ -68,7 +122,7 @@ export function TemplatePicker({
                 aria-label={`Tạo trang từ mẫu ${name}`}
                 onClick={() => create(template)}
               >
-                <span className="vn-gallery-cover" style={{ background: cover(name) }} aria-hidden="true">
+                <span className="vn-gallery-cover" style={{ background: cover(groupOf(template)) }} aria-hidden="true">
                   {icon}
                 </span>
                 <span className="vn-gallery-text">
@@ -84,6 +138,14 @@ export function TemplatePicker({
             );
           })}
         </div>
+        <p className="vn-template-foot">
+          {note ? <span role="status">{note} </span> : null}
+          <button type="button" disabled={adding} onClick={addStarters}>
+            ＋ Thêm các mẫu có sẵn
+          </button>
+          <span className="vn-hint"> Chỉ thêm mẫu còn thiếu, không ghi đè mẫu bạn đã sửa.</span>
+        </p>
+        </>
       )}
     </Panel>
   );
@@ -95,8 +157,8 @@ function splitIcon(title: string): { icon: string; name: string } {
   return match ? { icon: match[1], name: match[2] } : { icon: "▦", name: title };
 }
 
-/** Màu bìa cố định theo tên, để cùng một mẫu luôn cùng một màu. */
-function cover(name: string): string {
+/** Màu bìa theo nhóm, để các mẫu cùng nhóm cùng một tông và dễ nhìn ra nhóm. */
+function cover(group: string): string {
   const tints = [
     "var(--vn-tint-blue)",
     "var(--vn-tint-purple)",
@@ -106,7 +168,7 @@ function cover(name: string): string {
     "var(--vn-tint-gray)",
   ];
   let hash = 0;
-  for (const char of name) hash = (hash * 31 + char.codePointAt(0)!) >>> 0;
+  for (const char of group) hash = (hash * 31 + char.codePointAt(0)!) >>> 0;
   return tints[hash % tints.length];
 }
 

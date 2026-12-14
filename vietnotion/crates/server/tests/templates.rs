@@ -287,23 +287,28 @@ async fn pages_templates__khong_gian_moi_da_co_mau_de_dung() {
             .iter()
             .map(|t| t["title"].as_str().unwrap().to_string())
             .collect();
+        // Tên mẫu có biểu tượng đứng đầu ("📋 Biên bản họp"); so khớp phần tên.
         for wanted in [
             "Ghi chép môn học",
             "Đồ án nhóm",
             "Kế hoạch học kỳ",
             "Biên bản họp",
+            "Mục tiêu quý (OKR)",
+            "Hoá đơn",
+            "Đặc tả sản phẩm (PRD)",
         ] {
             assert!(
-                listed.contains(&wanted.to_string()),
+                listed.iter().any(|title| title.ends_with(wanted)),
                 "thiếu mẫu {wanted}: {listed:?}"
             );
         }
+        assert!(listed.len() >= 40, "thư viện mẫu phải phong phú: {}", listed.len());
 
         // Dùng được ngay: tạo trang từ một trong bốn mẫu.
         let meeting = templates(&f, fresh, &owner)
             .await
             .into_iter()
-            .find(|t| t["title"] == "Biên bản họp")
+            .find(|t| t["title"].as_str().unwrap().ends_with("Biên bản họp"))
             .unwrap()["id"]
             .as_i64()
             .unwrap();
@@ -332,7 +337,7 @@ async fn pages_templates__sua_mau_san_khong_anh_huong_khong_gian_khac() {
 
         let meeting = |list: Vec<Value>| {
             list.into_iter()
-                .find(|t| t["title"] == "Biên bản họp")
+                .find(|t| t["title"].as_str().unwrap().ends_with("Biên bản họp"))
                 .unwrap()["id"]
                 .as_i64()
                 .unwrap()
@@ -362,6 +367,47 @@ async fn pages_templates__sua_mau_san_khong_anh_huong_khong_gian_khac() {
             before,
             "không gian khác giữ bản gốc"
         );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn pages_templates__moi_mau_co_nhom_va_mau_nguoi_dung_tu_danh_dau_khong_co_nhom() {
+    support::with_database(|db| async move {
+        let (f, owner, _, _) = setup(db).await;
+        let fresh = f.workspace("Không gian nhóm", &[1]).await;
+        let list = templates(&f, fresh, &owner).await;
+        assert!(list.iter().all(|t| t["category"].as_str().is_some_and(|c| !c.is_empty())), "mẫu dựng sẵn nào cũng có nhóm");
+        let cats: std::collections::HashSet<&str> = list.iter().filter_map(|t| t["category"].as_str()).collect();
+        assert!(cats.contains("Học tập") && cats.contains("Công việc") && cats.contains("Làm tự do"), "{cats:?}");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn pages_templates__them_mau_co_san_chi_them_phan_con_thieu_va_khong_ghi_de_ban_da_sua() {
+    support::with_database(|db| async move {
+        let (f, owner, _, _) = setup(db).await;
+        let fresh = f.workspace("Không gian cũ", &[1]).await;
+        let before = templates(&f, fresh, &owner).await;
+        // Người dùng sửa một mẫu và xoá một mẫu khác khỏi thư viện (bỏ đánh dấu).
+        let meeting = before.iter().find(|t| t["title"].as_str().unwrap().ends_with("Biên bản họp")).unwrap()["id"].as_i64().unwrap();
+        let block = f.blocks(meeting, &owner).await[0]["id"].as_i64().unwrap();
+        f.ok("PATCH", &format!("/api/pages/{meeting}/content/{block}"), &owner, json!({"content": "BẢN ĐÃ SỬA"})).await;
+        let gone = before.iter().find(|t| t["title"].as_str().unwrap().ends_with("Hoá đơn")).unwrap()["id"].as_i64().unwrap();
+        f.ok("POST", &format!("/api/pages/{gone}/template"), &owner, json!({"is_template": false})).await;
+        assert_eq!(templates(&f, fresh, &owner).await.len(), before.len() - 1);
+
+        let added = f.ok("POST", &format!("/api/workspaces/{fresh}/templates/starter"), &owner, json!({})).await;
+        assert_eq!(added["added"], 1, "chỉ thêm đúng mẫu còn thiếu: {added}");
+        let after = templates(&f, fresh, &owner).await;
+        assert_eq!(after.len(), before.len());
+        // Bản đã sửa vẫn nguyên, không bị ghi đè hay nhân đôi.
+        assert_eq!(f.blocks(meeting, &owner).await[0]["content"], "BẢN ĐÃ SỬA");
+        assert_eq!(after.iter().filter(|t| t["title"].as_str().unwrap().ends_with("Biên bản họp")).count(), 1);
+        // Chạy lại thì không còn gì để thêm.
+        let again = f.ok("POST", &format!("/api/workspaces/{fresh}/templates/starter"), &owner, json!({})).await;
+        assert_eq!(again["added"], 0);
     })
     .await;
 }

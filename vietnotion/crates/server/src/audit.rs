@@ -94,6 +94,7 @@ pub fn classify(method: &Method, path: &str) -> Option<Event> {
         ["api", "pages", page, "restore"] if *method == Method::POST => Some(event("restore", id(page))),
         ["api", "pages", page, "purge"] if *method == Method::DELETE => Some(event("purge", id(page))),
         ["api", "pages", page, "collab", "comments"] if *method == Method::POST => Some(event("comment", id(page))),
+        ["api", "pages", page, "collab", "mentions"] if *method == Method::POST => Some(event("comment", id(page))),
         ["api", "pages", page, "permissions", user] if matches!(*method, Method::PUT | Method::DELETE) => {
             Some(Event {
                 detail: json!({"user": id(user), "change": if *method == Method::PUT { "grant" } else { "revoke" }}),

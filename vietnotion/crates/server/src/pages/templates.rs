@@ -16,61 +16,42 @@ use super::{
 };
 use crate::{permissions::PageRole, ApiError, AppState};
 
-/// Bộ mẫu sẵn cho sinh viên, dùng được ngay ở không gian mới. Mỗi mẫu là một cây một cấp gồm
-/// các khối; `{{ngay}}` và `{{nguoi_tao}}` là chỗ đánh dấu được điền khi tạo trang từ mẫu.
-pub const STUDENT_TEMPLATES: &[(&str, &[(&str, &str)])] = &[
-    (
-        "Ghi chép môn học",
-        &[
-            ("heading", "Ghi chép môn học"),
-            ("paragraph", "Ngày: {{ngay}}"),
-            ("paragraph", "Người ghi: {{nguoi_tao}}"),
-            ("heading", "Ý chính"),
-            ("bulleted_list", ""),
-            ("heading", "Câu hỏi còn lại"),
-            ("todo", ""),
-        ],
-    ),
-    (
-        "Đồ án nhóm",
-        &[
-            ("heading", "Đồ án nhóm"),
-            ("paragraph", "Người tạo: {{nguoi_tao}} — Ngày lập: {{ngay}}"),
-            ("heading", "Mục tiêu"),
-            ("paragraph", ""),
-            ("heading", "Phân công"),
-            ("table", ""),
-            ("heading", "Mốc thời gian"),
-            ("numbered_list", ""),
-        ],
-    ),
-    (
-        "Kế hoạch học kỳ",
-        &[
-            ("heading", "Kế hoạch học kỳ"),
-            ("paragraph", "Lập ngày {{ngay}} bởi {{nguoi_tao}}"),
-            ("heading", "Môn học"),
-            ("table", ""),
-            ("heading", "Mục tiêu điểm"),
-            ("bulleted_list", ""),
-            ("callout", "Nhớ xem lại kế hoạch mỗi tuần."),
-        ],
-    ),
-    (
-        "Biên bản họp",
-        &[
-            ("heading", "Biên bản họp"),
-            ("paragraph", "Ngày: {{ngay}}"),
-            ("paragraph", "Chủ trì: {{nguoi_tao}}"),
-            ("heading", "Tham dự"),
-            ("bulleted_list", ""),
-            ("heading", "Quyết định"),
-            ("numbered_list", ""),
-            ("heading", "Việc cần làm"),
-            ("todo", ""),
-        ],
-    ),
-];
+/// Bộ mẫu dựng sẵn: sinh từ `tools/demo/templates.py` (nguồn duy nhất, sửa mẫu ở đó rồi chạy lại) và
+/// nhúng vào tệp thực thi. Mỗi mẫu có nhóm; có thể kèm trang con. `{{ngay}}` và `{{nguoi_tao}}` là chỗ
+/// đánh dấu được điền khi tạo trang từ mẫu.
+const STARTER_JSON: &str = include_str!("starter_templates.json");
+
+#[derive(Deserialize)]
+struct StarterBlock {
+    #[serde(rename = "type")]
+    kind: String,
+    content: String,
+    #[serde(default)]
+    props: Value,
+    #[serde(default)]
+    children: Vec<StarterBlock>,
+}
+
+#[derive(Deserialize)]
+struct StarterPage {
+    title: String,
+    blocks: Vec<StarterBlock>,
+}
+
+#[derive(Deserialize)]
+struct Starter {
+    title: String,
+    category: String,
+    blocks: Vec<StarterBlock>,
+    #[serde(default)]
+    children: Vec<StarterPage>,
+}
+
+/// Bộ mẫu dựng sẵn đã đọc. Hỏng ở đây là lỗi lúc biên dịch (có bài kiểm giữ tệp luôn đọc được).
+fn starters() -> &'static [Starter] {
+    static PARSED: std::sync::OnceLock<Vec<Starter>> = std::sync::OnceLock::new();
+    PARSED.get_or_init(|| serde_json::from_str(STARTER_JSON).expect("starter_templates.json đọc được"))
+}
 
 #[derive(Deserialize)]
 struct MarkTemplate {
@@ -144,6 +125,7 @@ async fn roots(ctx: &mut Ctx, workspace: i64) -> Result<Vec<Value>, ApiError> {
         "SELECT jsonb_build_object(
                     'id', p.id,
                     'title', p.title,
+                    'category', p.template_category,
                     'description', (SELECT b.content FROM page_blocks b
                                      WHERE b.page_id = p.id
                                        AND b.block_type IN ('paragraph', 'callout', 'quote')
@@ -166,34 +148,101 @@ async fn roots(ctx: &mut Ctx, workspace: i64) -> Result<Vec<Value>, ApiError> {
     .await?)
 }
 
-async fn seed(ctx: &mut Ctx, workspace: i64) -> Result<(), ApiError> {
-    let user = ctx.user;
-    for (title, blocks) in STUDENT_TEMPLATES {
-        let page: i64 = sqlx::query_scalar(
-            "INSERT INTO pages(workspace_id, parent_id, title, created_by, is_template)
-             VALUES ($1, NULL, $2, $3, true) RETURNING id",
+/// Ghi các khối của một mẫu vào trang `page`. Khối gấp mở mang khối con qua `parent_block_id`.
+async fn write_blocks(ctx: &mut Ctx, page: i64, blocks: &[StarterBlock]) -> Result<(), ApiError> {
+    for (position, block) in blocks.iter().enumerate() {
+        let props = super::blocks::normalize(&block.kind, &block.content, &block.props)?;
+        let parent: i64 = sqlx::query_scalar(
+            "INSERT INTO page_blocks(page_id, block_type, content, props, position)
+             VALUES ($1, $2, $3, $4, $5) RETURNING id",
         )
-        .bind(workspace)
-        .bind(title)
-        .bind(user)
+        .bind(page)
+        .bind(&block.kind)
+        .bind(&block.content)
+        .bind(&props)
+        .bind(position as f64)
         .fetch_one(ctx.db())
         .await?;
-        for (position, (block_type, content)) in blocks.iter().enumerate() {
-            let props = super::blocks::normalize(block_type, content, &Value::Null)?;
+        for (child_position, child) in block.children.iter().enumerate() {
+            let child_props = super::blocks::normalize(&child.kind, &child.content, &child.props)?;
             sqlx::query(
-                "INSERT INTO page_blocks(page_id, block_type, content, props, position)
-                 VALUES ($1, $2, $3, $4, $5)",
+                "INSERT INTO page_blocks(page_id, block_type, content, props, position, parent_block_id)
+                 VALUES ($1, $2, $3, $4, $5, $6)",
             )
             .bind(page)
-            .bind(block_type)
-            .bind(content)
-            .bind(&props)
-            .bind(position as f64)
+            .bind(&child.kind)
+            .bind(&child.content)
+            .bind(&child_props)
+            .bind(child_position as f64)
+            .bind(parent)
             .execute(ctx.db())
             .await?;
         }
     }
     Ok(())
+}
+
+/// Dựng một mẫu dựng sẵn (và trang con của nó) trong không gian.
+async fn install(ctx: &mut Ctx, workspace: i64, starter: &Starter) -> Result<(), ApiError> {
+    let user = ctx.user;
+    let page: i64 = sqlx::query_scalar(
+        "INSERT INTO pages(workspace_id, parent_id, title, created_by, is_template, template_category)
+         VALUES ($1, NULL, $2, $3, true, $4) RETURNING id",
+    )
+    .bind(workspace)
+    .bind(&starter.title)
+    .bind(user)
+    .bind(&starter.category)
+    .fetch_one(ctx.db())
+    .await?;
+    write_blocks(ctx, page, &starter.blocks).await?;
+    for child in &starter.children {
+        let sub: i64 = sqlx::query_scalar(
+            "INSERT INTO pages(workspace_id, parent_id, title, created_by, is_template)
+             VALUES ($1, $2, $3, $4, true) RETURNING id",
+        )
+        .bind(workspace)
+        .bind(page)
+        .bind(&child.title)
+        .bind(user)
+        .fetch_one(ctx.db())
+        .await?;
+        write_blocks(ctx, sub, &child.blocks).await?;
+    }
+    Ok(())
+}
+
+async fn seed(ctx: &mut Ctx, workspace: i64) -> Result<(), ApiError> {
+    for starter in starters() {
+        install(ctx, workspace, starter).await?;
+    }
+    Ok(())
+}
+
+/// `POST /api/workspaces/:workspace/templates/starter` — thêm các mẫu dựng sẵn còn thiếu (theo tên) vào
+/// một không gian đã có mẫu từ trước; mẫu cùng tên đã có thì giữ nguyên, không ghi đè bản người dùng sửa.
+pub(crate) async fn add_starters(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(ids): Path<Ids>,
+) -> Result<Json<Value>, ApiError> {
+    let workspace = ids.workspace.ok_or(ApiError::NotFound)?;
+    let mut ctx = Ctx::begin(&state, &headers).await?;
+    ctx.member_of(workspace).await?;
+    let existing: Vec<String> =
+        sqlx::query_scalar("SELECT title FROM pages WHERE workspace_id = $1 AND is_template AND deleted_at IS NULL")
+            .bind(workspace)
+            .fetch_all(ctx.db())
+            .await?;
+    let mut added = 0;
+    for starter in starters() {
+        if !existing.contains(&starter.title) {
+            install(&mut ctx, workspace, starter).await?;
+            added += 1;
+        }
+    }
+    ctx.commit().await?;
+    Ok(Json(json!({"added": added, "total": starters().len()})))
 }
 
 /// Tạo trang từ mẫu: sao chép cả cây với định danh mới cho mọi trang và mọi khối, điền sẵn ngày
@@ -231,4 +280,34 @@ pub(crate) async fn instantiate(
             "Đã sao chép toàn bộ mẫu".to_string()
         },
     })))
+}
+
+#[cfg(test)]
+mod starter_tests {
+    use super::*;
+
+    #[test]
+    fn the_embedded_starter_set_is_readable_and_every_block_is_valid() {
+        let set = starters();
+        assert!(set.len() >= 40, "bộ mẫu dựng sẵn phải đủ phong phú: {}", set.len());
+        let mut titles = std::collections::HashSet::new();
+        for starter in set {
+            assert!(titles.insert(starter.title.clone()), "trùng tên mẫu: {}", starter.title);
+            assert!(!starter.category.is_empty() && !starter.blocks.is_empty(), "{}", starter.title);
+            // Mọi khối phải qua đúng bộ chuẩn hoá mà đường ghi thật dùng, nếu không mẫu sẽ hỏng lúc dựng.
+            let all = starter.blocks.iter().chain(starter.children.iter().flat_map(|c| c.blocks.iter()));
+            for block in all.flat_map(|b| std::iter::once(b).chain(b.children.iter())) {
+                super::super::blocks::normalize(&block.kind, &block.content, &block.props)
+                    .unwrap_or_else(|e| panic!("mẫu “{}” có khối {} hỏng: {e:?}", starter.title, block.kind));
+            }
+        }
+    }
+
+    #[test]
+    fn categories_cover_work_study_life_and_freelance() {
+        let cats: std::collections::HashSet<&str> = starters().iter().map(|s| s.category.as_str()).collect();
+        for wanted in ["Công việc", "Dự án", "Kỹ thuật & Sản phẩm", "Marketing & Bán hàng", "Nhân sự", "Học tập", "Cuộc sống", "Làm tự do"] {
+            assert!(cats.contains(wanted), "thiếu nhóm {wanted}: {cats:?}");
+        }
+    }
 }
