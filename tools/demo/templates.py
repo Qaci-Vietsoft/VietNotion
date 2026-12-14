@@ -259,6 +259,22 @@ TEMPLATES = [
 ]
 
 
+# Nhóm của các mẫu viết sẵn ở trên (các mẫu trong `more_templates.py` tự mang nhóm của mình).
+CATEGORY_OF = {
+    "📋 Biên bản họp": "Công việc",
+    "🗓️ Kế hoạch ngày": "Cuộc sống",
+    "📆 Kế hoạch tuần": "Cuộc sống",
+    "✅ Theo dõi thói quen": "Cuộc sống",
+    "🚀 Kế hoạch dự án": "Dự án",
+    "👋 Onboarding nhân viên mới": "Nhân sự",
+    "📊 Báo cáo tuần": "Công việc",
+    "🎨 Hệ thống thiết kế": "Thiết kế",
+    "🧰 Thư viện tài nguyên UX/UI": "Thiết kế",
+    "📝 Ghi chép môn học": "Học tập",
+    "🎓 Đồ án nhóm": "Học tập",
+}
+
+
 def sql_text(value):
     return "'" + value.replace("'", "''") + "'"
 
@@ -283,7 +299,30 @@ def emit_blocks(var, blocks, lines):
                 f"{sql_text(json.dumps(cprops, ensure_ascii=False))}::jsonb, blk);")
 
 
+def all_templates():
+    from more_templates import build
+
+    base = [dict(t, category=t.get("category") or CATEGORY_OF.get(t["title"], "Công việc")) for t in TEMPLATES]
+    more = build(h, p, bullet, num, todo, callout, quote, divider, toggle, table, flat,
+                 lambda latex: ("math", latex, {}), lambda code, props: ("diagram", code, props))
+    titles = [t["title"] for t in base + more]
+    assert len(titles) == len(set(titles)), "tên mẫu bị trùng"
+    return base + more
+
+
+def json_blocks(blocks):
+    out = []
+    for block in blocks:
+        kind, content, props = block[:3]
+        item = {"type": kind, "content": content, "props": props}
+        if len(block) > 3:
+            item["children"] = [{"type": c[0], "content": c[1], "props": c[2]} for c in block[3]]
+        out.append(item)
+    return out
+
+
 def main():
+    templates = all_templates()
     lines = [
         "-- SINH RA TỪ tools/demo/templates.py — sửa ở đó rồi chạy lại, đừng sửa tay tệp này.",
         "-- Chạy sau seed.sql: thêm bộ mẫu vào trang \"Mẫu dùng chung\" của không gian đầu tiên.",
@@ -301,11 +340,11 @@ def main():
         "  END IF;",
         "  UPDATE pages SET is_template = false WHERE workspace_id = space AND is_template;",
     ]
-    for template in TEMPLATES:
+    for template in templates:
         lines.append(f"  -- {template['title']}")
         lines.append(
-            "  INSERT INTO pages(workspace_id, parent_id, title, inherit_permissions, created_by, is_template) "
-            f"VALUES (space, shelf, {sql_text(template['title'])}, true, author, true) RETURNING id INTO tpl;")
+            "  INSERT INTO pages(workspace_id, parent_id, title, inherit_permissions, created_by, is_template, template_category) "
+            f"VALUES (space, shelf, {sql_text(template['title'])}, true, author, true, {sql_text(template['category'])}) RETURNING id INTO tpl;")
         emit_blocks("tpl", template["blocks"], lines)
         for child in template.get("children", []):
             lines.append(
@@ -315,7 +354,20 @@ def main():
     lines += ["END $$;", ""]
     out = Path(__file__).with_name("templates.sql")
     out.write_text("\n".join(lines), encoding="utf-8")
-    print(f"đã ghi {out} ({len(TEMPLATES)} mẫu)")
+    print(f"đã ghi {out} ({len(templates)} mẫu)")
+    # Bộ mẫu máy chủ nhúng và dựng sẵn cho không gian mới (nguồn duy nhất là tệp này).
+    starter = Path(__file__).resolve().parents[2] / "vietnotion/crates/server/src/pages/starter_templates.json"
+    payload = [
+        {
+            "title": t["title"],
+            "category": t["category"],
+            "blocks": json_blocks(t["blocks"]),
+            "children": [{"title": c["title"], "blocks": json_blocks(c["blocks"])} for c in t.get("children", [])],
+        }
+        for t in templates
+    ]
+    starter.write_text(json.dumps(payload, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"đã ghi {starter}")
 
 
 if __name__ == "__main__":

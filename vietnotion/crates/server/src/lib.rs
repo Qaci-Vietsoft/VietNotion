@@ -1,14 +1,23 @@
 use std::{sync::Arc, time::Duration};
 
+mod approvals;
 mod assistant;
+pub mod audit;
+mod backups;
+mod clip;
 pub mod auth;
 pub mod google_keys;
 pub mod collab;
 mod data;
 pub mod databases;
+mod integrations;
 mod error;
+mod mcp;
 pub mod pages;
 pub mod permissions;
+mod publish;
+mod tokens;
+mod webhooks;
 mod search_data;
 pub mod workspaces;
 pub mod writing;
@@ -169,7 +178,18 @@ pub fn app(state: AppState) -> Router {
         .merge(databases::router())
         .merge(collab::router())
         .merge(workspaces::router())
+        .merge(audit::router())
+        .merge(publish::router())
+        .merge(approvals::router())
+        .merge(backups::router())
+        .merge(tokens::router())
+        .merge(clip::router())
+        .merge(mcp::router())
+        .merge(webhooks::router())
         .fallback_service(ServeDir::new(STATIC_DIR))
+        .layer(axum::middleware::from_fn_with_state(state.clone(), audit::layer))
+        .layer(axum::middleware::from_fn_with_state(state.clone(), tokens::layer))
+        .layer(axum::middleware::from_fn(clip::cors_layer))
         .with_state(state)
 }
 

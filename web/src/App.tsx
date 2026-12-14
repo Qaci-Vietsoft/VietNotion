@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { api, storedToken, storeToken, type AppNotification, type PageNode, type Workspace } from "./api";
+import { api, storedToken, storeToken, type AppNotification, type PageNode, type PendingApproval, type Workspace } from "./api";
 import { ChatPanel } from "./components/ChatPanel";
 import { Home, homePages } from "./components/Home";
+import { AuditPanel } from "./components/AuditPanel";
+import { BackupPanel } from "./components/BackupPanel";
+import { IntegrationsPanel } from "./components/IntegrationsPanel";
+import { Panel } from "./components/Panel";
 import { MembersPanel } from "./components/MembersPanel";
 import { PageEditor } from "./components/PageEditor";
 import { SearchBox } from "./components/SearchBox";
@@ -11,6 +15,7 @@ import { SignIn } from "./components/SignIn";
 import { TemplatePicker } from "./components/TemplatePicker";
 import { firebaseSignOut } from "./firebase";
 import { forgetAll } from "./offline";
+import { startBackgroundSync } from "./offlineSync";
 import { loadDiagramSettings } from "./editor/diagramRuntime";
 
 /**
@@ -20,11 +25,21 @@ import { loadDiagramSettings } from "./editor/diagramRuntime";
  * con, nên cây bên trái được dựng từ danh sách trang ngoài cùng rồi lấy từng cây con.
  */
 /** Cây trang thành danh sách phẳng, để các màn hình phụ chọn một trang bất kỳ. */
-function flatten(nodes: TreeNode[]): Array<{ id: number; title: string }> {
+function flatten(nodes: TreeNode[]): Array<{ id: number; title: string; is_database?: boolean }> {
   return nodes.flatMap((node) => [
-    { id: node.id, title: node.title },
+    { id: node.id, title: node.title, is_database: node.is_database },
     ...flatten(node.children),
   ]);
+}
+
+/** Tìm một trang trong cây (kể cả cây được chia sẻ) để biết trang cha cũ trước khi chuyển. */
+function findNode(nodes: TreeNode[], id: number): TreeNode | null {
+  for (const node of nodes) {
+    if (node.id === id) return node;
+    const inside = findNode(node.children, id);
+    if (inside) return inside;
+  }
+  return null;
 }
 
 export function App() {
@@ -33,6 +48,8 @@ export function App() {
   const [workspace, setWorkspace] = useState<number | null>(null);
   const [picking, setPicking] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Lần chuyển trang gần nhất, để bấm Hoàn tác đưa trang về trang cha cũ. */
+  const [moved, setMoved] = useState<{ page: number; title: string; from: number | null } | null>(null);
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [trash, setTrash] = useState<Array<{ id: number; title: string }>>([]);
   const [shared, setShared] = useState<TreeNode[]>([]);
@@ -42,6 +59,12 @@ export function App() {
   const [inbox, setInbox] = useState<{ unread: number; items: AppNotification[] }>({ unread: 0, items: [] });
   const [bell, setBell] = useState(false);
   const [people, setPeople] = useState(false);
+  const [auditing, setAuditing] = useState(false);
+  const [backingUp, setBackingUp] = useState(false);
+  const [integrating, setIntegrating] = useState(false);
+  // Yêu cầu duyệt đang chờ tôi (mọi không gian), đọc cùng nhịp với chuông thông báo.
+  const [reviews, setReviews] = useState<PendingApproval[]>([]);
+  const [reviewList, setReviewList] = useState(false);
   const [offline, setOfflineBanner] = useState<number | null>(null);
 
   // Mất mạng: hiện băng "Đang ngoại tuyến" kèm giờ của bản đang xem; có mạng lại thì tự tắt
@@ -75,10 +98,17 @@ export function App() {
 
   const loadInbox = useCallback(() => {
     api
+      .pendingApprovals()
+      .then((result) => setReviews(result.approvals))
+      .catch(() => undefined);
+    api
       .notifications()
       .then((result) => setInbox({ unread: result.unread, items: result.notifications }))
       .catch(() => undefined);
   }, []);
+
+  // Bản sửa gõ lúc ngoại tuyến tự đồng bộ khi có mạng lại.
+  useEffect(() => (token ? startBackgroundSync() : undefined), [token]);
 
   // Chuông thông báo: đọc khi đăng nhập, rồi đọc lại mỗi 30 giây và mỗi khi quay lại tab.
   useEffect(() => {
@@ -217,6 +247,25 @@ export function App() {
       .catch((reason: Error) => setError(reason.message));
   }
 
+  function movePage(page: number, parent: number | null) {
+    const node = findNode([...tree, ...shared], page);
+    const from = node?.parent_id ?? null;
+    api
+      .movePage(page, parent)
+      .then(() => {
+        setMoved(node ? { page, title: node.title, from } : null);
+        reload();
+      })
+      .catch((reason: Error) => setError(reason.message));
+  }
+
+  function undoMove() {
+    if (!moved) return;
+    const { page, from } = moved;
+    setMoved(null);
+    guard(api.movePage(page, from));
+  }
+
   function guard<T>(work: Promise<T>) {
     work
       .then(() => reload())
@@ -289,7 +338,14 @@ export function App() {
               ))}
             </select>
           </div>
-          {workspace !== null ? <SearchBox workspace={workspace} onOpen={openPage} /> : null}
+          {workspace !== null ? <SearchBox
+              workspace={workspace}
+              onOpen={(page, block) => {
+                openPage(page);
+                // Sau `openPage` (nó xoá đoạn cần cuộn tới) mới đặt đoạn của kết quả này.
+                setFocusBlock(block ?? null);
+              }}
+            /> : null}
         </div>
         <nav className="vn-nav" aria-label="Điều hướng">
           <button
@@ -340,7 +396,15 @@ export function App() {
                   className={item.read ? "" : "is-unread"}
                   onClick={() => openNotification(item)}
                 >
-                  <strong>{item.author ?? "Ai đó"}</strong> nhắc bạn trong <strong>{item.page_title}</strong>
+                  {item.message ? (
+                    <>
+                      ⚡ {item.message} <span className="vn-hint">— {item.page_title}</span>
+                    </>
+                  ) : (
+                    <>
+                      <strong>{item.author ?? "Ai đó"}</strong> nhắc bạn trong <strong>{item.page_title}</strong>
+                    </>
+                  )}
                   {item.excerpt ? <span className="vn-hint">“{item.excerpt}”</span> : null}
                 </button>
               ))}
@@ -349,6 +413,24 @@ export function App() {
           <button type="button" className="vn-nav-item" onClick={() => setPeople(true)}>
             <span className="vn-nav-icon">👥</span>Thành viên
           </button>
+          {reviews.length ? (
+            <button type="button" className="vn-nav-item" onClick={() => setReviewList(true)}>
+              <span className="vn-nav-icon">✔</span>Chờ tôi duyệt ({reviews.length})
+            </button>
+          ) : null}
+          {workspaces?.find((item) => item.id === workspace)?.role === "admin" ? (
+            <button type="button" className="vn-nav-item" onClick={() => setAuditing(true)}>
+              <span className="vn-nav-icon">🧾</span>Nhật ký
+            </button>
+          ) : null}
+          <button type="button" className="vn-nav-item" onClick={() => setIntegrating(true)}>
+            <span className="vn-nav-icon">🔌</span>Tích hợp
+          </button>
+          {workspaces?.find((item) => item.id === workspace)?.role === "admin" ? (
+            <button type="button" className="vn-nav-item" onClick={() => setBackingUp(true)}>
+              <span className="vn-nav-icon">🗄</span>Sao lưu
+            </button>
+          ) : null}
         </nav>
         <div className="vn-side-scroll">
           <Sidebar
@@ -365,7 +447,7 @@ export function App() {
               guard(api.trashPage(page));
             }}
             onRestore={(page) => guard(api.restorePage(page))}
-            onMove={(page, parent) => guard(api.movePage(page, parent))}
+            onMove={movePage}
           />
         </div>
         <div className="vn-side-foot">
@@ -395,6 +477,64 @@ export function App() {
         />
       ) : null}
 
+      {reviewList ? (
+        <Panel title="Tài liệu chờ tôi duyệt" onClose={() => setReviewList(false)}>
+          <ul className="vn-review-list">
+            {reviews.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReviewList(false);
+                    if (item.workspace_id !== workspace) setWorkspace(item.workspace_id);
+                    openPage(item.page_id);
+                  }}
+                >
+                  {item.title || "Không tên"}
+                </button>{" "}
+                <span className="vn-hint">
+                  từ {item.requested_by_name}, {new Date(item.requested_at).toLocaleString("vi-VN")}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="vn-hint">Mở trang, rồi chọn “⋯ → Duyệt tài liệu” để đồng ý hoặc trả lại.</p>
+        </Panel>
+      ) : null}
+
+      {integrating && workspace !== null ? (
+        <IntegrationsPanel
+          workspace={workspace}
+          isAdmin={workspaces?.find((item) => item.id === workspace)?.role === "admin"}
+          onClose={() => setIntegrating(false)}
+        />
+      ) : null}
+
+      {backingUp && workspace !== null ? (
+        <BackupPanel
+          workspace={workspace}
+          workspaceName={workspaceName}
+          onClose={() => setBackingUp(false)}
+          onRestored={(root) => {
+            setBackingUp(false);
+            void reload();
+            openPage(root);
+          }}
+        />
+      ) : null}
+
+      {auditing && workspace !== null ? (
+        <AuditPanel
+          workspace={workspace}
+          workspaceName={workspaceName}
+          onOpen={(page) => {
+            setAuditing(false);
+            openPage(page);
+          }}
+          onClose={() => setAuditing(false)}
+        />
+      ) : null}
+
       <main className="vn-main">
         {offline !== null ? (
           <p className="vn-banner vn-offline" role="status">
@@ -413,6 +553,17 @@ export function App() {
             <span>{error}</span>
             <button type="button" onClick={() => void reload()}>
               Thử lại
+            </button>
+          </p>
+        ) : null}
+        {moved ? (
+          <p className="vn-banner vn-notice" role="status">
+            <span>Đã chuyển trang “{moved.title || "Không tên"}”.</span>
+            <button type="button" onClick={undoMove}>
+              Hoàn tác
+            </button>
+            <button type="button" onClick={() => setMoved(null)}>
+              Đóng
             </button>
           </p>
         ) : null}

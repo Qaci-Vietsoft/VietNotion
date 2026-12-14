@@ -174,7 +174,14 @@ impl AppState {
     }
 
     pub(crate) async fn user(&self, headers: &HeaderMap) -> Result<i64, ApiError> {
-        self.provider()?.current_user(bearer(headers)?).await
+        // Chưa cấu hình xác thực thì 503 trước mọi thứ khác (giữ thứ tự cũ: nhà cung cấp rồi mới tới token).
+        let provider = self.provider()?;
+        let token = bearer(headers)?;
+        // Token API cá nhân (`vnt_…`) đi đường riêng; mọi thứ khác là phiên đăng nhập.
+        if token.starts_with(crate::tokens::PREFIX) {
+            return Ok(crate::tokens::authenticate(self, token).await?.0);
+        }
+        provider.current_user(token).await
     }
 }
 

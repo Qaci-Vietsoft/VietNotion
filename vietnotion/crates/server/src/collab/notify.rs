@@ -49,11 +49,54 @@ pub(super) async fn enqueue_mention(
     Ok(())
 }
 
+/// Khóa sự kiện nhắc tên trong nội dung trang: mỗi người chỉ nhận một thông báo cho mỗi trang, dù bị
+/// nhắc bao nhiêu lần.
+fn page_mention_key(page: i64, user: i64) -> String {
+    format!("page_mention:{page}:{user}")
+}
+
+/// `POST /api/pages/:page/collab/mentions` `{user}` — nhắc tên một người ngay trong nội dung trang.
+/// Người nhắc phải sửa được trang; người được nhắc phải xem được trang (thông báo còn được kiểm lại
+/// lúc gửi). Nhắc lại nhiều lần chỉ tạo một thông báo.
+pub(super) async fn mention_in_page(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(page): Path<i64>,
+    Json(input): Json<MentionInput>,
+) -> Result<Json<Value>, ApiError> {
+    let actor = state.user(&headers).await?;
+    let pool = state.pool()?;
+    let mut tx = pool.begin().await?;
+    authorize(&mut tx, page, actor, PageRole::Editor).await?;
+    if input.user == actor || effective_role(&mut tx, page, input.user).await?.is_none() {
+        return Err(ApiError::Rejected("Người được nhắc chưa xem được trang này.".into()));
+    }
+    sqlx::query(
+        "INSERT INTO notification_outbox (event_key, recipient_id, page_id, comment_id, actor_id)
+         VALUES ($1, $2, $3, NULL, $4) ON CONFLICT (event_key) DO NOTHING",
+    )
+    .bind(page_mention_key(page, input.user))
+    .bind(input.user)
+    .bind(page)
+    .bind(actor)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"mentioned": input.user})))
+}
+
+#[derive(serde::Deserialize)]
+pub(super) struct MentionInput {
+    user: i64,
+}
+
 /// Chạy một vòng gửi. Quyền xem được kiểm lại ngay lúc gửi, không dùng lại kết quả lúc tạo.
 pub async fn deliver_pending(pool: &PgPool) -> Result<Delivery, ApiError> {
     let mut tx = pool.begin().await?;
-    let claimed: Vec<(i64, String, i64, i64, Option<i64>)> = sqlx::query_as(
-        "SELECT id, event_key, recipient_id, page_id, comment_id FROM notification_outbox
+    // (mã việc, khóa sự kiện, người nhận, trang, nhận xét, người làm, lời nhắn)
+    type Pending = (i64, String, i64, i64, Option<i64>, Option<i64>, Option<String>);
+    let claimed: Vec<Pending> = sqlx::query_as(
+        "SELECT id, event_key, recipient_id, page_id, comment_id, actor_id, message FROM notification_outbox
          WHERE state = 'pending' ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED",
     )
     .bind(BATCH)
@@ -61,7 +104,7 @@ pub async fn deliver_pending(pool: &PgPool) -> Result<Delivery, ApiError> {
     .await?;
 
     let mut delivery = Delivery::default();
-    for (id, event_key, recipient, page, comment) in claimed {
+    for (id, event_key, recipient, page, comment, actor, message) in claimed {
         let allowed = effective_role(&mut tx, page, recipient).await?.is_some();
         if !allowed {
             sqlx::query(
@@ -80,14 +123,16 @@ pub async fn deliver_pending(pool: &PgPool) -> Result<Delivery, ApiError> {
             None => format!("/pages/{page}"),
         };
         let created = sqlx::query(
-            "INSERT INTO notifications (event_key, recipient_id, page_id, comment_id, link)
-             VALUES ($1, $2, $3, $4, $5) ON CONFLICT (event_key) DO NOTHING",
+            "INSERT INTO notifications (event_key, recipient_id, page_id, comment_id, link, actor_id, message)
+             VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (event_key) DO NOTHING",
         )
         .bind(&event_key)
         .bind(recipient)
         .bind(page)
         .bind(comment)
         .bind(link)
+        .bind(actor)
+        .bind(message)
         .execute(&mut *tx)
         .await?;
         sqlx::query(
@@ -125,15 +170,16 @@ pub(super) async fn list(
     let pool = state.pool()?;
     let items: Vec<Value> = sqlx::query_scalar(
         "SELECT jsonb_build_object('id', n.id, 'page_id', n.page_id, 'comment_id', n.comment_id,
-                                   'link', n.link, 'created_at', n.created_at,
+                                   'link', n.link, 'created_at', n.created_at, 'message', n.message,
                                    'read', n.read_at IS NOT NULL,
                                    'page_title', p.title,
-                                   'author', regexp_replace(u.subject, '^dev:', ''),
+                                   'author', regexp_replace(COALESCE(u.subject, a.subject), '^dev:', ''),
                                    'excerpt', left(c.content, 140))
          FROM notifications n
          JOIN pages p ON p.id = n.page_id
          LEFT JOIN page_comments c ON c.id = n.comment_id
          LEFT JOIN users u ON u.id = c.author_id
+         LEFT JOIN users a ON a.id = n.actor_id
          WHERE n.recipient_id = $1
            -- Mất quyền xem trang thì thông báo cũ cũng không còn hiện tên trang hay đoạn trích.
            AND effective_role(n.page_id, $1) IS NOT NULL

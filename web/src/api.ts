@@ -155,12 +155,16 @@ export interface SearchHit {
   title: string;
   excerpt: string | null;
   score: number;
+  /** Đoạn khớp nhất trong trang (mở kết quả thì cuộn tới và nháy sáng); `null` khi chỉ khớp theo tên. */
+  passage?: { block_id: number; text: string; marks: Array<[number, number]>; score: number } | null;
 }
 
 /** Một trang được nhắc tới ở chỗ khác: chỉ cần định danh và tiêu đề hiện hành. */
 export interface PageRef {
   id: number;
   title: string;
+  /** Trang là một bảng dữ liệu (chọn được làm đích của cột quan hệ). */
+  is_database?: boolean;
 }
 
 export interface LinkTarget {
@@ -225,6 +229,8 @@ export interface TemplateSummary {
   description?: string | null;
   /** Số trang con đi kèm mẫu. */
   children?: number;
+  /** Nhóm của mẫu (Công việc, Học tập…); mẫu người dùng tự đánh dấu thì không có. */
+  category?: string | null;
 }
 
 /** Bốn vai trò trên một trang, xếp theo quyền tăng dần. */
@@ -245,6 +251,112 @@ export interface PagePermissions {
 
 export type WorkspaceRole = "admin" | "member";
 
+export type AutomationTrigger = { type: "row_created" } | { type: "cell_changed"; column: number; to?: unknown; from?: unknown };
+export type AutomationAction =
+  | { type: "set_cell"; column: number; value: unknown }
+  | { type: "notify"; user?: number; person_column?: number; message?: string };
+
+export interface AutomationInput {
+  name: string;
+  trigger: AutomationTrigger;
+  actions: AutomationAction[];
+}
+
+export interface Automation extends AutomationInput {
+  id: number;
+  enabled: boolean;
+  last_run_at: string | null;
+  run_count: number;
+  last_error: string | null;
+}
+
+export interface ApiToken {
+  id: number;
+  name: string;
+  prefix?: string;
+  scope: "read" | "write";
+  created_at?: string;
+  last_used_at?: string | null;
+}
+
+export interface WebhookInfo {
+  id: number;
+  url: string;
+  events: string[];
+  active: boolean;
+  last_status: number | null;
+  last_error: string | null;
+  last_delivery_at: string | null;
+  consecutive_failures: number;
+}
+
+export interface Backup {
+  id: number;
+  label: string;
+  created_at: string;
+  page_count: number;
+  size_bytes: number;
+  created_by?: string;
+}
+
+export interface ApprovalItem {
+  id: number;
+  status: "pending" | "approved" | "returned" | "cancelled";
+  reason: string | null;
+  requested_by: number;
+  requested_by_name: string;
+  reviewer: number;
+  reviewer_name: string;
+  requested_at: string;
+  decided_at: string | null;
+}
+
+export interface ApprovalState {
+  signature: string;
+  current: ApprovalItem | null;
+  history: ApprovalItem[];
+  /** Đã có bản được duyệt và nội dung hiện tại vẫn đúng bản đó. */
+  approved_and_unchanged: boolean;
+}
+
+export interface PendingApproval {
+  id: number;
+  page_id: number;
+  title: string;
+  workspace_id: number;
+  requested_by_name: string;
+  requested_at: string;
+}
+
+export interface Publication {
+  published: boolean;
+  token?: string;
+  /** Đường dẫn công khai, tương đối so với địa chỉ ứng dụng. */
+  url?: string;
+  published_at?: string;
+  pii_acknowledged?: boolean;
+}
+
+export interface PiiFinding {
+  kind: string;
+  count: number;
+  /** Mẫu đã che bớt, không phải giá trị gốc. */
+  examples: string[];
+}
+
+export type PublishResult = { ok: true; publication: Publication } | { ok: false; findings: PiiFinding[] };
+
+export interface AuditEvent {
+  id: number;
+  page_id: number | null;
+  page_title: string | null;
+  actor_id: number;
+  actor: string;
+  action: string;
+  detail: Record<string, unknown>;
+  at: string;
+}
+
 export interface WorkspaceMember {
   id: number;
   subject: string;
@@ -252,7 +364,7 @@ export interface WorkspaceMember {
 }
 
 /** Kiểu cột của bảng dữ liệu (khác `ColumnKind` của màn nhập CSV, chỉ có ba kiểu). */
-export type DbColumnKind = "text" | "number" | "checkbox" | "date" | "select";
+export type DbColumnKind = "text" | "number" | "checkbox" | "date" | "select" | "relation" | "rollup" | "formula";
 
 /** Đặt một hàng hay cột ngay trước (`before`) hoặc ngay sau (`after`) hàng/cột khác. */
 export type DbPlace = { before?: number; after?: number };
@@ -262,6 +374,8 @@ export interface DbColumn {
   name: string;
   kind: DbColumnKind;
   required: boolean;
+  /** Cấu hình của cột quan hệ / tổng hợp / công thức. */
+  config?: Record<string, unknown>;
 }
 
 export type DbCondition = { column: number; op: string; value?: unknown };
@@ -270,8 +384,12 @@ export type DbFilter = { all: DbFilter[] } | { any: DbFilter[] } | DbCondition;
 export interface DbView {
   id: number;
   name: string;
-  kind: "table" | "kanban" | "list";
+  kind: "table" | "kanban" | "list" | "calendar" | "gallery" | "timeline";
   group_by: number | null;
+  /** Cột ngày đặt hàng lên lịch / dòng thời gian. */
+  date_column?: number | null;
+  /** Cột ngày kết thúc của dòng thời gian. */
+  end_column?: number | null;
   hidden_columns: number[];
   column_order: number[];
   filter: DbFilter | null;
@@ -324,6 +442,8 @@ export interface AppNotification {
   page_title: string;
   author: string | null;
   excerpt: string | null;
+  /** Lời nhắn của luật tự động; không có thì là thông báo nhắc tên. */
+  message?: string | null;
   read: boolean;
   created_at: string;
 }
@@ -430,10 +550,10 @@ export const api = {
   createDatabase: (page: number, columns: Array<{ name: string; kind: DbColumnKind }>) =>
     request<DbTable>("POST", `/api/pages/${page}/database`, { columns }),
   /** `before` / `after`: chèn cột ngay trước / ngay sau cột đó; không có thì thêm vào cuối. */
-  addColumn: (table: number, column: { name: string; kind: DbColumnKind } & DbPlace) =>
+  addColumn: (table: number, column: { name: string; kind: DbColumnKind; config?: Record<string, unknown> } & DbPlace) =>
     request<DbColumn>("POST", `/api/databases/${table}/columns`, column),
   /** Đổi kiểu cột làm mất giá trị thì máy chủ trả 409 kèm danh sách; gửi lại với `confirm`. */
-  updateColumn: (table: number, column: number, change: { name?: string; kind?: DbColumnKind } & DbPlace, confirm = false) =>
+  updateColumn: (table: number, column: number, change: { name?: string; kind?: DbColumnKind; config?: Record<string, unknown> } & DbPlace, confirm = false) =>
     request<DbColumn>(
       "PATCH",
       `/api/databases/${table}/columns/${column}${confirm ? "?confirm=true" : ""}`,
@@ -470,6 +590,9 @@ export const api = {
       { resolved },
     ),
   /** Người nhắc tên được: chỉ người có quyền xem trang (máy chủ lọc bằng hàm kiểm quyền chung). */
+  /** Nhắc tên một người ngay trong nội dung trang (tạo thông báo cho họ). */
+  mentionInPage: (page: number, user: number) =>
+    request<{ mentioned: number }>("POST", `/api/pages/${page}/collab/mentions`, { user }),
   mentionCandidates: (page: number, q: string) =>
     request<{ candidates: Array<{ id: number; name: string }> }>(
       "GET",
@@ -490,6 +613,126 @@ export const api = {
   /** Tiêu đề và **vai trò của người đang xem** trên trang, để giao diện biết được làm gì. */
   page: (page: number) =>
     request<{ id: number; title: string; role: PageRole }>("GET", `/api/pages/${page}`),
+  /** Nhật ký kiểm toán của không gian (chỉ quản trị viên). `before` là mã sự kiện cuối của trang trước. */
+  audit: (workspace: number, query: { action?: string; before?: number; limit?: number } = {}) => {
+    const params = new URLSearchParams();
+    if (query.action) params.set("action", query.action);
+    if (query.before) params.set("before", String(query.before));
+    if (query.limit) params.set("limit", String(query.limit));
+    const text = params.toString();
+    return request<{ events: AuditEvent[]; next_before: number | null }>(
+      "GET",
+      `/api/workspaces/${workspace}/audit${text ? `?${text}` : ""}`,
+    );
+  },
+  /** Tải CSV: cần tiêu đề Authorization nên không dùng được liên kết thường. */
+  auditCsv: async (workspace: number): Promise<Blob> => {
+    const token = storedToken();
+    const response = await fetch(`/api/workspaces/${workspace}/audit/export`, {
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) throw new ApiError(response.status, await response.text());
+    return response.blob();
+  },
+  /** Trạng thái xuất bản công khai của trang (chỉ chủ trang). */
+  publication: (page: number) => request<Publication>("GET", `/api/pages/${page}/publication`),
+  /**
+   * Xuất bản. Máy chủ kiểm tra PII trước: có định danh thì trả 409 kèm danh sách, nên không đi qua
+   * `request` (nó bỏ mất phần thân JSON của lỗi).
+   */
+  publish: async (page: number, allowPii = false): Promise<PublishResult> => {
+    const token = storedToken();
+    let response: Response;
+    try {
+      response = await fetch(`/api/pages/${page}/publication`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ allow_pii: allowPii }),
+      });
+    } catch {
+      throw new NetworkError();
+    }
+    if (response.status === 409) {
+      const body = (await response.json().catch(() => ({}))) as { findings?: PiiFinding[] };
+      return { ok: false, findings: body.findings ?? [] };
+    }
+    return { ok: true, publication: await read<Publication>(response) };
+  },
+  unpublish: (page: number) => request<Publication>("DELETE", `/api/pages/${page}/publication`),
+  /** Trạng thái duyệt tài liệu của trang: yêu cầu đang chờ, lịch sử, và mã băm nội dung hiện tại. */
+  approval: (page: number) => request<ApprovalState>("GET", `/api/pages/${page}/approval`),
+  submitApproval: (page: number, reviewer: number) =>
+    request<{ status: string }>("POST", `/api/pages/${page}/approval`, { reviewer }),
+  cancelApproval: (page: number) => request<{ status: string }>("DELETE", `/api/pages/${page}/approval`),
+  /**
+   * Quyết định của người duyệt, kèm mã băm nội dung họ đã xem. Trang bị sửa sau đó thì máy chủ trả
+   * 409 kèm mã mới: không đi qua `request` vì nó bỏ mất phần thân JSON của lỗi.
+   */
+  decideApproval: async (
+    page: number,
+    decision: "approve" | "return",
+    reason: string,
+    signature: string,
+  ): Promise<{ ok: true } | { ok: false; signature: string }> => {
+    const token = storedToken();
+    let response: Response;
+    try {
+      response = await fetch(`/api/pages/${page}/approval/decision`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ decision, reason, signature }),
+      });
+    } catch {
+      throw new NetworkError();
+    }
+    if (response.status === 409) {
+      const body = (await response.json().catch(() => ({}))) as { signature?: string };
+      return { ok: false, signature: body.signature ?? "" };
+    }
+    await read<unknown>(response);
+    return { ok: true };
+  },
+  pendingApprovals: () => request<{ approvals: PendingApproval[] }>("GET", "/api/approvals/pending"),
+  /** Sao lưu cả không gian (chỉ quản trị viên). */
+  backups: (workspace: number) => request<{ backups: Backup[]; limit: number }>("GET", `/api/workspaces/${workspace}/backups`),
+  createBackup: (workspace: number, label: string) =>
+    request<Backup>("POST", `/api/workspaces/${workspace}/backups`, { label }),
+  deleteBackup: (workspace: number, backup: number) =>
+    request<{ deleted: number }>("DELETE", `/api/workspaces/${workspace}/backups/${backup}`),
+  /** Phục hồi dựng bản sao lưu thành trang mới, không ghi đè gì. */
+  restoreBackup: (workspace: number, backup: number) =>
+    request<{ root_page: number; pages_restored: number }>("POST", `/api/workspaces/${workspace}/backups/${backup}/restore`, {}),
+  downloadBackup: async (workspace: number, backup: number): Promise<Blob> => {
+    const token = storedToken();
+    const response = await fetch(`/api/workspaces/${workspace}/backups/${backup}/download`, {
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) throw new ApiError(response.status, await response.text());
+    return response.blob();
+  },
+  /** Token API cá nhân: `token` chỉ có trong phản hồi lúc tạo. */
+  apiTokens: () => request<{ tokens: ApiToken[] }>("GET", "/api/tokens"),
+  createApiToken: (name: string, scope: "read" | "write") =>
+    request<ApiToken & { token: string }>("POST", "/api/tokens", { name, scope }),
+  revokeApiToken: (id: number) => request<{ revoked: number }>("DELETE", `/api/tokens/${id}`),
+  /** Webhook của không gian (chỉ quản trị viên); `secret` chỉ có trong phản hồi lúc tạo. */
+  webhooks: (workspace: number) =>
+    request<{ webhooks: WebhookInfo[]; events: string[]; limit: number }>("GET", `/api/workspaces/${workspace}/webhooks`),
+  createWebhook: (workspace: number, url: string, events: string[]) =>
+    request<{ id: number; url: string; secret: string }>("POST", `/api/workspaces/${workspace}/webhooks`, { url, events }),
+  deleteWebhook: (workspace: number, id: number) =>
+    request<{ deleted: number }>("DELETE", `/api/workspaces/${workspace}/webhooks/${id}`),
+  testWebhook: (workspace: number, id: number) =>
+    request<{ ok: boolean; status: number | null; error: string | null }>("POST", `/api/workspaces/${workspace}/webhooks/${id}/test`, {}),
+  /** Tự động hóa của bảng dữ liệu. Chỉ chủ bảng lập, sửa, xoá; người sửa được bảng xem được danh sách. */
+  automations: (table: number) =>
+    request<{ automations: Automation[]; limit: number }>("GET", `/api/databases/${table}/automations`),
+  createAutomation: (table: number, rule: AutomationInput) =>
+    request<Automation>("POST", `/api/databases/${table}/automations`, rule),
+  updateAutomation: (table: number, id: number, change: Partial<AutomationInput> & { enabled?: boolean }) =>
+    request<Automation>("PATCH", `/api/databases/${table}/automations/${id}`, change),
+  deleteAutomation: (table: number, id: number) =>
+    request<{ deleted: number }>("DELETE", `/api/databases/${table}/automations/${id}`),
   permissions: (page: number) =>
     request<PagePermissions>("GET", `/api/pages/${page}/permissions`),
   /** Thân yêu cầu là đúng một chuỗi JSON, ví dụ `"editor"`, khớp `PageRole` của máy chủ. */
@@ -626,6 +869,9 @@ export const api = {
       `/api/workspaces/${workspace}/templates`,
     ).then((r) => r.templates),
   /** Tạo trang mới từ một mẫu; máy chủ sao chép cả cây và điền ngày, người tạo. */
+  /** Thêm các mẫu dựng sẵn còn thiếu vào không gian (không ghi đè mẫu cùng tên đã có). */
+  addStarterTemplates: (workspace: number) =>
+    request<{ added: number; total: number }>("POST", `/api/workspaces/${workspace}/templates/starter`, {}),
   instantiateTemplate: (template: number, parent?: number | null) =>
     request<{ page: number; skipped: number; message: string }>(
       "POST",

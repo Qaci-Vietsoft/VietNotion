@@ -5,6 +5,9 @@
 //! kết quả cũng không tiết lộ hàng ngoài quyền.
 
 pub mod filter;
+pub mod automation;
+pub mod compute;
+pub mod formula;
 pub mod kind;
 pub mod query;
 pub mod sql;
@@ -89,6 +92,10 @@ enum Operation {
     GetView,
     UpdateView,
     ViewRows,
+    ListAutomations,
+    CreateAutomation,
+    UpdateAutomation,
+    DeleteAutomation,
 }
 
 /// Trang nào quyết định quyền cho mỗi thao tác.
@@ -111,6 +118,8 @@ impl Operation {
     fn required_role(self) -> PageRole {
         match self {
             Self::GetTable | Self::GetRow | Self::GetView | Self::ViewRows => PageRole::Viewer,
+            // Luật tự động ghi ô và gửi thông báo thay người khác: chỉ chủ bảng lập và sửa.
+            Self::CreateAutomation | Self::UpdateAutomation | Self::DeleteAutomation => PageRole::Owner,
             _ => PageRole::Editor,
         }
     }
@@ -183,6 +192,26 @@ const ROUTES: &[Route] = &[
         path: "/api/databases/:table/views/:view/rows",
         operation: Operation::ViewRows,
     },
+    Route {
+        method: MethodFilter::GET,
+        path: "/api/databases/:table/automations",
+        operation: Operation::ListAutomations,
+    },
+    Route {
+        method: MethodFilter::POST,
+        path: "/api/databases/:table/automations",
+        operation: Operation::CreateAutomation,
+    },
+    Route {
+        method: MethodFilter::PATCH,
+        path: "/api/databases/:table/automations/:automation",
+        operation: Operation::UpdateAutomation,
+    },
+    Route {
+        method: MethodFilter::DELETE,
+        path: "/api/databases/:table/automations/:automation",
+        operation: Operation::DeleteAutomation,
+    },
 ];
 
 pub fn router() -> Router<AppState> {
@@ -204,6 +233,7 @@ struct Ids {
     column: Option<i64>,
     row: Option<i64>,
     view: Option<i64>,
+    automation: Option<i64>,
 }
 
 #[derive(Deserialize, Default)]
@@ -275,12 +305,12 @@ async fn run(
     match operation {
         Operation::CreateTable => create_table(db, ids.page.unwrap_or_default(), body).await,
         Operation::GetTable => describe_table(db, table_of(ids)?).await,
-        Operation::CreateColumn => create_column(db, table_of(ids)?, body).await,
-        Operation::UpdateColumn => update_column(db, table_of(ids)?, column_of(ids)?, body).await,
+        Operation::CreateColumn => create_column(db, table_of(ids)?, user, body).await,
+        Operation::UpdateColumn => update_column(db, table_of(ids)?, column_of(ids)?, user, body).await,
         Operation::DeleteColumn => delete_column(db, table_of(ids)?, column_of(ids)?, params).await,
         Operation::CreateRow => create_row(db, table_of(ids)?, user, body).await,
-        Operation::GetRow => read_row(db, table_of(ids)?, row_of(ids)?).await,
-        Operation::UpdateRow => update_row(db, table_of(ids)?, row_of(ids)?, body).await,
+        Operation::GetRow => read_row(db, table_of(ids)?, row_of(ids)?, user).await,
+        Operation::UpdateRow => update_row(db, table_of(ids)?, row_of(ids)?, user, body).await,
         Operation::CreateView => create_view(db, table_of(ids)?, body).await,
         Operation::GetView => {
             let view = load_view(db, table_of(ids)?, view_of(ids)?).await?;
@@ -288,6 +318,18 @@ async fn run(
         }
         Operation::UpdateView => update_view(db, table_of(ids)?, view_of(ids)?, body).await,
         Operation::ViewRows => view_rows(db, table_of(ids)?, view_of(ids)?, user, params).await,
+        Operation::ListAutomations => automation::list(db, table_of(ids)?).await,
+        Operation::CreateAutomation => {
+            let table = table_of(ids)?;
+            let columns = load_columns(&mut *db, table).await?;
+            automation::create(db, table, user, &columns, decode(body)?).await
+        }
+        Operation::UpdateAutomation => {
+            let table = table_of(ids)?;
+            let columns = load_columns(&mut *db, table).await?;
+            automation::update(db, table, ids.automation.ok_or(ApiError::NotFound)?, &columns, decode(body)?).await
+        }
+        Operation::DeleteAutomation => automation::delete(db, table_of(ids)?, ids.automation.ok_or(ApiError::NotFound)?).await,
     }
 }
 
@@ -324,24 +366,30 @@ struct ColumnRow {
     name: String,
     kind: ColumnKind,
     required: bool,
+    /// Cấu hình riêng của quan hệ, tổng hợp và công thức; `{}` ở các kiểu khác.
+    config: Value,
 }
 
 impl ColumnRow {
     fn describe(&self) -> Value {
-        json!({"id": self.id, "name": self.name, "kind": self.kind.as_str(), "required": self.required})
+        let mut out = json!({"id": self.id, "name": self.name, "kind": self.kind.as_str(), "required": self.required});
+        if self.kind.computed() || self.kind == ColumnKind::Relation {
+            out["config"] = self.config.clone();
+        }
+        out
     }
 }
 
 async fn load_columns(db: &mut PgConnection, table: i64) -> Result<Vec<ColumnRow>, DbError> {
-    let rows: Vec<(i64, String, String, bool)> = sqlx::query_as(
-        "SELECT id, name, kind::text, required FROM db_columns WHERE table_id = $1
+    let rows: Vec<(i64, String, String, bool, Value)> = sqlx::query_as(
+        "SELECT id, name, kind::text, required, config FROM db_columns WHERE table_id = $1
          ORDER BY position, id",
     )
     .bind(table)
     .fetch_all(db)
     .await?;
     rows.into_iter()
-        .map(|(id, name, kind, required)| {
+        .map(|(id, name, kind, required, config)| {
             let kind = ColumnKind::parse(&kind)
                 .ok_or_else(|| ApiError::Database(sqlx::Error::Protocol("kiểu cột lạ".into())))?;
             Ok(ColumnRow {
@@ -349,6 +397,7 @@ async fn load_columns(db: &mut PgConnection, table: i64) -> Result<Vec<ColumnRow
                 name,
                 kind,
                 required,
+                config,
             })
         })
         .collect()
@@ -383,6 +432,9 @@ struct ColumnInput {
     kind: Option<ColumnKind>,
     #[serde(default)]
     required: bool,
+    /// Cấu hình của cột quan hệ / tổng hợp / công thức (xem `compute::validate_config`).
+    #[serde(default)]
+    config: Value,
     /// Chèn cột ngay trước / ngay sau cột này; không có thì thêm vào cuối.
     #[serde(default)]
     before: Option<i64>,
@@ -451,7 +503,11 @@ async fn create_table(db: &mut PgConnection, page: i64, body: &[u8]) -> Result<V
             })?;
     created.ok_or(ApiError::NotFound)?;
     for column in &input.columns {
-        insert_column(&mut *db, page, column).await?;
+        // Quan hệ, tổng hợp và công thức cần cấu hình đã kiểm tra: thêm bằng đường thêm cột.
+        if column.kind.is_some_and(|kind| kind.computed() || kind == ColumnKind::Relation) {
+            return Err(DbError::invalid(json!({"error": "computed_column_needs_add_column"})));
+        }
+        insert_column(&mut *db, page, column, &json!({})).await?;
     }
     // Mọi chế độ xem đọc cùng một nguồn dữ liệu, nên bảng mới chỉ cần một chế độ xem mặc định.
     sqlx::query("INSERT INTO db_views(table_id, name, kind) VALUES ($1, 'Bảng', 'table')")
@@ -465,6 +521,7 @@ async fn insert_column(
     db: &mut PgConnection,
     table: i64,
     input: &ColumnInput,
+    config: &Value,
 ) -> Result<i64, DbError> {
     let name = input.name.trim();
     let kind = input
@@ -474,15 +531,16 @@ async fn insert_column(
         return Err(DbError::invalid(json!({"error": "bad_column_name"})));
     }
     sqlx::query_scalar(
-        "INSERT INTO db_columns(table_id, name, kind, required, position)
+        "INSERT INTO db_columns(table_id, name, kind, required, position, config)
          SELECT $1, $2, $3::db_column_kind, $4,
-                COALESCE((SELECT max(position) + 1 FROM db_columns WHERE table_id = $1), 0)
+                COALESCE((SELECT max(position) + 1 FROM db_columns WHERE table_id = $1), 0), $5
          RETURNING id",
     )
     .bind(table)
     .bind(name)
     .bind(kind.as_str())
     .bind(input.required)
+    .bind(config)
     .fetch_one(db)
     .await
     .map_err(|error| match error {
@@ -509,10 +567,20 @@ async fn describe_table(db: &mut PgConnection, table: i64) -> Result<Value, DbEr
     }))
 }
 
-async fn create_column(db: &mut PgConnection, table: i64, body: &[u8]) -> Result<Value, DbError> {
+async fn create_column(
+    db: &mut PgConnection,
+    table: i64,
+    user: i64,
+    body: &[u8],
+) -> Result<Value, DbError> {
     let input: ColumnInput = decode(body)?;
+    let kind = input
+        .kind
+        .ok_or_else(|| DbError::invalid(json!({"error": "unknown_column_kind"})))?;
+    let existing = load_columns(&mut *db, table).await?;
+    let config = compute::validate_config(&mut *db, table, user, kind, &input.config, &existing).await?;
     let order = column_order_with(&mut *db, table, None, input.before, input.after).await?;
-    let id = insert_column(&mut *db, table, &input).await?;
+    let id = insert_column(&mut *db, table, &input, &config).await?;
     if let Some(mut order) = order {
         if let Some(slot) = order.iter_mut().find(|id| id.is_none()) {
             *slot = Some(id);
@@ -535,6 +603,9 @@ struct ColumnChange {
     kind: Option<ColumnKind>,
     #[serde(default)]
     confirm: bool,
+    /// Đổi cấu hình (ví dụ sửa công thức); chỉ cột quan hệ / tổng hợp / công thức có.
+    #[serde(default)]
+    config: Option<Value>,
     /// Dời cột tới ngay trước / ngay sau cột này.
     #[serde(default)]
     before: Option<i64>,
@@ -546,14 +617,39 @@ async fn update_column(
     db: &mut PgConnection,
     table: i64,
     column: i64,
+    user: i64,
     body: &[u8],
 ) -> Result<Value, DbError> {
     let change: ColumnChange = decode(body)?;
-    let current = load_columns(&mut *db, table)
-        .await?
-        .into_iter()
+    let all = load_columns(&mut *db, table).await?;
+    let current = all
+        .iter()
         .find(|existing| existing.id == column)
+        .cloned()
         .ok_or(ApiError::NotFound)?;
+    let special = |kind: ColumnKind| kind.computed() || kind == ColumnKind::Relation;
+    // Quan hệ và cột tính có dữ liệu / ý nghĩa riêng: không đổi sang hoặc từ kiểu khác.
+    if let Some(kind) = change.kind.filter(|kind| *kind != current.kind) {
+        if special(kind) || special(current.kind) {
+            return Err(DbError::invalid(json!({
+                "error": "kind_change_unsupported",
+                "from": current.kind.as_str(),
+                "to": kind.as_str(),
+            })));
+        }
+    }
+    if let Some(config) = &change.config {
+        if !special(current.kind) {
+            return Err(DbError::invalid(json!({"error": "column_has_no_config"})));
+        }
+        let others: Vec<ColumnRow> = all.iter().filter(|c| c.id != column).cloned().collect();
+        let config = compute::validate_config(&mut *db, table, user, current.kind, config, &others).await?;
+        sqlx::query("UPDATE db_columns SET config = $2 WHERE id = $1")
+            .bind(column)
+            .bind(&config)
+            .execute(&mut *db)
+            .await?;
+    }
 
     if let Some(kind) = change.kind.filter(|kind| *kind != current.kind) {
         let cells: Vec<(i64, Value)> = sqlx::query_as(
@@ -846,6 +942,7 @@ async fn create_row(
     let columns = load_columns(&mut *db, table).await?;
     let mut writes = checked_writes(&columns, &input.cells)?;
     writes.extend(group_write(&mut *db, table, &columns, input.view, input.group.as_ref()).await?);
+    compute::check_relation_writes(&mut *db, user, &columns, &writes).await?;
     let position = row_position(&mut *db, table, None, input.before, input.after).await?;
     let title = input.title.unwrap_or_default();
     if title.chars().count() > 512 {
@@ -876,11 +973,25 @@ async fn create_row(
     .await?
     .ok_or(ApiError::NotFound)?;
     apply_writes(&mut *db, row, &writes).await?;
-    read_row(db, table, row).await
+    let after = cells_of(&mut *db, row).await?;
+    let follow = automation::run(&mut *db, table, row, user, &columns, true, &Map::new(), &after).await?;
+    apply_writes(&mut *db, row, &follow).await?;
+    read_row(db, table, row, user).await
 }
 
-async fn read_row(db: &mut PgConnection, table: i64, row: i64) -> Result<Value, DbError> {
-    sqlx::query_scalar(
+/// Các ô của một hàng (khoá là mã cột dạng chuỗi) — để so trước / sau cho luật tự động.
+async fn cells_of(db: &mut PgConnection, row: i64) -> Result<Map<String, Value>, DbError> {
+    let value: Value = sqlx::query_scalar(
+        "SELECT COALESCE(jsonb_object_agg(column_id::text, value), '{}'::jsonb) FROM db_cells WHERE row_id = $1",
+    )
+    .bind(row)
+    .fetch_one(db)
+    .await?;
+    Ok(value.as_object().cloned().unwrap_or_default())
+}
+
+async fn read_row(db: &mut PgConnection, table: i64, row: i64, user: i64) -> Result<Value, DbError> {
+    let mut value: Value = sqlx::query_scalar(
         "SELECT jsonb_build_object(
              'id', r.page_id, 'title', p.title, 'table', r.table_id,
              'trashed', p.deleted_at IS NOT NULL,
@@ -891,21 +1002,27 @@ async fn read_row(db: &mut PgConnection, table: i64, row: i64) -> Result<Value, 
     )
     .bind(row)
     .bind(table)
-    .fetch_optional(db)
+    .fetch_optional(&mut *db)
     .await?
-    .ok_or(ApiError::NotFound.into())
+    .ok_or(ApiError::NotFound)?;
+    let columns = load_columns(&mut *db, table).await?;
+    compute::enrich(&mut *db, user, &columns, std::slice::from_mut(&mut value)).await?;
+    Ok(value)
 }
 
 async fn update_row(
     db: &mut PgConnection,
     table: i64,
     row: i64,
+    user: i64,
     body: &[u8],
 ) -> Result<Value, DbError> {
     let input: RowInput = decode(body)?;
     let columns = load_columns(&mut *db, table).await?;
     let mut writes = checked_writes(&columns, &input.cells)?;
     writes.extend(group_write(&mut *db, table, &columns, input.view, input.group.as_ref()).await?);
+    compute::check_relation_writes(&mut *db, user, &columns, &writes).await?;
+    let before = cells_of(&mut *db, row).await?;
     if let Some(title) = &input.title {
         sqlx::query("UPDATE pages SET title = $2, updated_at = now() WHERE id = $1")
             .bind(row)
@@ -914,6 +1031,9 @@ async fn update_row(
             .await?;
     }
     apply_writes(&mut *db, row, &writes).await?;
+    let after = cells_of(&mut *db, row).await?;
+    let follow = automation::run(&mut *db, table, row, user, &columns, false, &before, &after).await?;
+    apply_writes(&mut *db, row, &follow).await?;
     if let Some(position) =
         row_position(&mut *db, table, Some(row), input.before, input.after).await?
     {
@@ -923,7 +1043,7 @@ async fn update_row(
             .execute(&mut *db)
             .await?;
     }
-    read_row(db, table, row).await
+    read_row(db, table, row, user).await
 }
 
 // ---------------------------------------------------------------------------- chế độ xem
@@ -938,6 +1058,10 @@ struct ViewRow {
     column_order: Vec<i64>,
     filter: Option<Filter>,
     sorts: Vec<Sort>,
+    /// Cột ngày đặt hàng lên lịch / dòng thời gian.
+    date_column: Option<i64>,
+    /// Cột ngày kết thúc của dòng thời gian (không bắt buộc).
+    end_column: Option<i64>,
 }
 
 impl ViewRow {
@@ -951,6 +1075,8 @@ impl ViewRow {
             "column_order": self.column_order,
             "filter": self.filter,
             "sorts": self.sorts,
+            "date_column": self.date_column,
+            "end_column": self.end_column,
         })
     }
 }
@@ -964,10 +1090,13 @@ type RawView = (
     Vec<i64>,
     Option<Value>,
     Value,
+    Option<i64>,
+    Option<i64>,
 );
 
 fn parse_view(raw: RawView) -> Result<ViewRow, DbError> {
-    let (id, name, kind, group_by, hidden_columns, column_order, filter, sorts) = raw;
+    let (id, name, kind, group_by, hidden_columns, column_order, filter, sorts, date_column, end_column) =
+        raw;
     let filter = match filter {
         Some(Value::Null) | None => None,
         Some(value) => Some(serde_json::from_value(value).map_err(|_| {
@@ -988,11 +1117,13 @@ fn parse_view(raw: RawView) -> Result<ViewRow, DbError> {
         column_order,
         filter,
         sorts,
+        date_column,
+        end_column,
     })
 }
 
 const VIEW_SELECT: &str = "SELECT id, name, kind, group_by, hidden_columns, column_order,
-     filter, sorts FROM db_views";
+     filter, sorts, date_column, end_column FROM db_views";
 
 async fn load_views(db: &mut PgConnection, table: i64) -> Result<Vec<ViewRow>, DbError> {
     let raw: Vec<RawView> =
@@ -1029,6 +1160,10 @@ struct ViewInput {
     filter: Option<Option<Filter>>,
     #[serde(default)]
     sorts: Option<Vec<Sort>>,
+    #[serde(default, deserialize_with = "present")]
+    date_column: Option<Option<i64>>,
+    #[serde(default, deserialize_with = "present")]
+    end_column: Option<Option<i64>>,
 }
 
 /// Phân biệt "không gửi trường" (`None`) với "gửi `null`" (`Some(None)`).
@@ -1044,16 +1179,20 @@ where
     Option::<T>::deserialize(deserializer).map(Some)
 }
 
-const VIEW_KINDS: &[&str] = &["table", "kanban", "list"];
+const VIEW_KINDS: &[&str] = &["table", "kanban", "list", "calendar", "gallery", "timeline"];
 
 /// Kiểm một cấu hình chế độ xem đã hợp nhất. Kanban không hiện được khi chưa có trường
 /// xếp nhóm dùng được, nên yêu cầu bị từ chối kèm danh sách cột chọn được.
+#[allow(clippy::too_many_arguments)]
 fn check_view(
     kind: &str,
+    date_column: Option<i64>,
+    end_column: Option<i64>,
     group_by: Option<i64>,
     hidden: &[i64],
     order: &[i64],
     sorts: &[Sort],
+    filter: Option<&Filter>,
     columns: &[ColumnRow],
 ) -> Result<(), DbError> {
     if !VIEW_KINDS.contains(&kind) {
@@ -1090,6 +1229,41 @@ fn check_view(
             "suitable_columns": suitable(),
         })));
     }
+    // Lịch và dòng thời gian đặt hàng theo một cột ngày; không có cột ngày thì không có gì để vẽ.
+    let dates = || {
+        columns
+            .iter()
+            .filter(|column| column.kind == ColumnKind::Date)
+            .map(ColumnRow::describe)
+            .collect::<Vec<_>>()
+    };
+    let date_ok = |id: i64| {
+        columns
+            .iter()
+            .any(|column| column.id == id && column.kind == ColumnKind::Date)
+    };
+    if matches!(kind, "calendar" | "timeline") {
+        match date_column {
+            None => {
+                return Err(DbError::invalid(json!({
+                    "error": "date_field_required", "kind": kind, "suitable_columns": dates(),
+                })))
+            }
+            Some(id) if !date_ok(id) => {
+                return Err(DbError::invalid(json!({
+                    "error": "date_field_unsuitable", "column_id": id, "suitable_columns": dates(),
+                })))
+            }
+            _ => {}
+        }
+    }
+    if let Some(id) = end_column {
+        if kind != "timeline" || !date_ok(id) {
+            return Err(DbError::invalid(json!({
+                "error": "end_field_unsuitable", "column_id": id, "suitable_columns": dates(),
+            })));
+        }
+    }
     for id in hidden
         .iter()
         .chain(order)
@@ -1098,6 +1272,20 @@ fn check_view(
         if !columns.iter().any(|column| column.id == *id) {
             return Err(DbError::invalid(
                 json!({"error": "unknown_column", "column_id": id}),
+            ));
+        }
+    }
+    for id in filter.map(Filter::column_ids).unwrap_or_default() {
+        if columns.iter().any(|c| c.id == id && !c.kind.filterable()) {
+            return Err(DbError::invalid(
+                json!({"error": "column_not_filterable", "column_id": id}),
+            ));
+        }
+    }
+    for sort in sorts {
+        if columns.iter().any(|c| c.id == sort.column && !c.kind.filterable()) {
+            return Err(DbError::invalid(
+                json!({"error": "column_not_sortable", "column_id": sort.column}),
             ));
         }
     }
@@ -1118,12 +1306,14 @@ async fn create_view(db: &mut PgConnection, table: i64, body: &[u8]) -> Result<V
     let order = input.column_order.unwrap_or_default();
     let sorts = input.sorts.unwrap_or_default();
     let filter = input.filter.flatten();
-    check_view(&kind, group_by, &hidden, &order, &sorts, &columns)?;
+    let date_column = input.date_column.flatten();
+    let end_column = input.end_column.flatten();
+    check_view(&kind, date_column, end_column, group_by, &hidden, &order, &sorts, filter.as_ref(), &columns)?;
     let name = input.name.unwrap_or_else(|| kind.clone());
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO db_views(table_id, name, kind, group_by, hidden_columns, column_order,
-             filter, sorts)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
+             filter, sorts, date_column, end_column)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
     )
     .bind(table)
     .bind(&name)
@@ -1133,6 +1323,8 @@ async fn create_view(db: &mut PgConnection, table: i64, body: &[u8]) -> Result<V
     .bind(&order)
     .bind(filter.as_ref().map(|filter| json!(filter)))
     .bind(json!(sorts))
+    .bind(date_column)
+    .bind(end_column)
     .fetch_one(&mut *db)
     .await?;
     Ok(load_view(db, table, id).await?.describe())
@@ -1159,11 +1351,20 @@ async fn update_view(
         Some(value) => value,
         None => current.filter,
     };
-    check_view(&kind, group_by, &hidden, &order, &sorts, &columns)?;
+    let date_column = match input.date_column {
+        Some(value) => value,
+        None => current.date_column,
+    };
+    let end_column = match input.end_column {
+        Some(value) => value,
+        None => current.end_column,
+    };
+    check_view(&kind, date_column, end_column, group_by, &hidden, &order, &sorts, filter.as_ref(), &columns)?;
     let name = input.name.unwrap_or(current.name);
     sqlx::query(
         "UPDATE db_views SET name = $2, kind = $3, group_by = $4, hidden_columns = $5,
-             column_order = $6, filter = $7, sorts = $8 WHERE id = $1",
+             column_order = $6, filter = $7, sorts = $8, date_column = $9, end_column = $10
+         WHERE id = $1",
     )
     .bind(view)
     .bind(&name)
@@ -1173,6 +1374,8 @@ async fn update_view(
     .bind(&order)
     .bind(filter.as_ref().map(|filter| json!(filter)))
     .bind(json!(sorts))
+    .bind(date_column)
+    .bind(end_column)
     .execute(&mut *db)
     .await?;
     Ok(load_view(db, table, view).await?.describe())
@@ -1200,6 +1403,7 @@ async fn view_rows(
     };
     let count = request.count(&mut *db).await?;
     let (mut rows, next) = request.page(&mut *db).await?;
+    compute::enrich(&mut *db, user, &columns, &mut rows).await?;
     let hidden: Vec<String> = view
         .hidden_columns
         .iter()
@@ -1278,6 +1482,36 @@ mod tests {
         }
     }
 
+    fn date_columns() -> Vec<ColumnRow> {
+        vec![
+            ColumnRow { id: 1, name: "Tên".into(), kind: ColumnKind::Text, required: false, config: json!({}) },
+            ColumnRow { id: 2, name: "Bắt đầu".into(), kind: ColumnKind::Date, required: false, config: json!({}) },
+            ColumnRow { id: 3, name: "Kết thúc".into(), kind: ColumnKind::Date, required: false, config: json!({}) },
+        ]
+    }
+
+    #[test]
+    fn calendar_and_timeline_need_a_date_column() {
+        let columns = date_columns();
+        for kind in ["calendar", "timeline"] {
+            let none = check_view(kind, None, None, None, &[], &[], &[], None, &columns).unwrap_err();
+            assert!(format!("{none:?}").contains("date_field_required"), "{kind}");
+            let text = check_view(kind, Some(1), None, None, &[], &[], &[], None, &columns).unwrap_err();
+            assert!(format!("{text:?}").contains("date_field_unsuitable"), "{kind}");
+            assert!(check_view(kind, Some(2), None, None, &[], &[], &[], None, &columns).is_ok());
+        }
+        // Thư viện thì không cần cột nào.
+        assert!(check_view("gallery", None, None, None, &[], &[], &[], None, &columns).is_ok());
+    }
+
+    #[test]
+    fn only_a_timeline_takes_an_end_date_and_it_must_be_a_date_column() {
+        let columns = date_columns();
+        assert!(check_view("timeline", Some(2), Some(3), None, &[], &[], &[], None, &columns).is_ok());
+        assert!(check_view("calendar", Some(2), Some(3), None, &[], &[], &[], None, &columns).is_err());
+        assert!(check_view("timeline", Some(2), Some(1), None, &[], &[], &[], None, &columns).is_err());
+    }
+
     #[test]
     fn a_kanban_view_without_a_group_field_names_the_columns_it_could_use() {
         let columns = vec![
@@ -1286,15 +1520,17 @@ mod tests {
                 name: "Trạng thái".into(),
                 kind: ColumnKind::Select,
                 required: false,
+                config: json!({}),
             },
             ColumnRow {
                 id: 2,
                 name: "Điểm".into(),
                 kind: ColumnKind::Number,
                 required: false,
+                config: json!({}),
             },
         ];
-        let error = check_view("kanban", None, &[], &[], &[], &columns).unwrap_err();
+        let error = check_view("kanban", None, None, None, &[], &[], &[], None, &columns).unwrap_err();
         let DbError::Invalid(detail) = error else {
             panic!("phải là từ chối vì thiếu trường xếp nhóm");
         };

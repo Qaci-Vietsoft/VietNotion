@@ -1,24 +1,26 @@
 import { useCreateBlockNote } from "@blocknote/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { api, type PageComment, type PageRef, type PageRole } from "../api";
+import { api, NetworkError, type ApprovalState, type PageComment, type PageRef, type PageRole } from "../api";
 import { editorOptions } from "../editor/createEditor";
-import { blocksToDoc, docToBlocks, type ServerBlock } from "../editor/serialize";
+import { blocksToDoc, editorBlockId, docToBlocks, type ServerBlock } from "../editor/serialize";
 import type { VietNotionPartialBlock } from "../editor/schema";
 import { setDiagramPage } from "../editor/diagramRuntime";
 import { savePage, type IdMap } from "../pageSync";
 import { AssistantPanel } from "./AssistantPanel";
 import { CommentsPanel, type Anchor } from "./CommentsPanel";
-import { isOffline } from "../offline";
+import { dropEdit, isOffline, pendingEdit, type PendingEdit } from "../offline";
+import { resolveConflict, stash, syncPage } from "../offlineSync";
 import { usePresence } from "../presence";
 import { DatabaseView } from "./DatabaseView";
 import { EditorSurface } from "./EditorSurface";
 import { HistoryPanel } from "./HistoryPanel";
 import { ImportPanel } from "./ImportPanel";
 import { LinksPanel } from "./LinksPanel";
+import { ApprovalPanel } from "./ApprovalPanel";
 import { SharePanel } from "./SharePanel";
 
-type SaveState = "idle" | "saving" | "saved" | "error";
+type SaveState = "idle" | "saving" | "saved" | "error" | "local";
 
 /** Khoảng chờ trước khi tự lưu, tính từ lần sửa cuối. */
 const AUTOSAVE_DELAY_MS = 900;
@@ -73,6 +75,28 @@ export function PageEditor({
   const [lastEdit, setLastEdit] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [menu, setMenu] = useState(false);
+  // Chế độ đọc (NOT-10.1): chỉ còn nội dung, chữ lớn, không thanh bên; Esc để thoát.
+  const [reading, setReading] = useState(false);
+  // Duyệt tài liệu: chip trạng thái cạnh nút Chia sẻ, và hộp thoại duyệt.
+  const [approving, setApproving] = useState(false);
+  const [approval, setApproval] = useState<ApprovalState | null>(null);
+  const refreshApproval = useCallback(() => {
+    api.approval(page).then(setApproval).catch(() => setApproval(null));
+  }, [page]);
+  useEffect(() => {
+    setApproval(null);
+    if (!isDatabase) refreshApproval();
+  }, [refreshApproval, isDatabase]);
+  useEffect(() => {
+    if (!reading) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setReading(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [reading]);
+  // Đổi sang trang khác thì về lại chế độ thường.
+  useEffect(() => setReading(false), [page]);
   const [commenting, setCommenting] = useState(focusComment !== null);
   const [openComments, setOpenComments] = useState<PageComment[]>([]);
   const viewers = usePresence(page);
@@ -97,10 +121,14 @@ export function PageEditor({
       window.removeEventListener("vn-online", up);
     };
   }, []);
-  const canEdit = !offline && (role === "editor" || role === "owner");
+  // Sửa chữ của trang vẫn được khi ngoại tuyến (bản sửa nằm trên máy, xem `offlineSync.ts`);
+  // mọi thao tác khác cần máy chủ nên vẫn khoá.
+  const canWrite = role === "editor" || role === "owner";
+  const canEdit = !offline && canWrite;
+  const [waiting, setWaiting] = useState<PendingEdit | null>(null);
   const canManage = role === "owner";
   const canEditRef = useRef(false);
-  canEditRef.current = canEdit;
+  canEditRef.current = canWrite;
   // Bật trong lúc chính app thay nội dung khung soạn thảo (nạp trang, nạp lại). BlockNote báo
   // `onChange` cho cả những lần đó; không chặn thì app tưởng người dùng vừa sửa và tự lưu — kể
   // cả khi người đó chỉ có quyền xem, và màn hình hiện "Không đủ quyền" dù họ chưa bấm gì.
@@ -133,11 +161,19 @@ export function PageEditor({
   const flush = useCallback(async () => {
     if (!canEditRef.current) return;
     setState("saving");
+    const keepOnDevice = async () => {
+      await stash(page, editor.document, saved.current);
+      setWaiting((await pendingEdit(page)) ?? null);
+      setState("local");
+      setError(null);
+    };
     try {
+      if (isOffline()) return await keepOnDevice();
       saved.current = await savePage(page, saved.current, docToBlocks(editor.document), knownIds.current);
       setState("saved");
       setError(null);
     } catch (reason) {
+      if (reason instanceof NetworkError) return await keepOnDevice().catch(() => setState("error"));
       setState("error");
       setError(reason instanceof Error ? reason.message : "Lưu không xong");
     }
@@ -154,9 +190,12 @@ export function PageEditor({
     let cancelled = false;
     setLoading(true);
     setRole(null);
-    Promise.all([api.page(page), api.blocks(page)])
-      .then(([info, blocks]) => {
+    syncPage(page)
+      .catch(() => "offline")
+      .then(() => Promise.all([api.page(page), api.blocks(page), pendingEdit(page)]))
+      .then(([info, blocks, local]) => {
         if (cancelled) return;
+        setWaiting(local ?? null);
         setRole(info.role);
         api
           .comments(page)
@@ -169,21 +208,24 @@ export function PageEditor({
         try {
           editor.replaceBlocks(
             editor.document,
-            blocksToDoc(blocks) as VietNotionPartialBlock[],
+            // Còn bản sửa chờ đồng bộ thì hiện bản đó, không hiện bản máy chủ cũ hơn.
+            (local ? (local.doc as VietNotionPartialBlock[]) : (blocksToDoc(blocks) as VietNotionPartialBlock[])),
           );
         } finally {
           applying.current = false;
         }
-        setState("idle");
+        setState(local && !local.conflict ? "local" : "idle");
         setError(null);
         if (focusBlock !== null) {
           // Đợi trình soạn thảo vẽ xong khối rồi mới cuộn và nháy nền đoạn được tìm thấy.
           // Nháy bằng quy tắc CSS theo id khối, không gắn class vào DOM: ProseMirror xoá ngay mọi
           // class lạ trên phần nó quản.
           window.setTimeout(() => {
-            document.querySelector(`.vn-editor [data-id="${focusBlock}"]`)?.scrollIntoView?.({ block: "center" });
-            setFlash(focusBlock);
-            window.setTimeout(() => setFlash(null), 2600);
+            // Đoạn nằm trong bảng thì nháy cả bảng (khối của trình soạn thảo mang mã hàng đầu).
+            const target = editorBlockId(blocks, focusBlock);
+            document.querySelector(`.vn-editor [data-id="${target}"]`)?.scrollIntoView?.({ block: "center" });
+            setFlash(target);
+            window.setTimeout(() => setFlash(null), 3400);
           }, 80);
         }
       })
@@ -193,6 +235,33 @@ export function PageEditor({
       cancelled = true;
     };
   }, [editor, page, focusBlock]);
+
+  // Đồng bộ xong (nền) cho trang đang mở: nạp lại để thấy bản đã hợp nhất.
+  useEffect(() => {
+    const done = () => {
+      void pendingEdit(page).then(async (left) => {
+        setWaiting(left ?? null);
+        if (!left) {
+          await reloadBlocks().catch(() => undefined);
+          setState("saved");
+        }
+      });
+    };
+    window.addEventListener("vn-synced", done);
+    return () => window.removeEventListener("vn-synced", done);
+  }, [page, reloadBlocks]);
+
+  async function settle(keep: "mine" | "server") {
+    try {
+      await resolveConflict(page, keep);
+      setWaiting(null);
+      await reloadBlocks();
+      setState("saved");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Không giải quyết được xung đột");
+      if (keep === "server") await dropEdit(page).catch(() => undefined);
+    }
+  }
 
   // Tự lưu sau khi người dùng ngừng gõ. Không lưu trong lúc bộ gõ đang ghép chữ: lưu giữa lúc
   // ghép chữ sẽ vẽ lại khối đang soạn và làm mất âm tiết.
@@ -317,7 +386,12 @@ export function PageEditor({
   }
 
   return (
-    <section className="vn-page">
+    <section className="vn-page" data-reading={reading}>
+      {reading ? (
+        <button type="button" className="vn-reading-exit" onClick={() => setReading(false)}>
+          Thoát chế độ đọc (Esc)
+        </button>
+      ) : null}
       <div className="vn-topbar">
         <div className="vn-crumb">
           {workspaceName ? (
@@ -328,10 +402,25 @@ export function PageEditor({
           ) : null}
           <strong>{draftTitle || title}</strong>
         </div>
+        {approval?.current ? (
+          <span className="vn-approval-chip" data-status="pending" title="Tài liệu đang chờ duyệt">
+            Chờ duyệt
+          </span>
+        ) : approval?.approved_and_unchanged ? (
+          <span className="vn-approval-chip" data-status="approved" title="Nội dung hiện tại là bản đã được duyệt">
+            Đã duyệt
+          </span>
+        ) : approval?.history[0]?.status === "returned" ? (
+          <span className="vn-approval-chip" data-status="returned" title={approval.history[0].reason ?? ""}>
+            Bị trả lại
+          </span>
+        ) : null}
         <span className="vn-save-state" data-state={state}>
           {state === "saving"
             ? "Đang lưu…"
-            : state === "saved"
+            : state === "local"
+              ? "Đã lưu trên máy, chờ đồng bộ"
+              : state === "saved"
               ? "Đã lưu"
               : state === "error"
                 ? "Lỗi lưu"
@@ -412,6 +501,8 @@ export function PageEditor({
                       .catch((reason: Error) => setError(reason.message));
                   })
                 : null}
+              {isDatabase ? null : item("📖", "Chế độ đọc", () => setReading(true))}
+              {isDatabase ? null : item("✔", "Duyệt tài liệu", () => setApproving(true))}
               {item("◷", "Lịch sử", () => setHistory(true))}
               {canEdit
                 ? item("▦", "Đánh dấu làm mẫu", () => {
@@ -451,13 +542,29 @@ export function PageEditor({
             }}
           />
         </h1>
-        {role !== null && !canEdit ? (
+        {role !== null && !canWrite ? (
           <p className="vn-readonly-note">
-            {offline && (role === "editor" || role === "owner")
-              ? "Đang mất kết nối nên tạm khoá sửa trang này."
-              : role === "commenter"
+            {role === "commenter"
                 ? "Bạn có quyền nhận xét trên trang này."
                 : "Bạn chỉ có quyền xem trang này."}
+          </p>
+        ) : null}
+        {offline && canWrite ? (
+          <p className="vn-readonly-note" role="status">
+            Đang ngoại tuyến: bạn vẫn sửa được chữ của trang; bản sửa lưu trên máy và tự đồng bộ khi có mạng. Các thao tác khác tạm khoá.
+          </p>
+        ) : null}
+        {waiting?.conflict ? (
+          <p className="vn-banner vn-offline" role="alert">
+            <span>
+              Trang này đã được sửa ở nơi khác trong lúc bạn ngoại tuyến. Bản của bạn vẫn còn trên máy; chọn bản muốn giữ.
+            </span>
+            <button type="button" onClick={() => void settle("mine")}>
+              Giữ bản của tôi
+            </button>
+            <button type="button" onClick={() => void settle("server")}>
+              Dùng bản máy chủ
+            </button>
           </p>
         ) : null}
         {error ? <p className="vn-error vn-readonly-note">{error}</p> : null}
@@ -470,9 +577,25 @@ export function PageEditor({
           </p>
         ) : null}
       <div className="vn-editor-shell">
-        {isDatabase ? null : <EditorSurface editor={editor} className="vn-editor" editable={canEdit} />}
+        {isDatabase ? null : <EditorSurface
+            editor={editor}
+            className="vn-editor"
+            editable={canWrite && !reading}
+            onOpenPage={onOpen}
+            mentions={
+              canWrite
+                ? {
+                    people: (query) => api.mentionCandidates(page, query),
+                    pages,
+                    current: page,
+                    onMention: (user) => void api.mentionInPage(page, user).catch(() => undefined),
+                    onLink: (target) => void api.createLink(page, target).catch(() => undefined),
+                  }
+                : undefined
+            }
+          />}
       </div>
-      {isDatabase ? <DatabaseView table={page} canEdit={canEdit} onOpen={onOpen} /> : null}
+      {isDatabase ? <DatabaseView table={page} workspace={workspace} canEdit={canEdit} onOpen={onOpen} databases={pages.filter((p) => p.is_database)} /> : null}
       {/* Tô nền các đoạn đang có nhận xét mở — bằng CSS sinh từ danh sách, không sửa DOM của
           trình soạn thảo (ProseMirror ghi đè thay đổi nó không biết). */}
       <style>
@@ -484,11 +607,20 @@ export function PageEditor({
           )
           .join("\n")}
         {flash !== null
-          ? `\n.vn-editor [data-id="${flash}"] > .bn-block > .bn-block-content { animation: vn-flash 2.4s ease-out; border-radius: 4px; }`
+          ? `\n.vn-editor [data-id="${flash}"] > .bn-block > .bn-block-content { animation: vn-flash 3.2s ease-out; border-radius: 4px; }`
           : ""}
       </style>
       <LinksPanel page={page} pages={pages} onOpen={onOpen} canEdit={canEdit} />
       </div>
+      {approving ? (
+        <ApprovalPanel
+          page={page}
+          workspace={workspace}
+          canEdit={canEdit}
+          onClose={() => setApproving(false)}
+          onChanged={refreshApproval}
+        />
+      ) : null}
       {assistant ? (
         <AssistantPanel
           page={page}

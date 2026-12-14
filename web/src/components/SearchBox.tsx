@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { api, type SearchHit } from "../api";
+import { highlight } from "./ChatPanel";
 
 /**
  * Hộp tìm kiếm trên không gian làm việc.
@@ -13,7 +14,8 @@ export function SearchBox({
   onOpen,
 }: {
   workspace: number;
-  onOpen: (page: number) => void;
+  /** `block` là đoạn khớp nhất: trang mở ra sẽ cuộn tới đó và nháy sáng. */
+  onOpen: (page: number, block?: number) => void;
 }) {
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
@@ -51,9 +53,20 @@ export function SearchBox({
         <ul className="vn-search-results">
           {hits.map((hit) => (
             <li key={hit.page_id}>
-              <button type="button" onClick={() => onOpen(hit.page_id)}>
+              <button
+                type="button"
+                onClick={() => {
+                  onOpen(hit.page_id, hit.passage?.block_id);
+                  // Đã chọn xong thì đóng danh sách, để nó không che trang vừa mở.
+                  setQuery("");
+                }}
+              >
                 <strong>{hit.title}</strong>
-                {hit.excerpt ? <span>{hit.excerpt}</span> : null}
+                {hit.passage ? (
+                  <span className="vn-passage">{highlight({ block_id: hit.passage.block_id, text: hit.passage.text, marks: hit.passage.marks, score: hit.passage.score })}</span>
+                ) : hit.excerpt ? (
+                  <span>{hit.excerpt}</span>
+                ) : null}
               </button>
             </li>
           ))}

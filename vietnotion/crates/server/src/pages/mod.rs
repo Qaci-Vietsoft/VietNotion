@@ -21,6 +21,7 @@ use crate::{
 
 mod attachments;
 mod blocks;
+pub mod canvas;
 pub mod code;
 mod copy;
 pub mod diagram;
@@ -80,6 +81,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/pages/:page/copy", post(copy::copy_page))
         .route("/api/pages/:page/template", post(templates::mark))
         .route("/api/workspaces/:workspace/templates", get(templates::list))
+        .route("/api/workspaces/:workspace/templates/starter", post(templates::add_starters))
         .route("/api/pages/:page/instantiate", post(templates::instantiate))
         .route("/api/pages/:page/embeds", post(embeds::create))
         .route("/api/pages/:page/diagrams/render", post(diagram::render))

@@ -1,4 +1,5 @@
 import { createReactBlockSpec } from "@blocknote/react";
+import { FrameResizeGrip } from "./FrameResize";
 import { useState } from "react";
 
 /**
@@ -75,11 +76,14 @@ export const EmbedBlock = createReactBlockSpec(
     propSchema: {
       url: { default: "" },
       title: { default: "" },
+      /** Chiều cao khung tải nội dung; người dùng kéo tay nắm để đổi. */
+      height: { default: 360 },
     },
   },
   {
     render: ({ block, editor }) => {
       const [draft, setDraft] = useState("");
+      const [liveHeight, setLiveHeight] = useState<number | null>(null);
       const [wrong, setWrong] = useState(false);
       const [loaded, setLoaded] = useState(false);
       const url = parseWebUrl(block.props.url);
@@ -148,11 +152,23 @@ export const EmbedBlock = createReactBlockSpec(
           {interactive && loaded ? (
             <iframe
               className="vn-embed-frame"
+              style={{ height: liveHeight ?? (Number(block.props.height) || 360) }}
               title={label}
               src={frameSource(url)}
               sandbox={SANDBOX}
               referrerPolicy="no-referrer"
               allow="fullscreen; picture-in-picture"
+            />
+          ) : null}
+          {interactive && loaded && editor.isEditable ? (
+            <FrameResizeGrip
+              height={liveHeight ?? (Number(block.props.height) || 360)}
+              fallback={360}
+              onLive={setLiveHeight}
+              onCommit={(next) => {
+                setLiveHeight(null);
+                editor.updateBlock(block, { props: { height: next } });
+              }}
             />
           ) : null}
           {!interactive ? (

@@ -1013,3 +1013,60 @@ mod tests {
         assert!(Format::parse("docx").is_none());
     }
 }
+
+/// Bản chụp một trang để xuất bản công khai: chỉ trang này (không kèm trang con), HTML không có ảnh
+/// (ảnh nằm sau quyền đăng nhập nên người ngoài không tải được), và chữ thuần để kiểm tra PII.
+pub(crate) struct Snapshot {
+    pub title: String,
+    pub body_html: String,
+    pub text: String,
+    /// Markdown của trang (cùng bộ chuyển với bản xuất), cho cổng MCP.
+    pub markdown: String,
+}
+
+/// Bỏ mọi thẻ `<img ...>`.
+fn strip_images(html: &str) -> String {
+    let mut out = String::with_capacity(html.len());
+    let mut rest = html;
+    while let Some(start) = rest.find("<img") {
+        out.push_str(&rest[..start]);
+        match rest[start..].find('>') {
+            Some(end) => rest = &rest[start + end + 1..],
+            None => return out,
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+pub(crate) async fn snapshot(db: &mut PgConnection, page: i64, user: i64) -> Result<Snapshot, ApiError> {
+    let export = collect(db, page, user).await?;
+    let root = export.pages.into_iter().next().ok_or(ApiError::NotFound)?;
+    let single = Export { pages: vec![root], excluded_pages: 0 };
+    let included: HashSet<i64> = single.pages.iter().map(|page| page.id).collect();
+    let html = to_html(&single, &included);
+    let body = html
+        .split_once("<body>\n")
+        .and_then(|(_, rest)| rest.rsplit_once("</body>"))
+        .map(|(inside, _)| inside.to_string())
+        .unwrap_or_default();
+    let root = &single.pages[0];
+    Ok(Snapshot {
+        title: root.title.clone(),
+        body_html: strip_images(&body),
+        text: format!("{}\n{}", root.title, blocks::searchable_text(&root.blocks)),
+        markdown: to_markdown(&single, &included),
+    })
+}
+
+#[cfg(test)]
+mod snapshot_tests {
+    use super::strip_images;
+
+    #[test]
+    fn images_are_dropped_but_text_around_them_stays() {
+        assert_eq!(strip_images("<p>a <img src=\"/api/attachments/3\" alt=\"x\"> b</p>"), "<p>a  b</p>");
+        assert_eq!(strip_images("<p>không có ảnh</p>"), "<p>không có ảnh</p>");
+        assert_eq!(strip_images("<img src=1><img src=2>"), "");
+    }
+}

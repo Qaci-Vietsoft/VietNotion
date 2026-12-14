@@ -2587,6 +2587,536 @@ textarea {
 
 /* Đoạn vừa mở từ kết quả tìm được: nháy nền một lúc cho dễ thấy. */
 @keyframes vn-flash {
-  0%, 40% { background: var(--vn-tint-yellow); }
-  100% { background: transparent; }
+  0%, 12% { background: var(--vn-tint-yellow); box-shadow: 0 0 0 3px var(--vn-tint-yellow); }
+  24% { background: transparent; box-shadow: 0 0 0 3px transparent; }
+  36%, 60% { background: var(--vn-tint-yellow); box-shadow: 0 0 0 3px var(--vn-tint-yellow); }
+  100% { background: transparent; box-shadow: 0 0 0 3px transparent; }
+}
+
+/* Lịch, thư viện, dòng thời gian ---------------------------------------------- */
+
+.vn-calendar-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 8px;
+}
+
+.vn-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius);
+  overflow: hidden;
+}
+
+.vn-calendar-head {
+  padding: 6px 8px;
+  background: var(--vn-surface);
+  color: var(--vn-muted);
+  font-size: 0.8rem;
+}
+
+.vn-calendar-day {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  min-height: 92px;
+  padding: 4px 6px;
+  border-block-start: 1px solid var(--vn-border);
+  border-inline-start: 1px solid var(--vn-border);
+}
+
+.vn-calendar-day[data-outside="true"] {
+  background: var(--vn-surface);
+  color: var(--vn-muted);
+}
+
+.vn-calendar-day[data-today="true"] .vn-calendar-num {
+  background: var(--vn-accent, #2563eb);
+  color: #fff;
+  border-radius: 999px;
+  padding-inline: 6px;
+}
+
+.vn-calendar-num {
+  font-size: 0.8rem;
+  justify-self: start;
+}
+
+.vn-calendar-chip {
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius-sm);
+  background: var(--vn-bg);
+  padding: 1px 6px;
+  text-align: start;
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vn-calendar-add {
+  border: none;
+  color: var(--vn-muted);
+  opacity: 0;
+  justify-self: start;
+}
+
+.vn-calendar-day:hover .vn-calendar-add,
+.vn-calendar-add:focus-visible {
+  opacity: 1;
+}
+
+.vn-calendar-undated {
+  margin-block: 8px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  color: var(--vn-muted);
+}
+
+.vn-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.vn-gallery-card {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius);
+  background: var(--vn-bg);
+}
+
+.vn-gallery-card p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.vn-gallery-title {
+  border: none;
+  padding: 0;
+  text-align: start;
+  font-weight: 600;
+}
+
+.vn-gallery-new {
+  color: var(--vn-muted);
+  place-content: center;
+  border-style: dashed;
+}
+
+.vn-timeline-scroll {
+  overflow-x: auto;
+  padding-block-end: 8px;
+}
+
+.vn-timeline-axis,
+.vn-timeline-row {
+  display: grid;
+  gap: 0;
+  width: max-content;
+}
+
+.vn-timeline-tick {
+  font-size: 0.72rem;
+  color: var(--vn-muted);
+  text-align: center;
+  border-inline-start: 1px solid var(--vn-border);
+}
+
+.vn-timeline-tick small {
+  opacity: 0.8;
+}
+
+.vn-timeline-row {
+  margin-block-start: 4px;
+}
+
+.vn-timeline-bar {
+  border: none;
+  border-radius: var(--vn-radius-sm);
+  background: var(--vn-accent, #2563eb);
+  color: #fff;
+  padding: 3px 8px;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Quan hệ, tổng hợp, công thức -------------------------------------------------- */
+
+.vn-db-relation {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.vn-db-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.vn-db-chip button {
+  border: none;
+  padding: 0 2px;
+  background: transparent;
+}
+
+.vn-db-chip-add {
+  border: 1px dashed var(--vn-border);
+  border-radius: var(--vn-radius-sm);
+  color: var(--vn-muted);
+  padding: 0 6px;
+}
+
+.vn-db-formula-error {
+  color: var(--vn-danger, #b4332a);
+  font-weight: 600;
+  cursor: help;
+}
+
+/* Nhật ký kiểm toán ------------------------------------------------------------ */
+
+.vn-audit-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 10px;
+}
+
+.vn-audit-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.vn-audit-table th,
+.vn-audit-table td {
+  text-align: start;
+  padding: 6px 8px;
+  border-block-end: 1px solid var(--vn-border);
+}
+
+.vn-audit-page {
+  border: none;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  text-decoration: underline;
+  text-align: start;
+}
+
+/* Chế độ đọc ------------------------------------------------------------------- */
+
+/* Thanh bên nằm ngoài trang nên ẩn qua :has() — trình duyệt cũ chưa hỗ trợ thì chế độ đọc vẫn
+   hiện đúng nội dung, chỉ còn thanh bên. */
+.vn-app:has(.vn-page[data-reading="true"]) .vn-side {
+  display: none;
+}
+
+.vn-page[data-reading="true"] .vn-topbar,
+.vn-page[data-reading="true"] .vn-links,
+.vn-page[data-reading="true"] .vn-readonly-note,
+.vn-page[data-reading="true"] .vn-banner,
+.vn-page[data-reading="true"] .vn-notice,
+.vn-page[data-reading="true"] .vn-error {
+  display: none;
+}
+
+.vn-page[data-reading="true"] .vn-note,
+.vn-page[data-reading="true"] .vn-editor-shell {
+  max-width: 44rem;
+  margin-inline: auto;
+}
+
+.vn-page[data-reading="true"] .vn-editor-shell {
+  font-size: 1.12rem;
+  line-height: 1.8;
+}
+
+.vn-page[data-reading="true"] .vn-title-input {
+  pointer-events: none;
+}
+
+.vn-reading-exit {
+  position: fixed;
+  inset-block-start: 12px;
+  inset-inline-end: 16px;
+  z-index: 40;
+  opacity: 0.55;
+}
+
+.vn-reading-exit:hover,
+.vn-reading-exit:focus-visible {
+  opacity: 1;
+}
+
+.vn-pii-warning {
+  padding: 10px 12px;
+  border: 1px solid var(--vn-danger, #b4332a);
+  border-radius: var(--vn-radius);
+  background: color-mix(in srgb, var(--vn-danger, #b4332a) 8%, transparent);
+}
+
+.vn-approval-chip {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  border: 1px solid var(--vn-border);
+}
+
+.vn-approval-chip[data-status="approved"] {
+  color: #166534;
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.vn-approval-chip[data-status="pending"] {
+  color: #92400e;
+  border-color: #fcd34d;
+  background: #fffbeb;
+}
+
+.vn-approval-chip[data-status="returned"] {
+  color: #991b1b;
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+@media (prefers-color-scheme: dark) {
+  .vn-approval-chip[data-status="approved"] { color: #86efac; background: transparent; }
+  .vn-approval-chip[data-status="pending"] { color: #fcd34d; background: transparent; }
+  .vn-approval-chip[data-status="returned"] { color: #fca5a5; background: transparent; }
+}
+
+/* Tích hợp ----------------------------------------------------------------------- */
+
+.vn-token {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.vn-pre {
+  padding: 10px 12px;
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius);
+  background: var(--vn-surface);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+}
+
+.vn-clipper-link {
+  display: inline-block;
+  padding: 6px 12px;
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius);
+  background: var(--vn-bg);
+  cursor: grab;
+}
+
+.vn-webhook-row {
+  padding-block: 8px;
+  border-block-end: 1px solid var(--vn-border);
+}
+
+.vn-events {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-block: 8px;
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius);
+}
+
+/* Tay nắm đổi chiều cao khung ------------------------------------------------- */
+
+.vn-frame-grip {
+  height: 12px;
+  margin-block-start: 2px;
+  display: grid;
+  place-items: center;
+  cursor: ns-resize;
+  touch-action: none;
+  border-radius: 6px;
+}
+
+.vn-frame-grip::after {
+  content: "";
+  width: 44px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--vn-border);
+  transition: background 0.12s;
+}
+
+.vn-frame-grip:hover::after,
+.vn-frame-grip:focus-visible::after,
+.vn-frame-grip[data-active="true"]::after {
+  background: var(--vn-accent, #2563eb);
+}
+
+.vn-embed-frame {
+  width: 100%;
+}
+
+/* Tự động hóa ----------------------------------------------------------------- */
+
+.vn-automation-row {
+  display: grid;
+  gap: 2px;
+  padding-block: 8px;
+  border-block-end: 1px solid var(--vn-border);
+}
+
+.vn-automation-row[data-enabled="false"] {
+  opacity: 0.55;
+}
+
+.vn-automation-form {
+  display: grid;
+  gap: 8px;
+  margin-block-start: 14px;
+}
+
+.vn-automation-step {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-block: 6px;
+}
+
+/* Bảng vẽ tự do ---------------------------------------------------------------- */
+
+.vn-canvas-card {
+  width: 100%;
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius);
+  overflow: hidden;
+  background: var(--vn-bg);
+}
+
+.vn-canvas-preview {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  border: none;
+  border-radius: 0;
+  background: #fff;
+  cursor: zoom-in;
+  overflow: hidden;
+}
+
+.vn-canvas-preview img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.vn-canvas-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+}
+
+.vn-canvas-studio {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  background: var(--vn-bg, #fff);
+}
+
+.vn-canvas-loading {
+  align-items: center;
+  justify-content: center;
+}
+
+.vn-canvas-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-block-end: 1px solid var(--vn-border);
+}
+
+.vn-canvas-bar input {
+  flex: 1;
+  min-width: 0;
+}
+
+.vn-canvas-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.vn-canvas-home {
+  position: absolute;
+  inset-block-end: 72px;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  padding: 8px 16px;
+  border-radius: 999px;
+  box-shadow: var(--vn-shadow);
+  background: var(--vn-bg, #fff);
+  font-weight: 600;
+}
+
+/* Thư viện vẽ tự hiện nút "Scroll back to content" (về giữa MỌI nội dung); ẩn đi, đã có nút "Về tâm"
+   của VietNotion (về cụm nhiều chữ nhất) — hai nút gần như trùng chức năng chỉ gây rối. */
+.vn-canvas-area .scroll-back-to-content {
+  display: none !important;
+}
+
+/* Thư viện mẫu: tìm và lọc theo nhóm ----------------------------------------- */
+
+.vn-template-tools {
+  display: grid;
+  gap: 8px;
+  margin-block-end: 12px;
+}
+
+.vn-template-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.vn-template-chips button {
+  border-radius: 999px;
+  padding: 3px 12px;
+}
+
+.vn-template-chips button[aria-selected="true"] {
+  background: var(--vn-accent, #2563eb);
+  border-color: var(--vn-accent, #2563eb);
+  color: #fff;
+}
+
+.vn-template-chips button[aria-selected="true"] .vn-hint {
+  color: inherit;
+  opacity: 0.8;
+}
+
+.vn-template-foot {
+  margin-block: 14px 0;
 }

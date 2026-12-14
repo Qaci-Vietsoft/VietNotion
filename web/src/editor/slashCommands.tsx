@@ -181,6 +181,15 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
       onItemClick: insert({ type: "handwriting" }),
     },
     {
+      id: "canvas",
+      title: "Bảng vẽ tự do",
+      subtext: "Trang riêng toàn màn hình, không gian vẽ vô tận: bút, hình, mũi tên, chữ",
+      aliases: ["canvas", "bang ve", "ve", "excalidraw", "whiteboard", "so do", "viet tay"],
+      group: "Khối",
+      icon: icon("✎"),
+      onItemClick: insert({ type: "canvas" }),
+    },
+    {
       id: "embed",
       title: "Nhúng",
       subtext: "YouTube, Figma, Google Docs hay một trang web; chỉ tải khi bấm",

@@ -12,6 +12,12 @@ pub enum ColumnKind {
     Checkbox,
     Date,
     Select,
+    /// Liên kết tới hàng của một bảng khác (lưu mảng mã hàng).
+    Relation,
+    /// Gom giá trị của các hàng liên kết; tính lúc đọc, không lưu.
+    Rollup,
+    /// Biểu thức trên các cột cùng hàng; tính lúc đọc, không lưu.
+    Formula,
 }
 
 impl ColumnKind {
@@ -22,6 +28,9 @@ impl ColumnKind {
             Self::Checkbox => "checkbox",
             Self::Date => "date",
             Self::Select => "select",
+            Self::Relation => "relation",
+            Self::Rollup => "rollup",
+            Self::Formula => "formula",
         }
     }
 
@@ -32,6 +41,9 @@ impl ColumnKind {
             "checkbox" => Some(Self::Checkbox),
             "date" => Some(Self::Date),
             "select" => Some(Self::Select),
+            "relation" => Some(Self::Relation),
+            "rollup" => Some(Self::Rollup),
+            "formula" => Some(Self::Formula),
             _ => None,
         }
     }
@@ -46,6 +58,16 @@ impl ColumnKind {
         matches!(self, Self::Text | Self::Select | Self::Checkbox)
     }
 
+    /// Cột tính lúc đọc, không có ô nào được ghi vào.
+    pub fn computed(self) -> bool {
+        matches!(self, Self::Rollup | Self::Formula)
+    }
+
+    /// Cột nhận bộ lọc và sắp xếp. Quan hệ và cột tính không có giá trị đơn để so sánh.
+    pub fn filterable(self) -> bool {
+        !matches!(self, Self::Relation | Self::Rollup | Self::Formula)
+    }
+
     /// Giá trị đúng kiểu đã khai báo chưa. `null` không bao giờ tới đây: ô trống được
     /// xóa khỏi `db_cells` chứ không lưu thành `null`.
     pub fn accepts(self, value: &Value) -> bool {
@@ -54,6 +76,12 @@ impl ColumnKind {
             Self::Number => value.as_f64().is_some(),
             Self::Checkbox => value.is_boolean(),
             Self::Date => value.as_str().is_some_and(is_iso_date),
+            // Mảng mã hàng, tối đa 200 hàng liên kết một ô.
+            Self::Relation => value
+                .as_array()
+                .is_some_and(|ids| ids.len() <= 200 && ids.iter().all(|id| id.as_i64().is_some_and(|n| n > 0))),
+            // Cột tính không ghi được: mọi giá trị gửi lên đều bị từ chối.
+            Self::Rollup | Self::Formula => false,
         }
     }
 
@@ -93,7 +121,7 @@ impl ColumnKind {
                 "false" | "khong" | "không" | "0" => Some(Value::Bool(false)),
                 _ => None,
             },
-            Self::Date => None,
+            Self::Date | Self::Relation | Self::Rollup | Self::Formula => None,
         }
     }
 }

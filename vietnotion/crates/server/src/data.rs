@@ -524,6 +524,18 @@ mod tests {
         // So khớp cấu trúc đăng ký để phát hiện route, router lồng hoặc fallback mới đi tắt.
         // `assistant::router()` (khung chat AI) đã được xét: phạm vi trang qua `authorize`, phạm
         // vi rộng qua `retrieve` → `visible_pages` → `effective_role`; xem tests/assistant_chat.rs.
+        // Bốn router đợt 3 cũng đã được xét, mỗi handler tự kiểm quyền (không đi qua dispatcher này):
+        //   audit     — quản trị không gian (tests/audit_log.rs); lớp `audit::layer` chỉ GHI, không đọc nội dung.
+        //   publish   — chủ trang qua `authorize(Owner)`; `/api/public/:token` cố ý không đăng nhập và chỉ
+        //               phục vụ bản chụp đã qua kiểm tra PII (tests/publish_page.rs).
+        //   approvals — `authorize` theo vai trò, người duyệt do chỉ định (tests/approvals.rs).
+        //   backups   — quản trị không gian (tests/backups.rs).
+        //   tokens    — chỉ phiên đăng nhập thật; lớp `tokens::layer` chặn token `read` ghi và chặn token tự quản lý
+        //               token (tests/api_tokens.rs).
+        //   clip      — ghi qua `integrations::create_page` (kiểm quyền sửa trang cha / tư cách thành viên) và
+        //               token quyền ghi; CORS mở có chủ ý vì xác thực bằng tiêu đề, không phải cookie.
+        //   mcp       — mọi công cụ đi qua `authorize` / `retrieve`; chữ trả ra đã qua lớp che PII.
+        //   webhooks  — quản trị không gian; đường ra mạng duy nhất của nó được chốt bằng no_bypass.rs.
         let source = include_str!("lib.rs");
         let app_builder = source
             .split_once("pub fn app(")
@@ -550,7 +562,18 @@ mod tests {
                     .merge(databases::router())
                     .merge(collab::router())
                     .merge(workspaces::router())
+                    .merge(audit::router())
+                    .merge(publish::router())
+                    .merge(approvals::router())
+                    .merge(backups::router())
+                    .merge(tokens::router())
+                    .merge(clip::router())
+                    .merge(mcp::router())
+                    .merge(webhooks::router())
                     .fallback_service(ServeDir::new(STATIC_DIR))
+                    .layer(axum::middleware::from_fn_with_state(state.clone(), audit::layer))
+                    .layer(axum::middleware::from_fn_with_state(state.clone(), tokens::layer))
+                    .layer(axum::middleware::from_fn(clip::cors_layer))
                     .with_state(state)"#
             ),
         );

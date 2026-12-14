@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use sqlx::PgConnection;
 
-use super::{code, decode, diagram, embeds, handwriting, math, Ctx, Ids, Trash};
+use super::{canvas, code, decode, diagram, embeds, handwriting, math, Ctx, Ids, Trash};
 use crate::{permissions::PageRole, ApiError, AppState};
 
 /// Các kiểu khối đợt MVP. Trùng với ràng buộc `page_blocks_type_known` trong di trú 0004.
@@ -32,6 +32,7 @@ pub const BLOCK_TYPES: &[&str] = &[
     "embed",
     "diagram",
     "handwriting",
+    "canvas",
 ];
 
 /// Mức nhấn mạnh của khối callout: màu nền và biểu tượng đi kèm.
@@ -202,6 +203,7 @@ pub(crate) fn normalize(block_type: &str, content: &str, props: &Value) -> Resul
             }
         }
         "handwriting" => handwriting::normalize(&mut props)?,
+        "canvas" => canvas::normalize(&mut props)?,
         "embed" => embeds::normalize(&mut props)?,
         "image" if props.get("attachment").and_then(Value::as_str).is_none() => {
             return Err(ApiError::Rejected(

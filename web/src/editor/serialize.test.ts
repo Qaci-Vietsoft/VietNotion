@@ -1,7 +1,7 @@
 /** Chuỗi khối của máy chủ phải đi và về mà không mất kiểu khối nào của đợt MVP. */
 import { expect, it } from "vitest";
 
-import { blocksToDoc, docToBlocks, type EditorBlock, type ServerBlock } from "./serialize";
+import { blocksToDoc, docToBlocks, editorBlockId, type EditorBlock, type ServerBlock } from "./serialize";
 
 function asServerBlocks(drafts: ReturnType<typeof docToBlocks>): ServerBlock[] {
   const rows: ServerBlock[] = [];
@@ -144,4 +144,64 @@ it("noi_dung_khoi_la_mot_dong_markdown_may_chu_doc_duoc", () => {
   expect(drafts[12].content).toBe("| Tên | Số |");
   expect(drafts[13].content).toBe("| --- | --- |");
   expect(drafts[14].content).toBe("| Trang | 12 |");
+});
+
+it("khung viết tay: chú thích thành chữ để tìm kiếm, và về lại đúng chú thích", () => {
+  const strokes = JSON.stringify([{ tool: "pen", color: "#000", width: 2.5, points: [[1, 1], [2, 2]] }]);
+  const drafts = docToBlocks([
+    { type: "handwriting", props: { strokes, caption: "  Sơ đồ luồng duyệt nghỉ phép " }, children: [] },
+    { type: "handwriting", props: { strokes, caption: "" }, children: [] },
+  ] as unknown as EditorBlock[]);
+  expect(drafts[0].content).toBe("Sơ đồ luồng duyệt nghỉ phép");
+  // Không có chú thích thì rơi về câu mô tả cũ, không để trống.
+  expect(drafts[1].content).toBe("Ghi chép viết tay (1 nét)");
+  const back = blocksToDoc(asServerBlocks(drafts));
+  expect((back[0].props as { caption: string }).caption).toBe("Sơ đồ luồng duyệt nghỉ phép");
+  expect((back[1].props as { caption: string }).caption).toBe("");
+});
+
+it("bảng vẽ tự do: đi và về giữ phần tử, bản xem trước, chú thích và chiều cao; chữ tìm kiếm là chú thích", () => {
+  const scene = [{ type: "freedraw", id: "n1", x: 1, y: 2, width: 3, height: 4, points: [[0, 0], [1, 1]] }, { type: "text", id: "t1", text: "ghi chú" }];
+  const doc = [
+    { type: "canvas", props: { scene: JSON.stringify(scene), preview: "<svg xmlns='x'></svg>", caption: "  Sơ đồ nghỉ phép ", height: 360 }, children: [] },
+    { type: "canvas", props: { scene: "[]", preview: "", caption: "" }, children: [] },
+  ] as unknown as EditorBlock[];
+  const drafts = docToBlocks(doc);
+  expect(drafts[0].content).toBe("Sơ đồ nghỉ phép");
+  expect(drafts[1].content).toBe("Bảng vẽ tự do (0 đối tượng)");
+  expect((drafts[0].props as { scene: unknown[]; height: number }).scene).toHaveLength(2);
+  expect((drafts[0].props as { height: number }).height).toBe(360);
+  const back = blocksToDoc(asServerBlocks(drafts));
+  const props = back[0].props as { scene: string; preview: string; caption: string; height: number };
+  expect(JSON.parse(props.scene)).toEqual(scene);
+  expect(props.preview).toBe("<svg xmlns='x'></svg>");
+  expect(props.caption).toBe("Sơ đồ nghỉ phép");
+  expect(props.height).toBe(360);
+});
+
+it("chiều cao khung viết tay và khung nhúng đi và về; giá trị hỏng thì bỏ", () => {
+  const doc = [
+    { type: "handwriting", props: { strokes: "[]", caption: "", height: 480 }, children: [] },
+    { type: "embed", props: { url: "https://example.com", title: "", height: 520 }, children: [] },
+    { type: "handwriting", props: { strokes: "[]", caption: "", height: "cao" }, children: [] },
+  ] as unknown as EditorBlock[];
+  const drafts = docToBlocks(doc);
+  expect((drafts[0].props as { height: number }).height).toBe(480);
+  expect((drafts[1].props as { height: number }).height).toBe(520);
+  expect("height" in (drafts[2].props as object)).toBe(false);
+  const back = blocksToDoc(asServerBlocks(drafts));
+  expect((back[0].props as { height: number }).height).toBe(480);
+  expect((back[1].props as { height: number }).height).toBe(520);
+});
+
+it("đoạn nằm trong hàng bảng quy về khối bảng ở trình soạn thảo (mã của hàng đầu)", () => {
+  const row = (id: number, position: number, type = "table"): ServerBlock => ({ id, type, content: "| a | b |", props: {}, parent_block_id: null, position });
+  const blocks = [row(1, 1, "paragraph"), row(2, 2), row(3, 3), row(4, 4), row(5, 5, "paragraph"), row(6, 6)];
+  expect(editorBlockId(blocks, 4)).toBe(2);
+  expect(editorBlockId(blocks, 2)).toBe(2);
+  // Khối thường giữ nguyên, kể cả khi đứng cạnh bảng; hàng bảng của một bảng khác quy về hàng đầu của chính nó.
+  expect(editorBlockId(blocks, 1)).toBe(1);
+  expect(editorBlockId(blocks, 5)).toBe(5);
+  expect(editorBlockId(blocks, 6)).toBe(6);
+  expect(editorBlockId(blocks, 999)).toBe(999);
 });

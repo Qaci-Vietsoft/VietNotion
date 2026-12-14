@@ -106,11 +106,30 @@ fn join(
     Ok(format!("({})", pieces.join(&format!(" {operator} "))))
 }
 
+impl Filter {
+    /// Mã các cột mà bộ lọc nhắc tới (để kiểm khi lưu chế độ xem, không đợi tới lúc đọc hàng).
+    pub fn column_ids(&self) -> Vec<i64> {
+        match self {
+            Filter::All { all } => all.iter().flat_map(Filter::column_ids).collect(),
+            Filter::Any { any } => any.iter().flat_map(Filter::column_ids).collect(),
+            Filter::Not { not } => not.column_ids(),
+            Filter::Leaf(condition) => vec![condition.column],
+        }
+    }
+}
+
 impl Condition {
     fn to_sql(&self, builder: &mut Builder, columns: &Columns) -> Result<String, DbError> {
         let column = columns.get(&self.column).copied().ok_or_else(|| {
             DbError::invalid(json!({"error": "unknown_column", "column_id": self.column}))
         })?;
+        if !column.kind.filterable() {
+            return Err(DbError::invalid(json!({
+                "error": "column_not_filterable",
+                "column_id": column.id,
+                "column_kind": column.kind.as_str(),
+            })));
+        }
         let id = builder.int(column.id);
         let exists = |predicate: &str| {
             format!(
@@ -204,6 +223,8 @@ impl Condition {
                 Ok(format!("dc.value = {placeholder}"))
             }
             ColumnKind::Text | ColumnKind::Select => unreachable!("đã xử lý ở nhánh textual"),
+            // Đã chặn ở đầu hàm bằng `filterable()`.
+            ColumnKind::Relation | ColumnKind::Rollup | ColumnKind::Formula => unreachable!("không lọc được"),
         }
     }
 }

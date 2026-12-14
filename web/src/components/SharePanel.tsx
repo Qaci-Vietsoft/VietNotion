@@ -8,6 +8,7 @@ import {
   type WorkspaceMember,
 } from "../api";
 import { Panel } from "./Panel";
+import { PublishSection } from "./PublishSection";
 
 /**
  * Màn hình chia sẻ một trang: ai đang có quyền gì, cấp và thu quyền, và chọn giữa thừa
@@ -237,6 +238,7 @@ export function SharePanel({
           </section>
         </>
       )}
+      <PublishSection page={page} onChanged={onChanged} />
     </Panel>
   );
 }

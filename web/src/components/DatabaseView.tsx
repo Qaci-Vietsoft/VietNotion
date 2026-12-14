@@ -11,7 +11,11 @@ import {
   type DbTable,
   type DbView,
   type DbViewRows,
+  type PageRef,
 } from "../api";
+import { cellText, ColumnConfigFields, ComputedCell, isComputed, RelationCell, type NewConfig } from "./DbComputed";
+import { AutomationPanel } from "./AutomationPanel";
+import { CalendarView, GalleryView, TimelineView } from "./DbExtraViews";
 
 /**
  * Bảng dữ liệu của một trang (NOT-07.1): xem dạng bảng hoặc Kanban, lọc, sắp, nhóm, sửa ô theo
@@ -30,7 +34,12 @@ const KINDS: Array<{ value: DbColumnKind; label: string; icon: string }> = [
   { value: "select", label: "Lựa chọn", icon: "◉" },
   { value: "date", label: "Ngày", icon: "▦" },
   { value: "checkbox", label: "Ô đánh dấu", icon: "☑" },
+  { value: "relation", label: "Quan hệ", icon: "⇄" },
+  { value: "rollup", label: "Tổng hợp", icon: "Σ" },
+  { value: "formula", label: "Công thức", icon: "ƒ" },
 ];
+/** Kiểu đổi qua lại được; quan hệ, tổng hợp và công thức có cấu hình riêng nên chỉ chọn lúc thêm cột. */
+const PLAIN_KINDS = KINDS.filter((k) => !isComputed(k.value) && k.value !== "relation");
 
 const OPS: Array<{ value: string; label: string; needsValue: boolean }> = [
   { value: "eq", label: "là", needsValue: true },
@@ -59,17 +68,30 @@ function message(reason: unknown): string {
   return ERRORS[text] ?? text;
 }
 
+const VIEW_ICON: Record<string, string> = {
+  kanban: "▥",
+  calendar: "▦",
+  gallery: "▣",
+  timeline: "≣",
+};
+
 const kindIcon = (kind: DbColumnKind) => KINDS.find((k) => k.value === kind)?.icon ?? "Aa";
-const display = (value: unknown) => (value === null || value === undefined ? "" : String(value));
+const display = cellText;
 
 export function DatabaseView({
   table,
   canEdit,
   onOpen,
+  databases = [],
+  workspace,
 }: {
   table: number;
+  /** Không gian chứa bảng: cần để chọn người nhận trong luật tự động. */
+  workspace?: number;
   canEdit: boolean;
   onOpen: (page: number) => void;
+  /** Các bảng dữ liệu trong không gian (gồm cả bảng này, cho việc con / phụ thuộc), để chọn làm đích của cột quan hệ. */
+  databases?: PageRef[];
 }) {
   const [schema, setSchema] = useState<DbTable | null>(null);
   const [viewId, setViewId] = useState<number | null>(null);
@@ -79,6 +101,7 @@ export function DatabaseView({
   const [dragging, setDragging] = useState<number | null>(null);
   /** Hàng vừa xoá, để bấm Hoàn tác (hàng nằm trong thùng rác như mọi trang). */
   const [removed, setRemoved] = useState<DbRow | null>(null);
+  const [automating, setAutomating] = useState(false);
 
   const view = schema?.views.find((item) => item.id === viewId) ?? null;
   // Chế độ xem đang hiện, đọc qua ref: `act` chạy sau khi đổi chế độ xem phải nạp hàng của chế độ
@@ -152,6 +175,17 @@ export function DatabaseView({
     act(() => api.updateRow(table, row.id, { cells: { [String(column.id)]: value } }));
   }
 
+  function writeRelation(row: DbRow, column: DbColumn, ids: number[]) {
+    act(() => api.updateRow(table, row.id, { cells: { [String(column.id)]: ids } }));
+  }
+
+  function editFormula(column: DbColumn) {
+    const current = String((column.config as { expr?: string } | undefined)?.expr ?? "");
+    const next = window.prompt(`Công thức của cột “${column.name}”`, current);
+    if (next === null || next.trim() === "" || next.trim() === current) return;
+    act(() => api.updateColumn(table, column.id, { config: { expr: next.trim() } }));
+  }
+
   function changeKind(column: DbColumn, kind: DbColumnKind) {
     setError(null);
     api
@@ -216,7 +250,7 @@ export function DatabaseView({
             aria-selected={item.id === view.id}
             onClick={() => setViewId(item.id)}
           >
-            {item.kind === "kanban" ? "▥" : "▤"} {item.name}
+            {VIEW_ICON[item.kind] ?? "▤"} {item.name}
           </button>
         ))}
         {canEdit ? (
@@ -239,6 +273,41 @@ export function DatabaseView({
             >
               ＋ Kanban
             </button>
+            {(
+              [
+                ["calendar", "Lịch"],
+                ["gallery", "Thư viện"],
+                ["timeline", "Dòng thời gian"],
+              ] as const
+            ).map(([kind, name]) => (
+              <button
+                key={kind}
+                type="button"
+                className="vn-db-add-view"
+                onClick={() => {
+                  const dates = allColumns.filter((c) => c.kind === "date");
+                  const date = dates[0];
+                  const endDate = dates[1];
+                  if (kind !== "gallery" && !date) {
+                    setError(`${name} cần một cột Ngày. Thêm cột kiểu Ngày trước.`);
+                    return;
+                  }
+                  act(async () => {
+                    const created = await api.createView(table, {
+                      name,
+                      kind,
+                      ...(kind === "gallery" ? {} : { date_column: date!.id }),
+                      // Dòng thời gian: cột ngày thứ hai (nếu có) làm ngày kết thúc.
+                      ...(kind === "timeline" && endDate ? { end_column: endDate.id } : {}),
+                    });
+                    viewRef.current = created.id;
+                    setViewId(created.id);
+                  });
+                }}
+              >
+                ＋ {name}
+              </button>
+            ))}
             <button
               type="button"
               className="vn-db-add-view"
@@ -255,6 +324,11 @@ export function DatabaseView({
           </>
         ) : null}
         <span className="vn-spacer" />
+        {canEdit && workspace !== undefined ? (
+          <button type="button" onClick={() => setAutomating(true)}>
+            ⚡ Tự động hóa
+          </button>
+        ) : null}
         <button type="button" aria-pressed={panel === "filter"} onClick={() => setPanel(panel === "filter" ? null : "filter")}>
           Lọc{conditions.length ? ` (${conditions.length})` : ""}
         </button>
@@ -349,16 +423,51 @@ export function DatabaseView({
           </select>
         </div>
       ) : null}
+      {automating && workspace !== undefined ? (
+        <AutomationPanel table={table} workspace={workspace} columns={allColumns} onClose={() => setAutomating(false)} />
+      ) : null}
       {panel === "column" && canEdit ? (
         <NewColumn
-          onAdd={(name, kind) => {
+          columns={allColumns}
+          databases={databases}
+          onAdd={(name, kind, config) => {
             setPanel(null);
-            act(() => api.addColumn(table, { name, kind }));
+            act(() => api.addColumn(table, { name, kind, ...(config && Object.keys(config).length ? { config } : {}) }));
           }}
         />
       ) : null}
 
-      {view.kind === "kanban" ? (
+      {view.kind === "calendar" ? (
+        <CalendarView
+          view={view}
+          data={current}
+          columns={allColumns}
+          canEdit={canEdit}
+          onOpen={onOpen}
+          onPickDate={(column) => act(() => api.updateView(table, view.id, { date_column: column }))}
+          onAdd={(day) =>
+            act(() => api.addRow(table, { title: "", ...(view.date_column ? { cells: { [String(view.date_column)]: day } } : {}) }))
+          }
+        />
+      ) : view.kind === "gallery" ? (
+        <GalleryView
+          data={current}
+          columns={columns}
+          canEdit={canEdit}
+          onOpen={onOpen}
+          onAdd={() => act(() => api.addRow(table, { title: "" }))}
+        />
+      ) : view.kind === "timeline" ? (
+        <TimelineView
+          view={view}
+          data={current}
+          columns={allColumns}
+          canEdit={canEdit}
+          onOpen={onOpen}
+          onPickDate={(column) => act(() => api.updateView(table, view.id, { date_column: column }))}
+          onPickEnd={(column) => act(() => api.updateView(table, view.id, { end_column: column }))}
+        />
+      ) : view.kind === "kanban" ? (
         <Kanban
           view={view}
           data={current}
@@ -380,6 +489,8 @@ export function DatabaseView({
           choices={choices}
           onOpen={onOpen}
           onWrite={writeCell}
+          onRelation={writeRelation}
+          onEditFormula={editFormula}
           onRename={(row, title) => act(() => api.updateRow(table, row.id, { title }))}
           onKind={changeKind}
           onRenameColumn={(column, name) => act(() => api.updateColumn(table, column.id, { name }))}
@@ -501,16 +612,26 @@ function FilterPanel({
   );
 }
 
-function NewColumn({ onAdd }: { onAdd: (name: string, kind: DbColumnKind) => void }) {
+function NewColumn({
+  columns,
+  databases,
+  onAdd,
+}: {
+  columns: DbColumn[];
+  databases: PageRef[];
+  onAdd: (name: string, kind: DbColumnKind, config: NewConfig) => void;
+}) {
   const [name, setName] = useState("");
   const [kind, setKind] = useState<DbColumnKind>("text");
+  // `null` = cấu hình của loại cột này còn thiếu; `{}` = loại cột không cần cấu hình.
+  const [config, setConfig] = useState<NewConfig>({});
   return (
     <form
       className="vn-db-panel vn-db-panel-row"
       aria-label="Thêm cột"
       onSubmit={(event) => {
         event.preventDefault();
-        if (name.trim()) onAdd(name.trim(), kind);
+        if (name.trim() && config) onAdd(name.trim(), kind, config);
       }}
     >
       <input aria-label="Tên cột" placeholder="Tên cột" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
@@ -521,7 +642,8 @@ function NewColumn({ onAdd }: { onAdd: (name: string, kind: DbColumnKind) => voi
           </option>
         ))}
       </select>
-      <button type="submit" disabled={!name.trim()}>
+      <ColumnConfigFields kind={kind} columns={columns} databases={databases} onConfig={setConfig} />
+      <button type="submit" disabled={!name.trim() || !config}>
         Thêm cột
       </button>
     </form>
@@ -534,15 +656,25 @@ function Cell({
   canEdit,
   choices,
   onWrite,
+  onRelation,
+  onOpen,
 }: {
   row: DbRow;
   column: DbColumn;
   canEdit: boolean;
   choices: string[];
   onWrite: (row: DbRow, column: DbColumn, raw: string | boolean) => void;
+  onRelation: (row: DbRow, column: DbColumn, ids: number[]) => void;
+  onOpen: (page: number) => void;
 }) {
   const value = row.cells[String(column.id)];
   const label = `${column.name} của ${row.title || "hàng không tên"}`;
+  if (column.kind === "rollup" || column.kind === "formula") return <ComputedCell value={value} />;
+  if (column.kind === "relation") {
+    return (
+      <RelationCell column={column} value={value} canEdit={canEdit} onOpen={onOpen} onChange={(ids) => onRelation(row, column, ids)} />
+    );
+  }
   if (column.kind === "checkbox") {
     return (
       <input
@@ -591,6 +723,8 @@ function TableGrid({
   choices,
   onOpen,
   onWrite,
+  onRelation,
+  onEditFormula,
   onRename,
   onKind,
   onRenameColumn,
@@ -615,6 +749,8 @@ function TableGrid({
   onMoveColumn: (column: DbColumn, place: DbPlace) => void;
   onOpen: (page: number) => void;
   onWrite: (row: DbRow, column: DbColumn, raw: string | boolean) => void;
+  onRelation: (row: DbRow, column: DbColumn, ids: number[]) => void;
+  onEditFormula: (column: DbColumn) => void;
   onRename: (row: DbRow, title: string) => void;
   onKind: (column: DbColumn, kind: DbColumnKind) => void;
   onRenameColumn: (column: DbColumn, name: string) => void;
@@ -669,20 +805,32 @@ function TableGrid({
                         }
                       }}
                     />
-                    <select
-                      aria-label="Đổi kiểu cột"
-                      value={column.kind}
-                      onChange={(e) => {
-                        setMenu(null);
-                        onKind(column, e.target.value as DbColumnKind);
-                      }}
-                    >
-                      {KINDS.map((k) => (
-                        <option key={k.value} value={k.value}>
-                          {k.icon} {k.label}
-                        </option>
-                      ))}
-                    </select>
+                    {isComputed(column.kind) || column.kind === "relation" ? (
+                      <span className="vn-hint">
+                        {KINDS.find((k) => k.value === column.kind)?.label}
+                        {column.kind === "formula" ? ` · ${String((column.config as { expr?: string })?.expr ?? "")}` : ""}
+                      </span>
+                    ) : (
+                      <select
+                        aria-label="Đổi kiểu cột"
+                        value={column.kind}
+                        onChange={(e) => {
+                          setMenu(null);
+                          onKind(column, e.target.value as DbColumnKind);
+                        }}
+                      >
+                        {PLAIN_KINDS.map((k) => (
+                          <option key={k.value} value={k.value}>
+                            {k.icon} {k.label}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {column.kind === "formula" ? (
+                      <button type="button" role="menuitem" onClick={() => { setMenu(null); onEditFormula(column); }}>
+                        ƒ Sửa công thức
+                      </button>
+                    ) : null}
                     <button type="button" role="menuitem" onClick={() => { setMenu(null); onInsertColumn({ before: column.id }); }}>
                       ← Thêm cột bên trái
                     </button>
@@ -820,7 +968,15 @@ function TableGrid({
                 </td>
                 {columns.map((column) => (
                   <td key={column.id}>
-                    <Cell row={row} column={column} canEdit={canEdit} choices={choices.get(column.id) ?? []} onWrite={onWrite} />
+                    <Cell
+                      row={row}
+                      column={column}
+                      canEdit={canEdit}
+                      choices={choices.get(column.id) ?? []}
+                      onWrite={onWrite}
+                      onRelation={onRelation}
+                      onOpen={onOpen}
+                    />
                   </td>
                 ))}
               </tr>
