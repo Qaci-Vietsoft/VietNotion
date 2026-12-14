@@ -38,6 +38,7 @@ beforeEach(() => {
     subtree: vi.fn().mockImplementation(async (id: number) => ({ 1: pages.slice(0, 2), 3: [pages[2]] })[id] ?? []),
     trashedPages: vi.fn().mockResolvedValue([]),
     movePage: vi.fn().mockResolvedValue({}),
+    myInvitations: vi.fn().mockResolvedValue([]),
   });
 });
 afterEach(cleanup);

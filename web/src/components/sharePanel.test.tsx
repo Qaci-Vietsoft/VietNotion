@@ -26,9 +26,12 @@ const grant = vi.hoisted(() => vi.fn());
 const revoke = vi.hoisted(() => vi.fn());
 const setInheritance = vi.hoisted(() => vi.fn());
 const me = vi.hoisted(() => vi.fn());
+const pageInvitations = vi.hoisted(() => vi.fn());
+const inviteToPage = vi.hoisted(() => vi.fn());
+const revokeInvitation = vi.hoisted(() => vi.fn());
 
 vi.mock("../api", () => ({
-  api: { permissions, members, grant, revoke, setInheritance, me },
+  api: { permissions, members, grant, revoke, setInheritance, me, pageInvitations, inviteToPage, revokeInvitation },
 }));
 
 // Phần xuất bản công khai có bài kiểm riêng (publishSection.test.tsx); ở đây chỉ kiểm quyền.
@@ -58,6 +61,7 @@ describe("Màn hình chia sẻ trang", () => {
     vi.clearAllMocks();
     permissions.mockResolvedValue(INHERITING);
     members.mockResolvedValue(TEAM);
+    pageInvitations.mockResolvedValue([]);
     grant.mockResolvedValue(undefined);
     revoke.mockResolvedValue(undefined);
     setInheritance.mockResolvedValue({ inherit: false });
@@ -152,5 +156,25 @@ describe("Màn hình chia sẻ trang", () => {
     permissions.mockRejectedValue(new Error("Không đủ quyền"));
     mount();
     expect(await screen.findByText("Không đủ quyền")).toBeTruthy();
+  });
+
+  it("moi_nguoi_ngoai_qua_email_voi_quyen_chi_xem_va_hien_loi_moi_dang_cho", async () => {
+    inviteToPage.mockResolvedValue({ status: "invited", invitation: { id: 9 } });
+    const onChanged = mount();
+    fireEvent.change(await screen.findByLabelText("Email người nhận"), { target: { value: "binh@vnu.edu.vn" } });
+    expect((screen.getByLabelText("Quyền cho người nhận") as HTMLSelectElement).value).toBe("viewer");
+    pageInvitations.mockResolvedValue([
+      { id: 9, subject: "binh@vnu.edu.vn", page_role: "viewer", workspace_id: 1, workspace_name: "N", workspace_role: "member", page_id: 2, page_title: "T", invited_by: "dev:chủ", created_at: "" },
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Mời", hidden: true }));
+    await waitFor(() => expect(inviteToPage).toHaveBeenCalledWith(2, "binh@vnu.edu.vn", "viewer"));
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith(expect.stringMatching(/Đã gửi lời mời tới binh@vnu.edu.vn/)));
+    expect(await screen.findByText(/Chờ chấp nhận · Chỉ xem/)).toBeTruthy();
+  });
+
+  it("ten_quyen_theo_kieu_chi_xem_binh_luan_toan_quyen", async () => {
+    mount();
+    const picker = (await screen.findByLabelText("Quyền cho người nhận")) as HTMLSelectElement;
+    expect([...picker.options].map((option) => option.textContent)).toEqual(["Chỉ xem", "Bình luận", "Chỉnh sửa", "Toàn quyền"]);
   });
 });

@@ -121,6 +121,14 @@ pub fn classify(method: &Method, path: &str) -> Option<Event> {
         ["api", "pages", page, "inheritance"] if *method == Method::PUT => {
             Some(Event { detail: json!({"change": "inheritance"}), ..event("share", id(page)) })
         }
+        ["api", "workspaces", ws, "invitations"] if *method == Method::POST => Some(Event {
+            workspace: id(ws),
+            detail: json!({"change": "invite"}),
+            ..event("member", None)
+        }),
+        ["api", "pages", page, "invitations"] if *method == Method::POST => {
+            Some(Event { detail: json!({"change": "invite"}), ..event("share", id(page)) })
+        }
         ["api", "workspaces", ws, "members"] if *method == Method::POST => Some(Event {
             workspace: id(ws),
             detail: json!({"change": "add"}),
@@ -403,6 +411,9 @@ mod tests {
         assert_eq!(act(Method::GET, "/api/workspaces/1/export"), Some("export"));
         assert_eq!(act(Method::DELETE, "/api/pages/7/trash"), Some("trash"));
         assert_eq!(act(Method::POST, "/api/databases/7/rows"), Some("edit"));
+        assert_eq!(act(Method::POST, "/api/workspaces/1/invitations"), Some("member"));
+        assert_eq!(act(Method::POST, "/api/pages/7/invitations"), Some("share"));
+        assert_eq!(act(Method::GET, "/api/invitations"), None);
     }
 
     #[test]

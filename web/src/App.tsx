@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { api, storedToken, storeToken, type AppNotification, type PageNode, type PendingApproval, type Workspace } from "./api";
+import { api, storedToken, storeToken, type AppNotification, type Invitation, type PageNode, type PendingApproval, type Workspace } from "./api";
 import { ChatPanel } from "./components/ChatPanel";
 import { Home, homePages } from "./components/Home";
 import { AuditPanel } from "./components/AuditPanel";
@@ -13,6 +13,7 @@ import { SearchBox } from "./components/SearchBox";
 import { Sidebar, buildTree, type TreeNode } from "./components/Sidebar";
 import { SignIn } from "./components/SignIn";
 import { TemplatePicker } from "./components/TemplatePicker";
+import { InvitationsBanner } from "./components/InvitationsBanner";
 import { firebaseSignOut } from "./firebase";
 import { forgetAll } from "./offline";
 import { startBackgroundSync } from "./offlineSync";
@@ -170,24 +171,46 @@ export function App() {
     api.me(token).catch(signOut);
   }, [token, signOut]);
 
-  useEffect(() => {
-    if (!token) {
-      setWorkspaces(null);
-      return;
-    }
-    api
+  const loadWorkspaces = useCallback((prefer?: number) => {
+    return api
       .workspaces()
       .then((list) => {
         setWorkspaces(list);
         // Chỉ giữ không gian đang chọn nếu người này thật sự là thành viên của nó.
-        setWorkspace((current) =>
-          current !== null && list.some((item) => item.id === current)
-            ? current
-            : (list[0]?.id ?? null),
-        );
+        setWorkspace((current) => {
+          const wanted = prefer ?? current;
+          return wanted !== null && list.some((item) => item.id === wanted) ? wanted : (list[0]?.id ?? null);
+        });
       })
       .catch((reason: Error) => setError(reason.message));
-  }, [token]);
+  }, []);
+
+  const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const loadInvitations = useCallback(() => {
+    api.myInvitations().then(setInvitations).catch(() => setInvitations([]));
+  }, []);
+
+  useEffect(() => {
+    if (!token) {
+      setWorkspaces(null);
+      setInvitations([]);
+      return;
+    }
+    void loadWorkspaces();
+    loadInvitations();
+  }, [token, loadWorkspaces, loadInvitations]);
+
+  /** Vừa chấp nhận lời mời: chuyển sang không gian đó, mở luôn trang được chia sẻ nếu có. */
+  const joined = useCallback(
+    (target: number, page: number | null, message: string) => {
+      void loadWorkspaces(target).then(() => {
+        if (page !== null) setSelected(page);
+        else setSelected(null);
+        setNotice(message);
+      });
+    },
+    [loadWorkspaces],
+  );
 
   const reload = useCallback(async () => {
     if (workspace === null) return;
@@ -291,7 +314,8 @@ export function App() {
               .catch((reason: Error) => setError(reason.message));
           }}
         >
-          <h1>Không gian làm việc đầu tiên</h1>
+          <InvitationsBanner invitations={invitations} onChanged={loadInvitations} onAccepted={joined} />
+          <h1>{invitations.length > 0 ? "Hoặc tạo không gian của riêng bạn" : "Không gian làm việc đầu tiên"}</h1>
           <label htmlFor="name">Tên không gian</label>
           <input id="name" name="name" defaultValue="Không gian của tôi" required />
           <button type="submit">Tạo</button>
@@ -567,6 +591,7 @@ export function App() {
             </button>
           </p>
         ) : null}
+        <InvitationsBanner invitations={invitations} onChanged={loadInvitations} onAccepted={joined} />
         {notice ? (
           <p className="vn-banner vn-notice" role="status">
             <span>{notice}</span>

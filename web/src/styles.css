@@ -3120,3 +3120,45 @@ textarea {
 .vn-template-foot {
   margin-block: 14px 0;
 }
+
+/* Lời mời đang chờ ----------------------------------------------------------- */
+
+.vn-invitations {
+  border: 1px solid var(--vn-border, #e5e5e5);
+  border-radius: 10px;
+  padding: 12px 16px;
+  margin: 12px 0;
+  background: var(--vn-surface, #fafafa);
+}
+
+.vn-invitations h2 {
+  font-size: 15px;
+  margin: 0 0 8px;
+}
+
+.vn-invitations ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.vn-invitations li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vn-invitations-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.vn-invitations .vn-primary {
+  background: var(--vn-primary);
+  color: var(--vn-primary-fg);
+  border-color: var(--vn-primary);
+}

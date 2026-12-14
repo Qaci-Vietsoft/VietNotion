@@ -11,6 +11,7 @@ pub mod collab;
 mod data;
 pub mod databases;
 mod integrations;
+mod invitations;
 mod error;
 mod mcp;
 pub mod pages;
