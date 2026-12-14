@@ -5,12 +5,12 @@ Ba mảnh, mỗi mảnh một dịch vụ:
 | Mảnh | Dịch vụ | Cấu hình |
 |---|---|---|
 | Giao diện web (React) | Cloudflare Pages | `deploy/pages/` (proxy `/api/*`, `_headers`), dựng bằng `deploy/build-pages.sh` |
-| Máy chủ (Rust, axum) | Fly.io, vùng Singapore | `vietnotion/Dockerfile`, `vietnotion/fly.toml` |
+| Máy chủ (Rust, axum) | Azure Container Apps, vùng Malaysia West | `vietnotion/Dockerfile`, ảnh private ở `ghcr.io/tuananhpham-ad/vietnotion-server` |
 | Cơ sở dữ liệu | Neon Postgres (gói miễn phí), vùng Singapore | chỉ là `DATABASE_URL` |
 | Đăng nhập | Firebase Auth (Google, email + mật khẩu) | `FIREBASE_PROJECT_ID` ở máy chủ, `VITE_FIREBASE_*` ở giao diện |
 
 Trình duyệt chỉ nói chuyện với địa chỉ Pages. Hàm `functions/api/[[path]].js` chuyển mọi
-`/api/*`, kể cả WebSocket cộng tác, sang máy chủ Fly, nên giao diện không cần CORS.
+`/api/*`, kể cả WebSocket cộng tác, sang máy chủ Azure, nên giao diện không cần CORS.
 
 ## Đăng nhập
 
@@ -37,15 +37,31 @@ Bản chạy ở máy không đặt biến này nên vẫn dùng đăng nhập g
    VITE_FIREBASE_APP_ID=...
    ```
 
-3. **Fly.io** (từ thư mục `vietnotion/`):
+3. **Azure Container Apps** (gói Azure for Students chỉ cho tạo ở koreacentral, malaysiawest,
+   eastasia, indiasouthcentral, japaneast; chọn malaysiawest vì gần Neon Singapore). Azure CLI chạy
+   qua Docker: `az() { docker run --rm -v ~/.azure:/root/.azure mcr.microsoft.com/azure-cli az "$@"; }`.
 
    ```sh
-   fly auth login
-   fly launch --no-deploy --copy-config --name <tên-app> --region sin
-   fly secrets set DATABASE_URL='<chuỗi Neon>' FIREBASE_PROJECT_ID=<project>
-   fly deploy
-   curl https://<tên-app>.fly.dev/api/health
+   # ảnh amd64, biên dịch chéo trên Mac ARM
+   cd vietnotion && docker buildx build --platform linux/amd64 --load -t vietnotion-server:amd64 .
+   docker tag vietnotion-server:amd64 ghcr.io/tuananhpham-ad/vietnotion-server:<commit>
+   docker push ghcr.io/tuananhpham-ad/vietnotion-server:<commit>     # token có write:packages
+
+   az login --use-device-code
+   az group create -n vietnotion-rg -l malaysiawest
+   az containerapp env create -n vietnotion-env -g vietnotion-rg -l malaysiawest --logs-destination none
+   az containerapp create -n vietnotion-server -g vietnotion-rg --environment vietnotion-env \
+     --image ghcr.io/tuananhpham-ad/vietnotion-server:<commit> \
+     --registry-server ghcr.io --registry-username tuananhpham-ad --registry-password <token chỉ read:packages> \
+     --secrets database-url='<chuỗi Neon, bỏ -pooler>' \
+     --env-vars DATABASE_URL=secretref:database-url FIREBASE_PROJECT_ID=<project> VIETNOTION_FAKE_AI=true LISTEN_ADDR=0.0.0.0:8080 \
+     --ingress external --target-port 8080 --transport auto \
+     --cpu 0.5 --memory 1.0Gi --min-replicas 0 --max-replicas 1
    ```
+
+   `--max-replicas 1` là bắt buộc: phòng cộng tác thời gian thực giữ trong bộ nhớ một tiến trình.
+   `--min-replicas 0` cho máy ngủ khi không ai dùng (nằm trong hạn mức miễn phí), lần mở đầu chờ vài giây.
+   Chuỗi Neon dùng địa chỉ trực tiếp (không `-pooler`) vì di trú giữ khoá theo phiên.
 
 4. **Cloudflare Pages** (từ thư mục `deploy/pages/`):
 
@@ -53,13 +69,13 @@ Bản chạy ở máy không đặt biến này nên vẫn dùng đăng nhập g
    wrangler login
    wrangler pages project create <tên-pages> --production-branch main
    ../build-pages.sh
-   wrangler pages secret put BACKEND_URL --project-name <tên-pages>   # https://<tên-app>.fly.dev
+   wrangler pages secret put BACKEND_URL --project-name <tên-pages>   # https://<fqdn của container app>
    wrangler pages deploy dist --project-name <tên-pages> --branch main
    ```
 
 ## Cập nhật về sau
 
-- Sửa máy chủ: `cd vietnotion && fly deploy` (di trú chạy tự động khi máy khởi động).
+- Sửa máy chủ: dựng và đẩy ảnh với tag commit mới, rồi `az containerapp update -n vietnotion-server -g vietnotion-rg --image ghcr.io/tuananhpham-ad/vietnotion-server:<commit>` (di trú chạy tự động khi máy khởi động).
 - Sửa giao diện: `cd deploy/pages && ../build-pages.sh && wrangler pages deploy dist --project-name <tên-pages> --branch main`.
 
 ## Chưa có trên bản mạng
@@ -67,3 +83,9 @@ Bản chạy ở máy không đặt biến này nên vẫn dùng đăng nhập g
 - Trợ lý AI chạy bằng mô hình giả định trước (`VIETNOTION_FAKE_AI=true`): chưa nối mô hình thật.
 - Sơ đồ PlantUML cần Java + `plantuml` trong ảnh Docker; ảnh hiện không có, nên khối PlantUML báo
   không dựng được. Mermaid chạy trong trình duyệt nên vẫn dùng được.
+
+## Bản đang chạy (2026-12-14)
+
+- Giao diện: https://vietnotion-qaci.pages.dev (Cloudflare Pages, project `vietnotion-qaci`)
+- Máy chủ: container app `vietnotion-server`, nhóm `vietnotion-rg`, Azure for Students, vùng Malaysia West
+- Firebase project: `vietnotion-1217c`; Neon: vùng AWS Singapore
