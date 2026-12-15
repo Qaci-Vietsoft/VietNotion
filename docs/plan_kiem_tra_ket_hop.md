@@ -72,4 +72,14 @@ Bảng dưới được điền dần: ✅ đúng (có bài kiểm), 🔧 đã s
 | F × 2, 3 vừa sửa xong tìm kiếm, Copilot | 🔧 | chỉ mục giữ 60 giây nên chữ mới chưa tìm thấy → nay dựng lại ngay khi nội dung đổi (dấu `pages.updated_at`, di trú 0028) |
 | Giao diện × đổi quyền chung | 🔧 | thanh bên không chuyển trang giữa "Không gian chung" và "Riêng tư" → nay đọc lại cây |
 | Giao diện × đang sửa thì trang bị xoá / bị thu quyền | 🔧 | chỉ báo "Lỗi lưu" → nay nói rõ lý do và nhắc chép phần vừa gõ |
-| F × hai người cùng mở một trang trong trình soạn thảo | ⬜ cần quyết định | trình soạn thảo chưa nhận chữ người kia gõ cho tới khi mở lại trang; mỗi khối ai lưu sau thì thắng. Làm thật cần nối trình soạn thảo vào kênh thời gian thực (việc lớn) |
+| F × hai người cùng mở một trang trong trình soạn thảo | 🔧 | **mất chữ**: sau lần tự lưu đầu, mốc lưu của người này thành cả trang máy chủ (gồm chữ người kia mà màn hình chưa hiện), nên lần lưu sau xoá đoạn người kia thêm và đổi ngược chữ người kia sửa → nay mốc là đúng những gì người đó thấy; khối người khác vừa xoá mà mình đang sửa thì giữ chữ của mình (`pageSync.test.ts`) |
+| F × thấy chữ của người cùng mở trang | 🔧 | phải mở lại trang mới thấy → nay khi người khác lưu, trình soạn thảo kéo bản mới về lúc rảnh tay, giữ con trỏ (~1 giây; kiểm bằng hai tài khoản trên trình duyệt) |
+| F × AI chèn chữ | 🔧 | chữ AI chèn lên **đầu** trang và không vào lịch sử phiên bản → nay nối cuối trang, vào lịch sử, tới người đang mở (`ket_hop_con_lai.rs`) |
+| F × đồng bộ ngoại tuyến, đường sửa khối cũ (API/MCP) | 🔧 | không vào lịch sử, không tới người đang mở → nay đi qua cùng một hàm "nội dung vừa đổi" |
+| D × 7 duyệt tài liệu | ✅ | trang vào thùng rác thì yêu cầu duyệt ẩn và không duyệt được; khôi phục thì quay lại |
+| A × 7 người duyệt rời không gian | ✅ | yêu cầu ẩn khỏi người đó, người gửi rút được để gửi người khác |
+| D × 9 xuất tệp trang trong thùng rác | 🔧 | vẫn xuất được (cả qua API token) → nay mọi đường kiểm quyền (`authorize`) coi trang trong thùng rác là không có; chỉ khôi phục/xoá hẳn và xem hàng đã xoá của bảng mới chạm tới được |
+| A × 10, D × 10 API token | ✅ | chủ token rời không gian hay trang vào thùng rác thì token không đọc được |
+| E × 1, 2, 6 tạo từ mẫu, hàng bảng dữ liệu | ✅ | trang mới hiện ngay cho thành viên khác, tìm thấy ngay; mẫu không lẫn vào tìm kiếm |
+| B × 8 trang riêng tư đã xuất bản ra web | ✅ theo thiết kế | xuất bản là lựa chọn riêng (như Notion "Share to web"): đổi quyền trong không gian không gỡ liên kết công khai |
+| Cùng sửa từng phím như Google Docs | ⬜ để sau | hiện thấy chữ người kia sau mỗi lần họ lưu (~1 giây). Từng phím cần nối trình soạn thảo vào tài liệu Yjs — để dành, không còn mất chữ |

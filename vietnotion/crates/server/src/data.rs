@@ -220,6 +220,7 @@ async fn dispatch(
     body: Bytes,
 ) -> Result<Json<Value>, ApiError> {
     let user = state.user(&headers).await?;
+    let edited_page = ids.page;
     let pool: &PgPool = state.db.as_ref().ok_or(ApiError::Unavailable)?;
     let mut tx = pool.begin().await?;
     // Cùng ảnh chụp dữ liệu cho quyền và nội dung, kể cả khi quyền đổi đồng thời.
@@ -302,6 +303,10 @@ async fn dispatch(
         }
     };
     tx.commit().await?;
+    // Đường sửa khối cũ (API, MCP) cũng là một lần sửa nội dung: vào lịch sử, tới người đang mở.
+    if let (Operation::Page(PageOperation::EditBlock), Some(page)) = (operation, edited_page) {
+        crate::pages::blocks::content_changed(&state, page, user).await;
+    }
     Ok(Json(data))
 }
 
@@ -325,15 +330,6 @@ impl<'a> AuthorizedPage<'a> {
         minimum: PageRole,
     ) -> Result<Self, ApiError> {
         let role = authorize(db, id, user, minimum).await?;
-        // Trang trong thùng rác chỉ còn đường khôi phục (`/restore`, ở nhóm trang): đọc, sửa,
-        // chia sẻ, xuất đều coi như không có trang, giống cây trang, tìm kiếm và thông báo.
-        let live: bool = sqlx::query_scalar("SELECT deleted_at IS NULL FROM pages WHERE id = $1")
-            .bind(id)
-            .fetch_one(&mut *db)
-            .await?;
-        if !live {
-            return Err(ApiError::NotFound);
-        }
         Ok(Self { db, id, user, role })
     }
 

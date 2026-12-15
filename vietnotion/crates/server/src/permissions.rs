@@ -46,7 +46,29 @@ pub async fn effective_role(
     }
 }
 
+/// Kiểm quyền trên một trang **đang sống**. Trang trong thùng rác coi như không có (NotFound) với
+/// mọi đường đọc, sửa, chia sẻ, xuất, duyệt, AI… — giống cây trang, tìm kiếm và thông báo. Chỉ
+/// khôi phục và xoá vĩnh viễn được chạm tới trang trong thùng rác, qua
+/// [`authorize_including_trash`].
 pub async fn authorize(
+    db: &mut PgConnection,
+    page: i64,
+    user: i64,
+    minimum: PageRole,
+) -> Result<PageRole, ApiError> {
+    let role = authorize_including_trash(db, page, user, minimum).await?;
+    let live: Option<bool> = sqlx::query_scalar("SELECT deleted_at IS NULL FROM pages WHERE id = $1")
+        .bind(page)
+        .fetch_optional(&mut *db)
+        .await?;
+    if live != Some(true) {
+        return Err(ApiError::NotFound);
+    }
+    Ok(role)
+}
+
+/// Như [`authorize`] nhưng nhận cả trang trong thùng rác. Chỉ dành cho khôi phục, xoá vĩnh viễn.
+pub async fn authorize_including_trash(
     db: &mut PgConnection,
     page: i64,
     user: i64,

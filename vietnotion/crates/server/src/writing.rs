@@ -331,8 +331,10 @@ async fn accept_suggestion(
 
     let lines: Vec<String> = preview.lines().map(str::to_string).collect();
     let inserted: Vec<i64> = sqlx::query_scalar(
-        "INSERT INTO page_blocks (page_id, content)
-         SELECT $1, line FROM unnest($2::text[]) WITH ORDINALITY AS t(line, ord) ORDER BY ord
+        // Chữ AI viết nối vào **cuối** trang (trước đây vị trí mặc định 0 đưa nó lên đầu trang).
+        "INSERT INTO page_blocks (page_id, content, position)
+         SELECT $1, line, (SELECT coalesce(max(position), 0) FROM page_blocks WHERE page_id = $1) + ord
+           FROM unnest($2::text[]) WITH ORDINALITY AS t(line, ord) ORDER BY ord
          RETURNING id",
     )
     .bind(page)
@@ -356,6 +358,7 @@ async fn accept_suggestion(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
+    crate::pages::blocks::content_changed(&state, page, request.user).await;
 
     Ok(Json(json!({
         "status": "accepted",
@@ -416,6 +419,7 @@ async fn undo_edit(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
+    crate::pages::blocks::content_changed(&state, page, request.user).await;
 
     Ok(Json(
         json!({"status": "undone", "removed_block_ids": blocks}),

@@ -346,7 +346,7 @@ pub(crate) async fn create(
     let editor = ctx.user;
     let block = insert(&mut ctx, page.id, input).await?;
     ctx.commit().await?;
-    record_version(&state, page.id, editor).await;
+    content_changed(&state, page.id, editor).await;
     Ok(Json(block))
 }
 
@@ -376,7 +376,9 @@ async fn check_diagram_allowed(
     ))
 }
 
-/// Ghi lần sửa này vào lịch sử phiên bản của trang.
+/// Việc phải làm sau **mọi** lần sửa nội dung một trang đang có, dù sửa bằng đường nào (trình soạn
+/// thảo, AI chèn/hoàn tác, đồng bộ ngoại tuyến, API cũ): ghi vào lịch sử phiên bản và làm mới tài
+/// liệu thời gian thực. Tìm kiếm tự theo nhờ dấu `pages.updated_at`.
 ///
 /// Lịch sử vốn chỉ được ghi ở đường WebSocket của bản cùng sửa thời gian thực, nên mọi thay
 /// đổi lưu qua REST — tức là tất cả những gì trình soạn thảo hiện nay làm — rơi ra ngoài lịch
@@ -385,7 +387,7 @@ async fn check_diagram_allowed(
 /// `record_edit` gom các lần sửa gần nhau vào **một đợt**, nên việc tự lưu bắn nhiều yêu cầu
 /// liên tiếp không sinh ra một rừng phiên bản. Lỗi ở đây chỉ được ghi ra log: không ai muốn
 /// mất chữ vừa gõ chỉ vì lịch sử không ghi được.
-async fn record_version(state: &AppState, page: i64, user: i64) {
+pub(crate) async fn content_changed(state: &AppState, page: i64, user: i64) {
     let Ok(pool) = state.pool_for_workers() else {
         return;
     };
@@ -394,7 +396,7 @@ async fn record_version(state: &AppState, page: i64, user: i64) {
         eprintln!("không ghi được đợt sửa của trang {page}: {error:?}");
     }
     // Người đang mở trang qua kênh thời gian thực thấy ngay bản vừa lưu.
-    if let Err(error) = crate::collab::mirror::refresh_document(state, &pool, page).await {
+    if let Err(error) = crate::collab::mirror::refresh_document(state, &pool, page, user).await {
         eprintln!("không làm mới được tài liệu thời gian thực của trang {page}: {error:?}");
     }
 }
@@ -480,7 +482,7 @@ pub(crate) async fn update(
     .fetch_one(ctx.db())
     .await?;
     ctx.commit().await?;
-    record_version(&state, page.id, editor).await;
+    content_changed(&state, page.id, editor).await;
     Ok(Json(render(row)))
 }
 
@@ -510,7 +512,7 @@ pub(crate) async fn remove(
         return Err(ApiError::NotFound);
     }
     ctx.commit().await?;
-    record_version(&state, page.id, editor).await;
+    content_changed(&state, page.id, editor).await;
     Ok(Json(json!({"removed": removed.rows_affected()})))
 }
 
@@ -551,7 +553,7 @@ pub(crate) async fn move_block(
     .await?
     .ok_or(ApiError::NotFound)?;
     ctx.commit().await?;
-    record_version(&state, page.id, editor).await;
+    content_changed(&state, page.id, editor).await;
     Ok(Json(render(row)))
 }
 

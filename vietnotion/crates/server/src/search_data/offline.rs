@@ -154,7 +154,11 @@ async fn sync(
     let mut rejected = Vec::new();
     for change in &input.changes {
         match apply_change(pool, user, change).await? {
-            Outcome::Applied => applied.push(&change.client_change_id),
+            Outcome::Applied => {
+                // Sửa lúc ngoại tuyến cũng là một lần sửa: vào lịch sử, tới người đang mở trang.
+                crate::pages::blocks::content_changed(&state, change.page_id, user).await;
+                applied.push(&change.client_change_id)
+            }
             Outcome::AlreadyApplied => applied.push(&change.client_change_id),
             Outcome::Rejected(reason) => rejected.push(json!({
                 "client_change_id": change.client_change_id,

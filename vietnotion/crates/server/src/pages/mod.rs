@@ -15,12 +15,12 @@ use serde::Deserialize;
 use sqlx::{PgConnection, Postgres, Transaction};
 
 use crate::{
-    permissions::{authorize, PageRole},
+    permissions::PageRole,
     ApiError, AppState,
 };
 
 mod attachments;
-mod blocks;
+pub(crate) mod blocks;
 pub mod canvas;
 pub mod code;
 mod copy;
@@ -157,7 +157,8 @@ impl Ctx {
         trash: Trash,
     ) -> Result<PageRow, ApiError> {
         let user = self.user;
-        let role = authorize(self.db(), page, user, minimum).await?;
+        // Ctx tự xử lý thùng rác theo `trash` (khôi phục, xoá vĩnh viễn cần trang trong thùng rác).
+        let role = crate::permissions::authorize_including_trash(self.db(), page, user, minimum).await?;
         let row: (i64, String, bool, bool) = sqlx::query_as(
             "SELECT workspace_id, title, deleted_at IS NOT NULL, is_template
              FROM pages WHERE id = $1",

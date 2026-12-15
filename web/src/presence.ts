@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { storedToken } from "./api";
 
@@ -34,8 +34,14 @@ export function othersFrom(roster: RosterEntry[], me: number | null): Viewer[] {
   return [...seen.values()];
 }
 
-export function usePresence(page: number): Viewer[] {
+/**
+ * Người đang xem trang, và báo `onRemoteEdit` mỗi khi **người khác** vừa lưu trang này (máy chủ
+ * phát qua cùng kênh) — trình soạn thảo dùng để kéo bản mới về khi người dùng rảnh tay.
+ */
+export function usePresence(page: number, onRemoteEdit?: () => void): Viewer[] {
   const [viewers, setViewers] = useState<Viewer[]>([]);
+  const remoteEdit = useRef(onRemoteEdit);
+  remoteEdit.current = onRemoteEdit;
 
   useEffect(() => {
     const token = storedToken();
@@ -52,7 +58,7 @@ export function usePresence(page: number): Viewer[] {
         `${scheme}://${window.location.host}/api/pages/${page}/collab/ws?token=${encodeURIComponent(token)}`,
       );
       socket.onmessage = (event) => {
-        let message: { type?: string; user_id?: number; users?: RosterEntry[] };
+        let message: { type?: string; user_id?: number; users?: RosterEntry[]; author?: number };
         try {
           message = JSON.parse(String(event.data));
         } catch {
@@ -63,6 +69,8 @@ export function usePresence(page: number): Viewer[] {
           attempts = 0;
         } else if (message.type === "presence" && Array.isArray(message.users)) {
           setViewers(othersFrom(message.users, me));
+        } else if (message.type === "update" && message.author !== me) {
+          remoteEdit.current?.();
         }
       };
       socket.onclose = (event) => {

@@ -154,7 +154,7 @@ pub async fn mirror_text(pool: &PgPool, page: i64, text: &str) -> Result<(), Api
 
 /// Sau khi trình soạn thảo lưu: đưa tài liệu thời gian thực về đúng `page_blocks`. Đang có người
 /// mở thì thay nội dung và phát cho họ; không ai mở thì bỏ bản lưu cũ để lần mở sau dựng lại.
-pub async fn refresh_document(state: &AppState, pool: &PgPool, page: i64) -> Result<(), ApiError> {
+pub async fn refresh_document(state: &AppState, pool: &PgPool, page: i64, author: i64) -> Result<(), ApiError> {
     let texts: Vec<String> =
         sqlx::query_scalar("SELECT content FROM page_blocks WHERE page_id = $1 ORDER BY position, id")
             .bind(page)
@@ -165,7 +165,9 @@ pub async fn refresh_document(state: &AppState, pool: &PgPool, page: i64) -> Res
         Some(document) if document.content() != text => {
             let update = document.replace_content(&text);
             super::doc::persist(pool, page, &document.state()).await?;
-            document.publish(Event::Update { update: Arc::new(update), author: 0, from: u64::MAX });
+            // Người đang mở trang (kể cả trình soạn thảo chỉ nghe) biết có người vừa lưu và là ai:
+            // trình soạn thảo của họ kéo bản mới về khi rảnh tay.
+            document.publish(Event::Update { update: Arc::new(update), author, from: u64::MAX });
         }
         Some(_) => {}
         None => {

@@ -119,3 +119,41 @@ describe("Lưu trang theo danh tính khối", () => {
     expect(calls).toEqual(['tạo 10 "Bảng chi phí"', "sửa 7"]);
   });
 });
+
+describe("Hai người cùng mở một trang", () => {
+  beforeEach(() => {
+    calls.length = 0;
+    nextId = 10;
+    blocks = [
+      { id: 1, type: "paragraph", content: "Mục tiêu", props: {}, parent_block_id: null, position: 0 },
+      { id: 2, type: "paragraph", content: "Ngân sách", props: {}, parent_block_id: null, position: 1 },
+    ];
+  });
+
+  it("lan_luu_cua_binh_khong_xoa_doan_an_vua_them_va_khong_doi_nguoc_chu_an_vua_sua", async () => {
+    // Bình mở trang: mốc là hai khối như trên.
+    const binhBase = [...blocks].map((b) => ({ ...b }));
+    // An thêm một đoạn và sửa "Ngân sách" (lưu thẳng vào máy chủ).
+    blocks.push({ id: 3, type: "paragraph", content: "Đoạn của An", props: {}, parent_block_id: null, position: 2 });
+    blocks.find((b) => b.id === 2)!.content = "Ngân sách 2027";
+
+    // Bình (chưa thấy thay đổi của An) sửa "Mục tiêu" rồi tự lưu, hai lần liền.
+    const known: IdMap = new Map();
+    const draft = [p("Mục tiêu quý một", "1"), p("Ngân sách", "2")];
+    const after = await savePage(1, binhBase, draft, known);
+    await savePage(1, after, draft, known);
+
+    expect(contents()).toEqual(["1:Mục tiêu quý một", "2:Ngân sách 2027", "3:Đoạn của An"]);
+    expect(calls).not.toContain("xoá 3");
+    expect(calls.filter((c) => c === "sửa 2")).toHaveLength(0);
+  });
+
+  it("nguoi_khac_vua_xoa_khoi_minh_dang_sua_thi_giu_chu_cua_minh", async () => {
+    const base = [...blocks].map((b) => ({ ...b }));
+    blocks = blocks.filter((b) => b.id !== 2);
+    const { api } = await import("./api");
+    vi.mocked(api.updateBlock).mockRejectedValueOnce(Object.assign(new Error("Không tìm thấy"), { status: 404 }));
+    await savePage(1, base, [p("Mục tiêu", "1"), p("Ngân sách đã sửa", "2")], new Map());
+    expect(contents().map((c) => c.split(":")[1])).toEqual(["Mục tiêu", "Ngân sách đã sửa"]);
+  });
+});
