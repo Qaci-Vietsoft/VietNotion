@@ -67,4 +67,9 @@ Bảng dưới được điền dần: ✅ đúng (có bài kiểm), 🔧 đã s
 | E × quyền: khôi phục sao lưu | 🔧 | cây dựng lại (có thể chứa trang riêng của người khác) mở cho cả không gian → nay chỉ người khôi phục thấy |
 | C × 2, 3 chuyển vào trang riêng | ✅ | tìm kiếm, Copilot đóng theo |
 | C × 6 hàng của bảng dữ liệu | 🔧 | kéo hàng ra ngoài bảng thì hàng lấy quyền chỗ mới mà vẫn nằm trong bảng → nay chặn; cũng chặn kéo trang thường vào trong bảng |
-| F × lịch sử phiên bản | ⬜ đang sửa | khôi phục chỉ ghi kho thời gian thực, trình soạn thảo đọc `page_blocks` nên không thấy gì đổi; bản chụp chỉ có chữ, mất kiểu khối |
+| F × lịch sử phiên bản | 🔧 | khôi phục chỉ ghi kho thời gian thực nên trình soạn thảo không thấy gì đổi; bản chụp chỉ có chữ → nay mỗi phiên bản giữ bản chụp đầy đủ khối (kiểu, thuộc tính, cha con) và khôi phục dựng lại `page_blocks` (`ket_hop_sua_cung_luc.rs`) |
+| F × hai kho nội dung | 🔧 | sửa qua kênh thời gian thực không tới trình soạn thảo/tìm kiếm, và ngược lại → nay chép hai chiều, giữ kiểu khối (`collab/mirror.rs`) |
+| F × 2, 3 vừa sửa xong tìm kiếm, Copilot | 🔧 | chỉ mục giữ 60 giây nên chữ mới chưa tìm thấy → nay dựng lại ngay khi nội dung đổi (dấu `pages.updated_at`, di trú 0028) |
+| Giao diện × đổi quyền chung | 🔧 | thanh bên không chuyển trang giữa "Không gian chung" và "Riêng tư" → nay đọc lại cây |
+| Giao diện × đang sửa thì trang bị xoá / bị thu quyền | 🔧 | chỉ báo "Lỗi lưu" → nay nói rõ lý do và nhắc chép phần vừa gõ |
+| F × hai người cùng mở một trang trong trình soạn thảo | ⬜ cần quyết định | trình soạn thảo chưa nhận chữ người kia gõ cho tới khi mở lại trang; mỗi khối ai lưu sau thì thắng. Làm thật cần nối trình soạn thảo vào kênh thời gian thực (việc lớn) |

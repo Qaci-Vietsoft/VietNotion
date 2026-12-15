@@ -6,6 +6,7 @@
 
 pub mod comments;
 pub mod doc;
+pub mod mirror;
 pub mod notify;
 pub mod versions;
 pub mod ws;

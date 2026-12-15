@@ -180,16 +180,18 @@ async fn serve(session: Session) {
                                     Ok(true) => {}
                                 }
                                 let state = document.state();
-                                let blocks = document.blocks();
                                 if super::doc::persist(&pool, page, &state).await.is_err() {
+                                    break Some("storage_error");
+                                }
+                                // Chép về `page_blocks` — gốc mà trình soạn thảo, tìm kiếm,
+                                // Copilot đọc — để sửa ở đây hiện ra ở mọi chỗ khác.
+                                if super::mirror::mirror_text(&pool, page, &document.content()).await.is_err() {
                                     break Some("storage_error");
                                 }
                                 // Lịch sử phiên bản không được chặn người đang gõ, nhưng lỗi
                                 // ở đây từng bị bỏ im lặng nên một lần sửa rơi khỏi lịch sử
                                 // mà không ai biết.
-                                if let Err(error) = versions::record_edit(
-                                    &pool, page, user, &blocks, 0, versions::IDLE_SECS,
-                                ).await {
+                                if let Err(error) = versions::record_page_edit(&pool, page, user).await {
                                     eprintln!("không ghi được đợt sửa của trang {page}: {error:?}");
                                 }
                                 document.publish(Event::Update {

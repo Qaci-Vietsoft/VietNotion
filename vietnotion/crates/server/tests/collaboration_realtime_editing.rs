@@ -294,3 +294,44 @@ async fn collaboration_realtime_editing__thay_doi_cua_nguoi_khac_toi_giua_luc_gh
     })
     .await;
 }
+
+/// Hai kho nội dung luôn khớp: sửa qua kênh thời gian thực thì trình soạn thảo (đọc
+/// `page_blocks`) thấy ngay, kiểu khối giữ nguyên; trình soạn thảo lưu thì người mở qua kênh thời
+/// gian thực thấy bản mới.
+#[tokio::test]
+async fn ket_hop__sua_thoi_gian_thuc_va_trinh_soan_thao_thay_cung_mot_noi_dung() {
+    with_database(|db| async move {
+        let fixture = Fixture::new(db.clone()).await;
+        sqlx::query("UPDATE page_blocks SET block_type = 'heading' WHERE page_id = 1 AND content = 'Đoạn một'")
+            .execute(&db)
+            .await
+            .unwrap();
+        let mut writer = fixture.connect(OWNER).await;
+        writer.insert(writer.content().len(), " thêm").await;
+        writer.drain(400).await;
+
+        let (status, body) = fixture.call("GET", "/api/pages/1/content", OWNER, None).await;
+        assert_eq!(status, axum::http::StatusCode::OK, "{body}");
+        let blocks: Vec<(String, String)> = body["blocks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|b| (b["type"].as_str().unwrap().to_string(), b["content"].as_str().unwrap().to_string()))
+            .collect();
+        assert_eq!(
+            blocks,
+            vec![("heading".to_string(), "Đoạn một".to_string()), ("paragraph".to_string(), "Đoạn hai thêm".to_string())],
+            "trình soạn thảo không thấy lần sửa qua kênh thời gian thực"
+        );
+
+        drop(writer);
+        let id = body["blocks"][1]["id"].as_i64().unwrap();
+        let (status, body) = fixture
+            .call("PATCH", &format!("/api/pages/1/content/{id}"), OWNER, Some(serde_json::json!({"content": "Đoạn hai sửa trong trình soạn thảo"})))
+            .await;
+        assert_eq!(status, axum::http::StatusCode::OK, "{body}");
+        let reader = fixture.connect(EDITOR).await;
+        assert_eq!(reader.content(), "Đoạn một\nĐoạn hai sửa trong trình soạn thảo");
+    })
+    .await;
+}

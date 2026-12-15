@@ -55,7 +55,7 @@ export function PageEditor({
   workspace: number;
   /** Hiện ở đường dẫn trên thanh trên cùng. */
   workspaceName?: string;
-  /** Đổi tên xong thì cây trang bên trái phải đọc lại. */
+  /** Đổi tên hay đổi quyền xong thì cây trang bên trái phải đọc lại. */
   onRenamed?: () => void;
   /** Mọi trang trong không gian, để chọn đích khi thêm liên kết. */
   pages: PageRef[];
@@ -177,6 +177,17 @@ export function PageEditor({
     } catch (reason) {
       if (reason instanceof NetworkError) return await keepOnDevice().catch(() => setState("error"));
       setState("error");
+      // Đang sửa mà trang bị người khác bỏ vào thùng rác, hay mình vừa bị thu quyền: nói rõ thay vì
+      // "Lỗi lưu" chung chung, để người dùng biết chép phần vừa gõ ra trước khi rời trang.
+      const status = (reason as { status?: number } | null)?.status;
+      if (status === 404 || status === 403) {
+        setError(
+          status === 404
+            ? "Trang này vừa bị bỏ vào thùng rác hoặc bạn không còn quyền xem. Phần vừa gõ chưa được lưu — hãy chép ra trước khi rời trang."
+            : "Bạn không còn quyền sửa trang này. Phần vừa gõ chưa được lưu — hãy chép ra trước khi rời trang.",
+        );
+        return;
+      }
       setError(reason instanceof Error ? reason.message : "Lưu không xong");
     }
   }, [editor, page]);
@@ -668,7 +679,11 @@ export function PageEditor({
           workspaceName={workspaceName}
           title={draftTitle || title}
           onClose={() => setSharing(false)}
-          onChanged={(message) => setNote(message)}
+          onChanged={(message) => {
+            setNote(message);
+            // Đổi quyền chung có thể chuyển trang giữa "Không gian chung" và "Riêng tư": cây đọc lại.
+            onRenamed?.();
+          }}
         />
       ) : null}
       {history ? (

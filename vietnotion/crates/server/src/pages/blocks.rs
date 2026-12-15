@@ -389,26 +389,13 @@ async fn record_version(state: &AppState, page: i64, user: i64) {
     let Ok(pool) = state.pool_for_workers() else {
         return;
     };
-    let blocks: Result<Vec<String>, _> = sqlx::query_scalar(
-        "SELECT content FROM page_blocks WHERE page_id = $1 ORDER BY position, id",
-    )
-    .bind(page)
-    .fetch_all(&pool)
-    .await;
-    let Ok(blocks) = blocks else {
-        return;
-    };
-    if let Err(error) = crate::collab::versions::record_edit(
-        &pool,
-        page,
-        user,
-        &blocks,
-        0,
-        crate::collab::versions::IDLE_SECS,
-    )
-    .await
-    {
+    // Kèm bản chụp đầy đủ (kiểu khối, thuộc tính, cha con) để khôi phục dựng lại được nguyên trang.
+    if let Err(error) = crate::collab::versions::record_page_edit(&pool, page, user).await {
         eprintln!("không ghi được đợt sửa của trang {page}: {error:?}");
+    }
+    // Người đang mở trang qua kênh thời gian thực thấy ngay bản vừa lưu.
+    if let Err(error) = crate::collab::mirror::refresh_document(state, &pool, page).await {
+        eprintln!("không làm mới được tài liệu thời gian thực của trang {page}: {error:?}");
     }
 }
 
