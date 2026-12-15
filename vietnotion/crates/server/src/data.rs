@@ -243,15 +243,18 @@ async fn dispatch(
         }
         Operation::Members => {
             let workspace = ids.workspace.ok_or(ApiError::NotFound)?;
-            // Chỉ thành viên mới thấy danh sách; người ngoài không gian nhận NotFound.
-            member_role(&mut tx, workspace, user).await?;
+            // Chỉ thành viên mới thấy danh sách; người ngoài không gian nhận NotFound. Khách (người
+            // ngoài được mời xem một trang) chỉ thấy chính mình: không lộ email cả công ty.
+            let role = member_role(&mut tx, workspace, user).await?;
             json!(
                 sqlx::query_scalar::<_, Value>(
                     "SELECT jsonb_build_object('id',u.id,'subject',u.subject,'role',m.role)
                      FROM workspace_members m JOIN users u ON u.id = m.user_id
-                     WHERE m.workspace_id = $1 ORDER BY u.id",
+                     WHERE m.workspace_id = $1 AND ($2 <> 'guest' OR u.id = $3) ORDER BY u.id",
                 )
                 .bind(workspace)
+                .bind(&role)
+                .bind(user)
                 .fetch_all(&mut *tx)
                 .await?
             )
@@ -322,6 +325,15 @@ impl<'a> AuthorizedPage<'a> {
         minimum: PageRole,
     ) -> Result<Self, ApiError> {
         let role = authorize(db, id, user, minimum).await?;
+        // Trang trong thùng rác chỉ còn đường khôi phục (`/restore`, ở nhóm trang): đọc, sửa,
+        // chia sẻ, xuất đều coi như không có trang, giống cây trang, tìm kiếm và thông báo.
+        let live: bool = sqlx::query_scalar("SELECT deleted_at IS NULL FROM pages WHERE id = $1")
+            .bind(id)
+            .fetch_one(&mut *db)
+            .await?;
+        if !live {
+            return Err(ApiError::NotFound);
+        }
         Ok(Self { db, id, user, role })
     }
 
@@ -492,7 +504,8 @@ impl<'a> AuthorizedPage<'a> {
             PageOperation::Backlinks => json!(sqlx::query_scalar::<_, Value>(
                 "SELECT jsonb_build_object('id',p.id,'title',p.title)
                  FROM page_links l JOIN pages p ON p.id=l.source_id
-                 WHERE l.target_id=$1 AND effective_role(p.id,$2) IS NOT NULL ORDER BY p.id",
+                 WHERE l.target_id=$1 AND p.deleted_at IS NULL
+                   AND effective_role(p.id,$2) IS NOT NULL ORDER BY p.id",
             ).bind(page).bind(self.user).fetch_all(db).await?),
         };
         Ok(result)

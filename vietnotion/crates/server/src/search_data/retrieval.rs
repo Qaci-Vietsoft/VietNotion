@@ -12,7 +12,8 @@
 //!
 //! Chỉ mục nằm trong bộ nhớ và được dựng lại khi quá [`INDEX_REFRESH_INTERVAL`], nên nội dung
 //! vừa sửa vào được kết quả trong vòng 60 giây; việc dựng lại chỉ đọc cơ sở dữ liệu nên không
-//! chặn thao tác soạn thảo. Trang trong thùng rác (`page_trash`) không vào chỉ mục.
+//! chặn thao tác soạn thảo. Trang trong thùng rác (`deleted_at`, cùng cột cây trang dùng) và trang
+//! mẫu không vào chỉ mục: mẫu là khuôn để tạo trang, không phải tài liệu để tìm hay để Copilot đọc.
 //!
 //! Khớp ngữ nghĩa, gộp RRF và tín hiệu PageRank thuộc đợt Beta của `vietnamese-search`, không
 //! làm ở đây.
@@ -145,7 +146,7 @@ async fn workspace_documents(
         "SELECT p.id, p.title, {}, {ROW_CELLS_SQL}
                FROM pages p
               WHERE p.workspace_id = $1
-                AND NOT EXISTS (SELECT 1 FROM page_trash t WHERE t.page_id = p.id)",
+                AND p.deleted_at IS NULL AND NOT p.is_template",
         blocks_json_sql("p.id")
     ))
     .bind(workspace)
@@ -181,8 +182,11 @@ pub(crate) async fn visible_pages(
     user: i64,
 ) -> Result<HashSet<PageId>, ApiError> {
     let ids: Vec<i64> = sqlx::query_scalar(
+        // Lọc thùng rác ở đây nữa (không chỉ lúc dựng chỉ mục): chỉ mục giữ trong bộ nhớ tới 60
+        // giây, trang vừa bỏ thùng rác không được chờ tới lần dựng lại mới biến mất.
         "SELECT p.id FROM pages p
-          WHERE p.workspace_id = $1 AND effective_role(p.id, $2) IS NOT NULL",
+          WHERE p.workspace_id = $1 AND p.deleted_at IS NULL AND NOT p.is_template
+            AND effective_role(p.id, $2) IS NOT NULL",
     )
     .bind(workspace)
     .bind(user)

@@ -1,0 +1,64 @@
+# Kế hoạch kiểm tra logic kết hợp (15/12/2026)
+
+Từng chức năng đã chạy đúng khi đứng riêng. Lỗi nằm ở chỗ chúng gặp nhau: một thao tác đổi trạng thái (mời ra khỏi không gian, đổi quyền, bỏ thùng rác…) mà các chức năng khác không theo kịp. Ví dụ đã thấy: bỏ trang vào thùng rác nhưng tìm kiếm và Copilot vẫn đọc được trang đó.
+
+## Cách làm
+
+Lấy **sự kiện đổi trạng thái** làm hàng, **chỗ đọc dữ liệu** làm cột. Mỗi ô là một câu hỏi: "sau sự kiện này, chỗ đó có hiện đúng không?". Mỗi nhóm ô thành một bài kiểm kịch bản chạy trên PostgreSQL thật (`crates/server/tests/ket_hop_*.rs`), gọi đúng API như giao diện gọi. Bài kiểm đỏ thì sửa máy chủ, bài kiểm ở lại để giữ.
+
+### Sự kiện (hàng)
+
+| | Sự kiện |
+|---|---|
+| A | Vào / rời không gian: chấp nhận lời mời, bị mời ra, khách thành thành viên |
+| B | Đổi quyền trang: quyền chung, cấp/gỡ riêng, tách khỏi trang cha, trang riêng tư |
+| C | Chuyển trang trong cây |
+| D | Bỏ thùng rác, khôi phục, xoá hẳn |
+| E | Tạo từ mẫu, sao chép, nhập (Notion, Markdown), khôi phục sao lưu |
+| F | Sửa cùng lúc: tự lưu, cùng sửa thời gian thực, ngoại tuyến, khôi phục phiên bản, AI chèn |
+
+### Chỗ đọc dữ liệu (cột)
+
+1. Cây trang, trang chủ, liên kết `#/p/<id>`
+2. Tìm kiếm
+3. Copilot / Hỏi VietNotion
+4. Liên kết giữa trang, "trang trỏ tới đây", gõ @ chọn trang
+5. Nhận xét, @người, thông báo
+6. Bảng dữ liệu: hàng, quan hệ, tổng hợp, tự động hoá
+7. Duyệt tài liệu
+8. Xuất bản ra web
+9. Xuất tệp, sao lưu
+10. API token, MCP, webhook
+11. Danh sách thành viên, nhật ký kiểm toán
+
+## Thứ tự làm
+
+**Đợt 1 — lộ dữ liệu (làm trước).** D×(1–9) và A/B×(2–6, 11). Đây là chỗ một người thấy thứ không được thấy.
+- Lỗi đã thấy khi rà: trang trong thùng rác vẫn vào tìm kiếm và Copilot (bảng `page_trash` không ai ghi); "trang trỏ tới đây" vẫn liệt kê trang trong thùng rác; khách xem được cả danh sách email thành viên không gian.
+
+**Đợt 2 — đúng chỗ, đúng người.** C×(1, 4, 6, 7), E×(1, 2, 6, 8): trang chuyển chỗ, tạo từ mẫu, sao chép, nhập thì quyền, liên kết, bảng, xuất bản đi theo đúng.
+
+**Đợt 3 — sửa cùng lúc.** F: các đường ghi nội dung không đè mất chữ của nhau.
+
+**Đợt 4 — giao diện theo kịp.** Sau mỗi sự kiện, màn hình tự cập nhật (cây trang, nút theo quyền, thông báo), kiểm bằng trình duyệt với hai tài khoản.
+
+## Kết quả
+
+Bảng dưới được điền dần: ✅ đúng (có bài kiểm), 🔧 đã sửa (có bài kiểm), ⬜ chưa kiểm.
+
+| Ô | Kết quả | Ghi chú |
+|---|---|---|
+| D × 1 cây trang | ✅ | `ket_hop_thung_rac.rs` |
+| D × 1 liên kết `#/p/` mở thẳng trang trong thùng rác | 🔧 | trả 200 → nay 404 (mọi thao tác ở `data.rs` từ chối trang trong thùng rác) |
+| D × 2 tìm kiếm | 🔧 | chỉ mục lọc theo bảng `page_trash` không ai ghi → nay lọc `deleted_at`, lọc cả lúc trả kết quả (chỉ mục giữ 60 giây); bài kiểm cũ giả lập sai đã sửa |
+| D × 3 Copilot | 🔧 | cùng nguyên nhân với tìm kiếm |
+| D × 4 "trang trỏ tới đây" | 🔧 | còn liệt kê trang trong thùng rác |
+| D × 4 "trang này trỏ tới" | ✅ | cố ý giữ, đánh dấu không mở được |
+| D × 5 thông báo | 🔧 | còn trỏ vào trang trong thùng rác; nay ẩn, khôi phục thì hiện lại |
+| D × 6 hàng của bảng dữ liệu | ✅ | bảng vào thùng rác thì hàng biến khỏi tìm kiếm, Copilot |
+| D × 8 xuất bản ra web | ✅ | |
+| (mới) trang mẫu trong tìm kiếm, Copilot | 🔧 | mẫu là khuôn, không phải tài liệu: nay không vào chỉ mục |
+| A × 1–5, 11 bị mời ra khỏi không gian | ✅ | `ket_hop_thanh_vien.rs` |
+| B × 1–5 trang thành riêng tư | ✅ | |
+| A × 11 khách xem danh sách thành viên | 🔧 | khách thấy email cả công ty → nay chỉ thấy chính mình |
+| A × 2, 3 khách tìm kiếm, Copilot | ✅ | chỉ ra đúng trang được mời |
