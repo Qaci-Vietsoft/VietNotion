@@ -3,7 +3,7 @@ import type { DefaultReactSuggestionItem } from "@blocknote/react";
 
 import { diagramEngines } from "./diagramRuntime";
 import type { VietNotionEditor, VietNotionPartialBlock } from "./schema";
-import { matchesQuery } from "./vietnamese";
+import { foldForMatch } from "./vietnamese";
 
 /**
  * Danh sách lệnh gạch chéo.
@@ -15,8 +15,14 @@ import { matchesQuery } from "./vietnamese";
  * chèn vẫn là hành vi của thư viện.
  */
 
-/** Một lệnh trong danh sách, kèm khóa ổn định để bài kiểm và `data-command` dùng. */
-export type SlashCommand = DefaultReactSuggestionItem & { id: string };
+/**
+ * Một lệnh trong danh sách, kèm khóa ổn định để bài kiểm và `data-command` dùng.
+ *
+ * Nhãn hiện ra luôn là tiếng Việt (`title`), nhưng tìm được bằng ba đường: chữ tiếng Việt (có dấu
+ * hay không dấu, qua `aliases`), tên tiếng Anh quen từ Notion (`en`: "heading 1", "to-do list",
+ * "divider"…), và cú pháp tắt (`h1`, `ul`, `---`, `[]`).
+ */
+export type SlashCommand = DefaultReactSuggestionItem & { id: string; en?: string[] };
 
 function icon(glyph: string) {
   return (
@@ -40,7 +46,8 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
       id: "paragraph",
       title: "Văn bản",
       subtext: "Đoạn văn thường",
-      aliases: ["doan", "paragraph", "text", "van ban"],
+      en: ["text", "paragraph", "plain text", "body"],
+      aliases: ["doan van", "van ban", "chu thuong"],
       group: "Văn bản",
       icon: icon("¶"),
       onItemClick: insert({ type: "paragraph" }),
@@ -49,7 +56,8 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
       id: "heading-1",
       title: "Tiêu đề 1",
       subtext: "Tiêu đề cấp một",
-      aliases: ["h1", "heading", "tieu de"],
+      en: ["heading 1", "h1", "title", "large heading", "#"],
+      aliases: ["tieu de 1", "tieu de lon", "de muc"],
       group: "Văn bản",
       icon: icon("H1"),
       onItemClick: insert({ type: "heading", props: { level: 1 } }),
@@ -58,7 +66,8 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
       id: "heading-2",
       title: "Tiêu đề 2",
       subtext: "Tiêu đề cấp hai",
-      aliases: ["h2", "heading", "tieu de"],
+      en: ["heading 2", "h2", "subtitle", "medium heading", "##"],
+      aliases: ["tieu de 2", "tieu de vua"],
       group: "Văn bản",
       icon: icon("H2"),
       onItemClick: insert({ type: "heading", props: { level: 2 } }),
@@ -67,7 +76,8 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
       id: "heading-3",
       title: "Tiêu đề 3",
       subtext: "Tiêu đề cấp ba",
-      aliases: ["h3", "heading", "tieu de"],
+      en: ["heading 3", "h3", "small heading", "###"],
+      aliases: ["tieu de 3", "tieu de nho"],
       group: "Văn bản",
       icon: icon("H3"),
       onItemClick: insert({ type: "heading", props: { level: 3 } }),
@@ -76,7 +86,8 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
       id: "bullet-list",
       title: "Danh sách gạch đầu dòng",
       subtext: "Danh sách không thứ tự",
-      aliases: ["bullet", "ul", "danh sach"],
+      en: ["bulleted list", "bullet list", "bullet", "unordered list", "ul", "list", "-"],
+      aliases: ["danh sach", "gach dau dong", "dau cham"],
       group: "Danh sách",
       icon: icon("•"),
       onItemClick: insert({ type: "bulletListItem" }),
@@ -85,7 +96,8 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
       id: "ordered-list",
       title: "Danh sách có số",
       subtext: "Danh sách đánh số",
-      aliases: ["ordered", "ol", "so", "danh sach"],
+      en: ["numbered list", "ordered list", "number list", "ol", "list", "1."],
+      aliases: ["danh sach so", "danh so", "so thu tu"],
       group: "Danh sách",
       icon: icon("1."),
       onItemClick: insert({ type: "numberedListItem" }),
@@ -94,7 +106,8 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
       id: "task-list",
       title: "Việc cần làm",
       subtext: "Danh sách có ô đánh dấu",
-      aliases: ["todo", "task", "checkbox", "viec"],
+      en: ["to-do list", "todo", "to do", "task list", "task", "checklist", "checkbox", "[]"],
+      aliases: ["viec can lam", "cong viec", "danh dau", "o danh dau"],
       group: "Danh sách",
       icon: icon("☑"),
       onItemClick: insert({ type: "checkListItem" }),
@@ -103,7 +116,8 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
       id: "toggle",
       title: "Khối gấp mở",
       subtext: "Khối thu gọn được, chứa khối con",
-      aliases: ["toggle", "gap mo", "details"],
+      en: ["toggle list", "toggle", "collapse", "collapsible", "details", "accordion", ">"],
+      aliases: ["khoi gap mo", "gap mo", "thu gon", "an hien"],
       group: "Danh sách",
       icon: icon("▸"),
       onItemClick: insert({ type: "toggleListItem" }),
@@ -112,7 +126,8 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
       id: "blockquote",
       title: "Trích dẫn",
       subtext: "Khối trích dẫn",
-      aliases: ["quote", "trich"],
+      en: ["quote", "blockquote", "citation", "\""],
+      aliases: ["trich dan", "loi trich"],
       group: "Khối",
       icon: icon("❝"),
       onItemClick: insert({ type: "quote" }),
@@ -121,7 +136,8 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
       id: "code-block",
       title: "Khối mã",
       subtext: "Mã nguồn giữ nguyên định dạng",
-      aliases: ["code", "ma nguon"],
+      en: ["code", "code block", "snippet", "```"],
+      aliases: ["khoi ma", "ma nguon", "doan ma"],
       group: "Khối",
       icon: icon("‹›"),
       onItemClick: insert({ type: "codeBlock" }),
@@ -130,7 +146,8 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
       id: "math-block",
       title: "Công thức",
       subtext: "Công thức LaTeX",
-      aliases: ["math", "latex", "cong thuc"],
+      en: ["math", "equation", "block equation", "formula", "latex", "tex"],
+      aliases: ["cong thuc", "phuong trinh", "toan"],
       group: "Khối",
       icon: icon("ƒ"),
       onItemClick: insert({ type: "math" }),
@@ -139,7 +156,8 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
       id: "callout",
       title: "Khối nhấn mạnh",
       subtext: "Khối thông tin có nền màu",
-      aliases: ["callout", "nhan manh", "luu y"],
+      en: ["callout", "note", "info", "tip", "warning", "alert"],
+      aliases: ["khoi nhan manh", "nhan manh", "luu y", "ghi chu", "canh bao"],
       group: "Khối",
       icon: icon("ℹ"),
       onItemClick: insert({ type: "callout", props: { level: "note" } }),
@@ -150,7 +168,8 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
             id: "diagram-mermaid",
             title: "Sơ đồ Mermaid",
             subtext: "Sơ đồ viết bằng chữ, dựng ngay trên máy bạn",
-            aliases: ["mermaid", "so do", "diagram", "flowchart", "bieu do"],
+            en: ["mermaid", "diagram", "flowchart", "flow chart", "sequence diagram", "chart"],
+            aliases: ["so do", "bieu do", "luu do"],
             group: "Khối",
             icon: icon("◇"),
             onItemClick: insert({ type: "diagram", props: { engine: "mermaid" } }),
@@ -164,7 +183,8 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
             id: "diagram-plantuml",
             title: "Sơ đồ PlantUML",
             subtext: "Sơ đồ UML, dựng ở máy chủ",
-            aliases: ["plantuml", "uml", "so do", "diagram"],
+            en: ["plantuml", "uml", "diagram", "class diagram"],
+            aliases: ["so do", "so do uml"],
             group: "Khối",
             icon: icon("◆"),
             onItemClick: insert({ type: "diagram", props: { engine: "plantuml" } }),
@@ -175,7 +195,8 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
       id: "handwriting",
       title: "Khung viết tay",
       subtext: "Viết tay bằng bút cảm ứng, lưu theo nét",
-      aliases: ["handwriting", "viet tay", "but", "ink", "ve"],
+      en: ["handwriting", "ink", "pen", "stylus", "sketch"],
+      aliases: ["khung viet tay", "viet tay", "but", "net but"],
       group: "Khối",
       icon: icon("✒"),
       onItemClick: insert({ type: "handwriting" }),
@@ -184,7 +205,8 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
       id: "canvas",
       title: "Bảng vẽ tự do",
       subtext: "Trang riêng toàn màn hình, không gian vẽ vô tận: bút, hình, mũi tên, chữ",
-      aliases: ["canvas", "bang ve", "ve", "excalidraw", "whiteboard", "so do", "viet tay"],
+      en: ["canvas", "whiteboard", "board", "draw", "drawing", "excalidraw"],
+      aliases: ["bang ve tu do", "bang ve", "ve", "ve tu do", "so do"],
       group: "Khối",
       icon: icon("✎"),
       onItemClick: insert({ type: "canvas" }),
@@ -193,7 +215,8 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
       id: "embed",
       title: "Nhúng",
       subtext: "YouTube, Figma, Google Docs hay một trang web; chỉ tải khi bấm",
-      aliases: ["embed", "nhung", "youtube", "figma", "video", "link"],
+      en: ["embed", "youtube", "video", "figma", "google docs", "iframe", "website", "link"],
+      aliases: ["nhung", "chen trang web"],
       group: "Chèn",
       icon: icon("▶"),
       onItemClick: insert({ type: "embed" }),
@@ -202,7 +225,8 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
       id: "table",
       title: "Bảng",
       subtext: "Bảng có hàng tiêu đề",
-      aliases: ["table", "bang"],
+      en: ["table", "simple table", "grid", "spreadsheet"],
+      aliases: ["bang", "bang bieu", "ke bang"],
       group: "Chèn",
       icon: icon("▦"),
       onItemClick: insert({
@@ -222,7 +246,8 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
       id: "image",
       title: "Hình ảnh",
       subtext: "Chèn ảnh từ kho tệp",
-      aliases: ["image", "anh", "hinh"],
+      en: ["image", "picture", "photo", "img", "upload image"],
+      aliases: ["hinh anh", "anh", "hinh", "tai anh"],
       group: "Chèn",
       icon: icon("▣"),
       onItemClick: insert({ type: "image" }),
@@ -231,7 +256,8 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
       id: "divider",
       title: "Đường kẻ ngang",
       subtext: "Ngăn cách hai phần",
-      aliases: ["divider", "hr", "duong ke"],
+      en: ["divider", "separator", "horizontal rule", "hr", "line", "---"],
+      aliases: ["duong ke ngang", "duong ke", "ke ngang", "phan cach"],
       group: "Chèn",
       icon: icon("—"),
       onItemClick: insert({ type: "divider" }),
@@ -240,14 +266,70 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
 }
 
 /**
- * Lọc danh sách lệnh theo chữ người dùng gõ sau dấu gạch chéo.
+ * Lọc và xếp hạng danh sách lệnh theo chữ người dùng gõ sau dấu gạch chéo.
  *
- * Dùng [`matchesQuery`] chứ **không** dùng `filterSuggestionItems` của BlockNote: bộ lọc của
- * thư viện so khớp nguyên chữ, còn đặc tả đòi gõ không dấu cũng ra lệnh có dấu ("tieu" →
- * "Tiêu đề 1"). Trả về mảng rỗng khi không lệnh nào khớp — danh sách tự đóng khi không có mục.
+ * Không dùng `filterSuggestionItems` của BlockNote: nó so khớp nguyên chữ và giữ nguyên thứ tự,
+ * nên gõ không dấu hay gõ tên tiếng Anh nhiều chữ ("heading 1") đều trượt, và Enter có thể chọn
+ * nhầm mục đứng trước. Ở đây mỗi lệnh được chấm điểm, mục khớp nhất lên đầu để Enter chọn đúng:
+ *
+ * 1. trùng hẳn một tên (`h1`, "bảng", "divider");
+ * 2. tên bắt đầu bằng chữ đã gõ ("tieu" → "Tiêu đề 1"), tên ngắn hơn đứng trước;
+ * 3. bỏ dấu cách và gạch nối vẫn khớp ("todo" ↔ "to-do list");
+ * 4. mọi từ đã gõ là đầu của một từ trong tên, không kể thứ tự ("list bullet");
+ * 5. gõ sót chữ (từ 3 ký tự): các chữ đã gõ xuất hiện theo đúng thứ tự ("tbl" → "table",
+ *    "bulet" → "bullet").
+ *
+ * Bằng điểm thì giữ thứ tự gốc. Chưa gõ gì thì trả nguyên danh sách theo nhóm; đã gõ thì trả
+ * danh sách phẳng theo điểm (đầu mục nhóm không còn nghĩa khi thứ tự đã đổi). Không lệnh nào
+ * khớp thì trả mảng rỗng — danh sách tự đóng.
  */
 export function filterCommands(query: string, commands: SlashCommand[]): SlashCommand[] {
-  return commands.filter((command) =>
-    matchesQuery(query, command.title, command.aliases ?? []),
-  );
+  const needle = foldForMatch(query);
+  if (needle === "") return commands;
+  return commands
+    .map((command, order) => ({ command, order, score: scoreCommand(needle, command) }))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score || a.order - b.order)
+    .map(({ command }) => ({ ...command, group: undefined }));
+}
+
+/** Điểm khớp của một lệnh với truy vấn đã chuẩn hoá; 0 là không khớp. */
+export function scoreCommand(needle: string, command: SlashCommand): number {
+  const names = [command.title, ...(command.en ?? []), ...(command.aliases ?? [])];
+  let best = 0;
+  names.forEach((name, index) => {
+    // Nhãn tiếng Việt hiện ra được ưu tiên nhẹ khi điểm ngang nhau.
+    const bonus = index === 0 ? 2 : 0;
+    const score = scoreName(needle, foldForMatch(name));
+    if (score > 0) best = Math.max(best, score + bonus);
+  });
+  return best;
+}
+
+const compact = (text: string) => text.replace(/[\s-]+/g, "");
+
+function scoreName(needle: string, name: string): number {
+  if (name === needle) return 1000;
+  if (name.startsWith(needle)) return 800 - Math.min(name.length - needle.length, 100);
+  const [n, h] = [compact(needle), compact(name)];
+  if (n && h === n) return 750;
+  if (n && h.startsWith(n)) return 700 - Math.min(h.length - n.length, 100);
+  const words = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const tokens = needle.split(" ").filter(Boolean);
+  if (tokens.length > 0 && tokens.every((token) => words.some((word) => word.startsWith(token)))) {
+    return 500;
+  }
+  if (n.length >= 3 && h[0] === n[0]) {
+    let at = 0;
+    let gaps = 0;
+    for (const char of n) {
+      const found = h.indexOf(char, at);
+      if (found < 0) return 0;
+      gaps += found - at;
+      at = found + 1;
+    }
+    // Chữ sót quá nhiều thì không còn là gõ sót mà là trùng ngẫu nhiên.
+    if (gaps <= Math.max(2, n.length)) return 200 - gaps;
+  }
+  return 0;
 }
