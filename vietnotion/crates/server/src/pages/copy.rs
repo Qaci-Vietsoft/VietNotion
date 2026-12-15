@@ -120,6 +120,28 @@ pub(crate) async fn copy_tree(
         .bind(user)
         .fetch_one(ctx.db())
         .await?;
+        // Bản sao không được rộng quyền hơn bản gốc. Trang gốc của lần chép nằm ở cấp ngoài cùng
+        // thì nhận đúng quyền chung đang áp dụng cho bản gốc (trang riêng tư chép ra vẫn riêng
+        // tư, thay vì nhận mặc định "mở cho cả không gian"); các trang khác giữ quyền chung riêng
+        // của bản gốc (thường là không có — thừa hưởng từ cha mới).
+        let general: Option<String> = if *id == source && new_parent.is_none() {
+            let found: Option<(String, i64, String)> =
+                sqlx::query_as(crate::permissions::GENERAL_ACCESS_SQL)
+                    .bind(*id)
+                    .fetch_optional(ctx.db())
+                    .await?;
+            found.map(|(role, _, _)| role)
+        } else {
+            sqlx::query_scalar("SELECT member_role::text FROM pages WHERE id = $1")
+                .bind(*id)
+                .fetch_one(ctx.db())
+                .await?
+        };
+        sqlx::query("UPDATE pages SET member_role = $2::text::page_role WHERE id = $1")
+            .bind(copy)
+            .bind(general)
+            .execute(ctx.db())
+            .await?;
         pages.insert(*id, copy);
         copy_blocks(ctx, *id, copy, substitutions).await?;
     }

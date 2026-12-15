@@ -249,6 +249,12 @@ async fn rebuild(db: &mut PgConnection, workspace: i64, user: i64, label: &str, 
     .bind(user)
     .fetch_one(&mut *db)
     .await?;
+    // Bản sao lưu có thể chứa trang riêng của người khác lúc sao lưu: cây dựng lại chỉ người
+    // khôi phục thấy (trang riêng tư), cho tới khi họ xem rồi tự chia sẻ.
+    sqlx::query("UPDATE pages SET member_role = NULL WHERE id = $1")
+        .bind(root)
+        .execute(&mut *db)
+        .await?;
 
     // 1. Trang: cha trước con. Trang cấp ngoài cùng (hoặc có cha không còn trong bản sao lưu) nằm dưới trang gốc mới.
     let known: HashSet<i64> = pages.iter().filter_map(|p| p["id"].as_i64()).collect();

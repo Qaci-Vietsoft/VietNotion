@@ -62,3 +62,9 @@ Bảng dưới được điền dần: ✅ đúng (có bài kiểm), 🔧 đã s
 | B × 1–5 trang thành riêng tư | ✅ | |
 | A × 11 khách xem danh sách thành viên | 🔧 | khách thấy email cả công ty → nay chỉ thấy chính mình |
 | A × 2, 3 khách tìm kiếm, Copilot | ✅ | chỉ ra đúng trang được mời |
+| E × quyền: sao chép trang riêng tư | 🔧 | bản sao ra cấp ngoài cùng tự mở cho cả không gian → nay mang đúng quyền chung của bản gốc (`ket_hop_sao_chep.rs`) |
+| E × 8 bản sao và liên kết công khai | ✅ | bản sao không tự công khai |
+| E × quyền: khôi phục sao lưu | 🔧 | cây dựng lại (có thể chứa trang riêng của người khác) mở cho cả không gian → nay chỉ người khôi phục thấy |
+| C × 2, 3 chuyển vào trang riêng | ✅ | tìm kiếm, Copilot đóng theo |
+| C × 6 hàng của bảng dữ liệu | 🔧 | kéo hàng ra ngoài bảng thì hàng lấy quyền chỗ mới mà vẫn nằm trong bảng → nay chặn; cũng chặn kéo trang thường vào trong bảng |
+| F × lịch sử phiên bản | ⬜ đang sửa | khôi phục chỉ ghi kho thời gian thực, trình soạn thảo đọc `page_blocks` nên không thấy gì đổi; bản chụp chỉ có chữ, mất kiểu khối |

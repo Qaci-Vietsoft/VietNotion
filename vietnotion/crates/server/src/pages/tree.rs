@@ -178,6 +178,27 @@ pub(crate) async fn move_page(
             ));
         }
     }
+    // Hàng của bảng dữ liệu là một trang nhưng thuộc về bảng: chuyển ra ngoài thì hàng vẫn nằm
+    // trong bảng mà quyền lại theo chỗ mới (bảng hạn chế mà hàng lộ ra). Trang thường cũng không
+    // chui vào trong bảng được — ở đó chỉ có hàng.
+    let (is_row, into_table): (bool, bool) = sqlx::query_as(
+        "SELECT EXISTS (SELECT 1 FROM db_rows WHERE page_id = $1),
+                EXISTS (SELECT 1 FROM db_tables WHERE page_id = $2)",
+    )
+    .bind(page.id)
+    .bind(input.parent)
+    .fetch_one(ctx.db())
+    .await?;
+    if is_row {
+        return Err(ApiError::Rejected(
+            "Đây là một hàng của bảng dữ liệu: sắp xếp hay xoá hàng ngay trong bảng.".into(),
+        ));
+    }
+    if into_table {
+        return Err(ApiError::Rejected(
+            "Không chuyển trang vào trong bảng dữ liệu; thêm một hàng mới trong bảng.".into(),
+        ));
+    }
     crate::permissions::keep_access_on_move(ctx.db(), page.id, input.parent.is_none()).await?;
     sqlx::query("UPDATE pages SET parent_id = $2, updated_at = now() WHERE id = $1")
         .bind(page.id)
