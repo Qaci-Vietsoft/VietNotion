@@ -1,0 +1,24 @@
+# Chính sách riêng tư của VietNotion
+
+Bản này áp dụng cho bản VietNotion chạy tại https://vietnotion-qaci.pages.dev và ứng dụng máy tính mở cùng bản đó.
+
+## Dữ liệu chúng tôi lưu
+
+- **Tài khoản:** đăng nhập bằng Google hoặc email qua Firebase Authentication. Chúng tôi giữ định danh đăng nhập (thường là email), tên hiển thị và ảnh đại diện do nhà cung cấp đăng nhập trả về.
+- **Nội dung:** trang, bảng dữ liệu, bình luận, tệp đính kèm, lịch sử phiên bản và quyền chia sẻ bạn tạo ra. Nội dung nằm trong cơ sở dữ liệu PostgreSQL (Neon, khu vực Singapore), máy chủ ứng dụng chạy trên Microsoft Azure (khu vực Malaysia West).
+- **Nhật ký:** nhật ký hoạt động của không gian (ai làm gì, lúc nào) cho quản trị viên không gian xem. Nhật ký không chứa nội dung trang.
+
+## Trợ lý AI
+
+Khi bạn dùng trợ lý AI (Hỏi VietNotion, viết, tóm tắt, dịch), văn bản bạn chọn và phần trích từ các trang bạn có quyền xem được **che thông tin định danh** (tên người, số căn cước, số điện thoại, mã số thuế, email…) trước khi gửi cho mô hình ngôn ngữ, và khôi phục ở kết quả. Mô hình do nhóm cấu hình: có thể là mô hình tự lưu trữ trên hạ tầng của nhóm, hoặc dịch vụ Gemini của Google. Hội thoại với trợ lý không được lưu trong VietNotion.
+
+## Chúng tôi không làm
+
+- Không bán dữ liệu, không hiển thị quảng cáo, không dùng nội dung của bạn để huấn luyện mô hình của chúng tôi.
+- Không chia sẻ nội dung với người khác trừ khi bạn chia sẻ trang đó hoặc xuất bản ra web.
+
+## Quyền của bạn
+
+Bạn xuất toàn bộ phần mình xem được ra tệp Markdown bằng chức năng **Xuất toàn bộ**. Yêu cầu khác về dữ liệu của bạn, gửi tới nhóm phát triển qua https://github.com/Qaci-Vietsoft/VietNotion/issues.
+
+*Cập nhật lần cuối: 15/12/2026.*
