@@ -1,0 +1,49 @@
+id = "vietnotion"
+name = "VietNotion"
+version = "1.0.0"
+license = "MIT"
+privacy_policy = "https://github.com/Qaci-Vietsoft/VietNotion/blob/main/PRIVACY.md"
+summary = "Không gian làm việc tri thức tiếng Việt: ghi chú, cơ sở dữ liệu và hỏi đáp tài liệu"
+description = """
+VietNotion là không gian làm việc tri thức viết cho người Việt: trang và khối nội dung, bảng dữ liệu,
+thư viện mẫu, tìm kiếm không dấu, chia sẻ và phân quyền theo trang, cộng tác thời gian thực.
+Trợ lý AI trả lời trên chính tài liệu của bạn, có dẫn nguồn, và che thông tin định danh
+(tên, số căn cước, số điện thoại, mã số thuế) trước khi gửi cho mô hình ngôn ngữ.
+Ứng dụng máy tính mở bản VietNotion trên mạng trong một cửa sổ riêng, đăng nhập bằng Google hoặc email.
+"""
+category = "productivity"
+source = "https://github.com/Qaci-Vietsoft/VietNotion"
+terminal = false
+website = "https://vietnotion-qaci.pages.dev"
+features = [
+  "Trang theo khối: tiêu đề, danh sách, bảng, công thức, khối mã, sơ đồ",
+  "Bảng dữ liệu với nhiều kiểu xem, lọc, sắp xếp, nhóm",
+  "Tìm kiếm tiếng Việt khớp cả khi gõ không dấu",
+  "Chia sẻ và phân quyền theo trang, lời mời, thùng rác, lịch sử phiên bản",
+  "Hỏi VietNotion: trả lời trên tài liệu của bạn, có dẫn nguồn",
+  "Che thông tin định danh trước khi gửi cho mô hình ngôn ngữ",
+  "Thư viện mẫu và nhập mẫu từ Notion bằng liên kết",
+  "Xuất toàn bộ nội dung ra Markdown",
+]
+release_notes = "Bản phát hành 1.0: ghi chú và bảng dữ liệu, chia sẻ và phân quyền, tìm kiếm không dấu, thư viện mẫu, trợ lý AI có che định danh, ứng dụng máy tính cho Windows và macOS."
+
+[[platforms]]
+os = "windows"
+arch = "x64"
+entry = "vietnotion-desktop.exe"
+
+[[platforms]]
+os = "macos"
+arch = "arm64"
+entry = "VietNotion.app/Contents/MacOS/vietnotion-desktop"
+
+[[platforms]]
+os = "macos"
+arch = "x64"
+entry = "VietNotion.app/Contents/MacOS/vietnotion-desktop"
+
+[permissions]
+network = true
+camera = false
+microphone = false
+user_folders = ["documents", "downloads"]
