@@ -417,3 +417,108 @@ async fn them_thanh_vien_bang_ten_go_o_man_dang_nhap() {
     })
     .await;
 }
+
+/// Quyền chung (như "General access" của Notion): bật "mọi người trong không gian" thì thành viên
+/// chưa được cấp riêng mở được trang và trang con thừa hưởng; tắt thì mất ngay. Vai trò chung
+/// "Chỉ xem" không cho sửa.
+#[tokio::test]
+async fn quyen_chung_cho_moi_thanh_vien_khong_gian() {
+    support::with_database(|db| async move {
+        let f = Fixture::new(db).await;
+        let (status, _) = f.call("GET", "/api/pages/1", &f.member, Value::Null).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "trang mới là riêng tư");
+
+        f.ok("PUT", "/api/pages/1/general-access", &f.owner, json!({"role": "viewer"})).await;
+        f.ok("GET", "/api/pages/1", &f.member, Value::Null).await;
+        f.ok("GET", "/api/pages/2", &f.member, Value::Null).await;
+        let (status, _) = f
+            .call("PUT", "/api/pages/1/general-access", &f.member, json!({"role": "editor"}))
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "chỉ chủ trang đổi được quyền chung");
+
+        let seen = f.ok("GET", "/api/pages/2/permissions", &f.owner, Value::Null).await;
+        assert_eq!(seen["general"]["role"], json!("viewer"));
+        assert_eq!(seen["general"]["inherited"], json!(true));
+        assert_eq!(seen["general"]["from_title"], json!("Trang chung"));
+        assert_eq!(seen["parent"]["title"], json!("Trang chung"));
+        assert_eq!(seen["member_count"], json!(3));
+        // Thành viên chỉ có quyền nhờ quyền chung thì không liệt kê riêng.
+        let ids: Vec<i64> = seen["people"].as_array().unwrap().iter().map(|p| p["id"].as_i64().unwrap()).collect();
+        assert_eq!(ids, vec![1], "{seen}");
+
+        f.ok("PUT", "/api/pages/1/general-access", &f.owner, json!({"role": null})).await;
+        let (status, _) = f.call("GET", "/api/pages/2", &f.member, Value::Null).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    })
+    .await;
+}
+
+/// Khách (vào không gian chỉ nhờ lời mời xem một trang) không bao giờ nhận quyền chung: bật "mọi
+/// người trong không gian" không được lộ trang cho người ngoài.
+#[tokio::test]
+async fn khach_khong_nhan_quyen_chung() {
+    support::with_database(|db| async move {
+        let f = Fixture::new(db.clone()).await;
+        sqlx::raw_sql(
+            "INSERT INTO pages(workspace_id,parent_id,title,inherit_permissions,created_by)
+                 VALUES (1,NULL,'Trang được mời',true,1);",
+        )
+        .execute(&db)
+        .await
+        .unwrap();
+        let invited = f
+            .ok("POST", "/api/pages/3/invitations", &f.owner, json!({"subject": "khách", "role": "viewer"}))
+            .await;
+        assert_eq!(invited["status"], json!("invited"), "{invited}");
+        let id = invited["invitation"]["id"].as_i64().unwrap();
+        f.ok("POST", &format!("/api/invitations/{id}/accept"), &f.outsider, Value::Null).await;
+        let role: String = sqlx::query_scalar("SELECT role FROM workspace_members WHERE user_id = 4")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        assert_eq!(role, "guest");
+
+        f.ok("GET", "/api/pages/3", &f.outsider, Value::Null).await;
+        f.ok("PUT", "/api/pages/1/general-access", &f.owner, json!({"role": "editor"})).await;
+        f.ok("GET", "/api/pages/1", &f.member, Value::Null).await;
+        for page in [1, 2] {
+            let (status, _) = f.call("GET", &format!("/api/pages/{page}"), &f.outsider, Value::Null).await;
+            assert_eq!(status, StatusCode::NOT_FOUND, "khách thấy trang {page} nhờ quyền chung");
+        }
+        let seen = f.ok("GET", "/api/pages/3/permissions", &f.owner, Value::Null).await;
+        assert_eq!(seen["member_count"], json!(3), "khách không tính là thành viên");
+
+        // Mời khách vào hẳn không gian thì khách thành thành viên và nhận quyền chung.
+        let joined = f
+            .ok("POST", "/api/workspaces/1/invitations", &f.admin, json!({"subject": "khách", "role": "member"}))
+            .await;
+        let id = joined["invitation"]["id"].as_i64().unwrap();
+        f.ok("POST", &format!("/api/invitations/{id}/accept"), &f.outsider, Value::Null).await;
+        f.ok("GET", "/api/pages/1", &f.outsider, Value::Null).await;
+    })
+    .await;
+}
+
+/// Đặt quyền riêng cho trang con khi trang cha có quyền chung: quyền chung được chép sang trang
+/// con (không phải ghi riêng cho từng thành viên), nên ai đang mở được vẫn mở được.
+#[tokio::test]
+async fn cat_thua_huong_giu_quyen_chung_ma_khong_ghi_tung_nguoi() {
+    support::with_database(|db| async move {
+        let f = Fixture::new(db.clone()).await;
+        f.ok("PUT", "/api/pages/1/general-access", &f.owner, json!({"role": "commenter"})).await;
+        f.ok("PUT", "/api/pages/2/inheritance", &f.owner, json!({"inherit": false})).await;
+        let seen = f.ok("GET", "/api/pages/2/permissions", &f.owner, Value::Null).await;
+        assert_eq!(seen["member_role"], json!("commenter"));
+        assert_eq!(seen["general"]["inherited"], json!(false));
+        let rows: i64 = sqlx::query_scalar("SELECT count(*) FROM page_permissions WHERE page_id = 2")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        assert_eq!(rows, 1, "chỉ chủ trang cần bản ghi riêng: {seen}");
+        f.ok("GET", "/api/pages/2", &f.member, Value::Null).await;
+        // Đổi quyền chung ở trang cha không còn ảnh hưởng trang con.
+        f.ok("PUT", "/api/pages/1/general-access", &f.owner, json!({"role": null})).await;
+        f.ok("GET", "/api/pages/2", &f.member, Value::Null).await;
+    })
+    .await;
+}

@@ -246,10 +246,25 @@ export interface PageGrant {
 export interface PagePermissions {
   /** Trang đang thừa hưởng quyền từ trang cha, hay đã đặt quyền riêng. */
   inherit: boolean;
+  /** Quyền cấp riêng ngay trên trang này. */
   grants: PageGrant[];
+  /**
+   * Những người mở được trang mà không chỉ nhờ quyền chung: cấp riêng ở đây (`explicit`) hoặc
+   * thừa hưởng từ trang cha, và mọi khách. Vai trò là vai trò đang có hiệu lực.
+   */
+  people?: Array<PageGrant & { guest: boolean; explicit: boolean }>;
+  /** Trang cha, nếu có. */
+  parent?: { id: number; title: string } | null;
+  /** Quyền chung đặt ngay trên trang này (`null`: chưa đặt). */
+  member_role?: PageRole | null;
+  /** Quyền chung đang áp dụng: của trang này, hoặc thừa hưởng từ trang tổ tiên `from_title`. */
+  general?: { role: PageRole; from_page_id: number; from_title: string; inherited: boolean } | null;
+  /** Số thành viên không gian (không kể khách) — những người quyền chung mở cho. */
+  member_count?: number;
 }
 
-export type WorkspaceRole = "admin" | "member";
+/** Khách: vào không gian chỉ nhờ lời mời xem trang; chỉ thấy trang được mời. */
+export type WorkspaceRole = "admin" | "member" | "guest";
 
 /** Một lời mời đang chờ: vào không gian, hoặc xem một trang (khi có `page_id`). */
 export interface Invitation {
@@ -648,7 +663,7 @@ export const api = {
 
   /** Tiêu đề và **vai trò của người đang xem** trên trang, để giao diện biết được làm gì. */
   page: (page: number) =>
-    request<{ id: number; title: string; role: PageRole }>("GET", `/api/pages/${page}`),
+    request<{ id: number; title: string; role: PageRole; workspace_id?: number }>("GET", `/api/pages/${page}`),
   /** Nhật ký kiểm toán của không gian (chỉ quản trị viên). `before` là mã sự kiện cuối của trang trước. */
   audit: (workspace: number, query: { action?: string; before?: number; limit?: number } = {}) => {
     const params = new URLSearchParams();
@@ -782,6 +797,9 @@ export const api = {
    */
   setInheritance: (page: number, inherit: boolean) =>
     request<{ inherit: boolean }>("PUT", `/api/pages/${page}/inheritance`, { inherit }),
+  /** Quyền chung cho mọi thành viên không gian (không kể khách); `null` là chỉ người được mời. */
+  setGeneralAccess: (page: number, role: PageRole | null) =>
+    request<{ member_role: PageRole | null }>("PUT", `/api/pages/${page}/general-access`, { role }),
 
   members: (workspace: number) =>
     request<WorkspaceMember[]>("GET", `/api/workspaces/${workspace}/members`),

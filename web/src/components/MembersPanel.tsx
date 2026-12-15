@@ -16,7 +16,7 @@ function displayName(subject: string): string {
   return subject.startsWith("dev:") ? subject.slice(4) : subject;
 }
 
-const ROLE_LABEL: Record<WorkspaceRole, string> = { admin: "Quản trị", member: "Thành viên" };
+const ROLE_LABEL: Record<WorkspaceRole, string> = { admin: "Quản trị", member: "Thành viên", guest: "Khách (chỉ trang được mời)" };
 
 function reason(error: unknown, name: string): string {
   if (error instanceof ApiError) {

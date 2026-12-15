@@ -665,6 +665,8 @@ export function PageEditor({
         <SharePanel
           page={page}
           workspace={workspace}
+          workspaceName={workspaceName}
+          title={draftTitle || title}
           onClose={() => setSharing(false)}
           onChanged={(message) => setNote(message)}
         />

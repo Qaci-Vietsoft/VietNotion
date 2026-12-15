@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, storedToken, storeToken, type AppNotification, type Invitation, type PageNode, type PendingApproval, type Workspace } from "./api";
 import { ChatPanel } from "./components/ChatPanel";
+import { linkedPage } from "./links";
 import { Home, homePages } from "./components/Home";
 import { AuditPanel } from "./components/AuditPanel";
 import { BackupPanel } from "./components/BackupPanel";
@@ -109,6 +110,47 @@ export function App() {
     setFocusBlock(null);
     setSelected(page);
   }, []);
+
+  // Liên kết tới trang (`#/p/<id>`): mở khi vào app (kể cả sau khi đăng nhập) hoặc khi dán vào
+  // thanh địa chỉ của tab đang mở. Trang ở không gian khác thì chuyển sang không gian đó.
+  const [link, setLink] = useState<number | null>(() => linkedPage(window.location.hash));
+  useEffect(() => {
+    const follow = () => {
+      const id = linkedPage(window.location.hash);
+      if (id !== null) setLink(id);
+    };
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, []);
+  const workspaceRef = useRef<number | null>(null);
+  workspaceRef.current = workspace;
+  useEffect(() => {
+    if (link === null || !token || workspaces === null) return;
+    let cancelled = false;
+    api
+      .page(link)
+      .then((info) => {
+        if (cancelled) return;
+        if (info.workspace_id !== undefined && info.workspace_id !== workspaceRef.current) setWorkspace(info.workspace_id);
+        openPage(link);
+      })
+      .catch(() => {
+        if (!cancelled) setNotice("Không mở được trang trong liên kết: trang đã bị xoá, hoặc bạn chưa được chia sẻ trang này.");
+      })
+      .finally(() => {
+        if (!cancelled) setLink(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [link, token, workspaces, openPage]);
+  // Trang đang mở luôn hiện trên thanh địa chỉ, để chép gửi cho người khác hay tải lại vẫn đúng trang.
+  useEffect(() => {
+    if (link !== null) return;
+    const want = selected !== null ? `#/p/${selected}` : "";
+    if (window.location.hash === want || (!want && !window.location.hash.startsWith("#/p/"))) return;
+    window.history.replaceState(null, "", want || window.location.pathname + window.location.search);
+  }, [selected, link]);
 
   const loadInbox = useCallback(() => {
     api

@@ -3518,3 +3518,232 @@ summary {
   vertical-align: super;
   cursor: pointer;
 }
+
+/* ---------- Hộp chia sẻ (bố cục một ô mời, người có quyền, quyền chung) ---------- */
+.vn-share {
+  display: grid;
+  gap: 18px;
+}
+
+.vn-share-invite {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: start;
+}
+
+.vn-share-invite .vn-share-note {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.vn-share-combo {
+  position: relative;
+}
+
+.vn-share-combo input {
+  width: 100%;
+}
+
+.vn-share-suggest {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 4px);
+  z-index: 5;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--vn-panel);
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius);
+  box-shadow: var(--vn-shadow);
+}
+
+.vn-share-suggest li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: var(--vn-radius-sm);
+  cursor: pointer;
+}
+
+.vn-share-suggest li[aria-selected="true"] {
+  background: var(--vn-hover);
+}
+
+.vn-panel-foot .is-primary,
+.vn-share-invite .is-primary {
+  background: var(--vn-primary);
+  color: var(--vn-primary-fg);
+  border-color: var(--vn-primary);
+}
+
+.vn-panel-foot .is-primary:hover:not(:disabled),
+.vn-share-invite .is-primary:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+.vn-share-label {
+  margin: 0 0 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--vn-muted);
+}
+
+.vn-share-people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.vn-share-people li,
+.vn-share-general {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto 32px;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 2px 0;
+}
+
+.vn-share-people li.is-pending {
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+}
+
+.vn-share-general {
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+}
+
+.vn-share-who {
+  display: grid;
+  min-width: 0;
+}
+
+.vn-share-who .vn-hint {
+  font-size: 0.8rem;
+}
+
+.vn-share-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vn-share-badge {
+  margin-inline-start: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  background: var(--vn-tint-yellow);
+  color: var(--vn-text);
+}
+
+.vn-share-role-text {
+  color: var(--vn-muted);
+  font-size: 0.875rem;
+  padding-inline-end: 4px;
+  grid-column: span 2;
+  justify-self: end;
+}
+
+.vn-role-select {
+  border: none;
+  background: transparent;
+  color: var(--vn-muted);
+  font-size: 0.875rem;
+  padding: 4px 6px;
+  border-radius: var(--vn-radius-sm);
+  cursor: pointer;
+}
+
+.vn-role-select:hover:not(:disabled) {
+  background: var(--vn-hover);
+  color: var(--vn-text);
+}
+
+.vn-share-spacer {
+  width: 32px;
+}
+
+.vn-avatar.is-mail {
+  background: var(--vn-tint-blue);
+  color: var(--vn-accent);
+  display: inline-grid;
+  place-items: center;
+}
+
+.vn-share-general-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--vn-radius-sm);
+  background: var(--vn-tint-gray);
+  color: var(--vn-muted);
+}
+
+.vn-share-general-icon.is-open {
+  background: var(--vn-tint-green);
+  color: #2f7a3b;
+}
+
+.vn-share-general-select {
+  justify-self: start;
+  border: none;
+  background: transparent;
+  font-weight: 500;
+  padding: 2px 4px;
+  margin-inline-start: -4px;
+  border-radius: var(--vn-radius-sm);
+  cursor: pointer;
+  color: var(--vn-text);
+}
+
+.vn-share-general-select:hover:not(:disabled) {
+  background: var(--vn-hover);
+}
+
+.vn-share-inherit {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 8px;
+  font-size: 0.875rem;
+}
+
+.vn-share-inherit input {
+  margin-top: 3px;
+}
+
+.vn-share-footer {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vn-share-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 560px) {
+  .vn-share-invite {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .vn-share-invite .is-primary {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Mục xuất bản trong hộp chia sẻ dùng cùng cỡ nhãn với các mục khác. */
+.vn-share h3 {
+  margin: 0 0 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--vn-muted);
+}

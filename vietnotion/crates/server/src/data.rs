@@ -25,6 +25,7 @@ enum PageOperation {
     Revoke,
     Permissions,
     SetInheritance,
+    SetGeneralAccess,
     Export,
     Backlinks,
 }
@@ -37,7 +38,11 @@ impl PageOperation {
             }
             Self::AddComment => PageRole::Commenter,
             Self::EditBlock => PageRole::Editor,
-            Self::Grant | Self::Revoke | Self::Permissions | Self::SetInheritance => {
+            Self::Grant
+            | Self::Revoke
+            | Self::Permissions
+            | Self::SetInheritance
+            | Self::SetGeneralAccess => {
                 PageRole::Owner
             }
         }
@@ -111,6 +116,11 @@ const DATA_ROUTES: &[DataRoute] = &[
         PageOperation::SetInheritance,
     ),
     page(
+        MethodFilter::PUT,
+        "/api/pages/:page/general-access",
+        PageOperation::SetGeneralAccess,
+    ),
+    page(
         MethodFilter::GET,
         "/api/pages/:page/export",
         PageOperation::Export,
@@ -177,6 +187,26 @@ struct NewMember {
 struct Inheritance {
     inherit: bool,
 }
+
+/// Quyền chung của trang cho mọi thành viên không gian; `None` là "chỉ người được mời".
+#[derive(Deserialize)]
+struct GeneralAccess {
+    role: Option<PageRole>,
+}
+
+/// Quyền chung đang áp dụng cho trang: của chính nó, hoặc của trang tổ tiên gần nhất mà nó thừa
+/// hưởng (đi lên chừng nào còn thừa hưởng và tầng đó chưa đặt quyền chung). Trả kèm trang nguồn.
+const GENERAL_ACCESS_SQL: &str = "
+    WITH RECURSIVE chain AS (
+        SELECT id, title, parent_id, inherit_permissions, member_role, 0 AS depth
+          FROM pages WHERE id = $1
+        UNION ALL
+        SELECT p.id, p.title, p.parent_id, p.inherit_permissions, p.member_role, c.depth + 1
+          FROM chain c JOIN pages p ON p.id = c.parent_id
+         WHERE c.inherit_permissions AND c.member_role IS NULL AND c.depth < 200
+    )
+    SELECT member_role::text, id, title FROM chain
+     WHERE member_role IS NOT NULL ORDER BY depth LIMIT 1";
 
 /// Vai trò trong không gian, dùng chung cho hai đường thành viên. Người ngoài nhận
 /// `NotFound` chứ không phải `Forbidden`, để không lộ sự tồn tại của không gian.
@@ -318,7 +348,7 @@ impl<'a> AuthorizedPage<'a> {
         let page = self.id;
         let result = match operation {
             PageOperation::Read => sqlx::query_scalar(
-                "SELECT jsonb_build_object('id',id,'title',title,'role',$2::text) FROM pages WHERE id=$1",
+                "SELECT jsonb_build_object('id',id,'title',title,'role',$2::text,'workspace_id',workspace_id) FROM pages WHERE id=$1",
             ).bind(page).bind(self.role.as_str()).fetch_one(db).await?,
             PageOperation::Blocks => json!(sqlx::query_scalar::<_, Value>(
                 "SELECT jsonb_build_object('id',id,'content',content) FROM page_blocks WHERE page_id=$1 ORDER BY id",
@@ -354,11 +384,19 @@ impl<'a> AuthorizedPage<'a> {
                 Value::Null
             }
             PageOperation::Permissions => {
-                let inherit: bool =
-                    sqlx::query_scalar("SELECT inherit_permissions FROM pages WHERE id=$1")
-                        .bind(page)
-                        .fetch_one(&mut *db)
-                        .await?;
+                let (inherit, parent, parent_title, own): (bool, Option<i64>, Option<String>, Option<String>) =
+                    sqlx::query_as(
+                        "SELECT p.inherit_permissions, p.parent_id, parent.title, p.member_role::text
+                           FROM pages p LEFT JOIN pages parent ON parent.id = p.parent_id
+                          WHERE p.id = $1",
+                    )
+                    .bind(page)
+                    .fetch_one(&mut *db)
+                    .await?;
+                let general: Option<(String, i64, String)> = sqlx::query_as(GENERAL_ACCESS_SQL)
+                    .bind(page)
+                    .fetch_optional(&mut *db)
+                    .await?;
                 let grants: Vec<Value> = sqlx::query_scalar(
                     "SELECT jsonb_build_object('id',u.id,'subject',u.subject,'role',acl.role::text)
                      FROM page_permissions acl JOIN users u ON u.id = acl.user_id
@@ -367,23 +405,92 @@ impl<'a> AuthorizedPage<'a> {
                 .bind(page)
                 .fetch_all(&mut *db)
                 .await?;
-                json!({"inherit": inherit, "grants": grants})
+                // Những người mở được trang mà không nhờ quyền chung (cấp riêng ở đây hoặc ở trang
+                // cha, và mọi khách), kèm nguồn: để hộp chia sẻ nói đúng ai thấy trang này.
+                let people: Vec<Value> = sqlx::query_scalar(
+                    "WITH general AS (SELECT $2::text::page_role AS role)
+                     SELECT jsonb_build_object(
+                              'id', u.id, 'subject', u.subject,
+                              'role', effective_role($1, u.id)::text,
+                              'guest', m.role = 'guest',
+                              'explicit', acl.role IS NOT NULL)
+                       FROM workspace_members m
+                       JOIN pages p ON p.id = $1 AND p.workspace_id = m.workspace_id
+                       JOIN users u ON u.id = m.user_id
+                       CROSS JOIN general g
+                       LEFT JOIN page_permissions acl ON acl.page_id = $1 AND acl.user_id = u.id
+                      WHERE effective_role($1, u.id) IS NOT NULL
+                        AND (m.role = 'guest' OR g.role IS NULL OR acl.role IS NOT NULL
+                             OR effective_role($1, u.id) > g.role)
+                      ORDER BY (effective_role($1, u.id)) DESC, u.id",
+                )
+                .bind(page)
+                .bind(general.as_ref().map(|(role, _, _)| role.clone()))
+                .fetch_all(&mut *db)
+                .await?;
+                let members: i64 = sqlx::query_scalar(
+                    "SELECT count(*) FROM workspace_members m JOIN pages p ON p.workspace_id = m.workspace_id
+                      WHERE p.id = $1 AND m.role <> 'guest'",
+                )
+                .bind(page)
+                .fetch_one(&mut *db)
+                .await?;
+                json!({
+                    "inherit": inherit,
+                    "grants": grants,
+                    "people": people,
+                    "parent": parent.map(|id| json!({"id": id, "title": parent_title})),
+                    "member_role": own,
+                    "general": general.map(|(role, from, title)| json!({
+                        "role": role,
+                        "from_page_id": from,
+                        "from_title": title,
+                        "inherited": from != page,
+                    })),
+                    "member_count": members,
+                })
+            }
+            PageOperation::SetGeneralAccess => {
+                let input: GeneralAccess = decode(body)?;
+                sqlx::query("UPDATE pages SET member_role = $2::text::page_role WHERE id = $1")
+                    .bind(page)
+                    .bind(input.role.map(PageRole::as_str))
+                    .execute(&mut *db)
+                    .await?;
+                json!({"member_role": input.role.map(PageRole::as_str)})
             }
             PageOperation::SetInheritance => {
                 let input: Inheritance = decode(body)?;
                 if !input.inherit {
                     // Chụp lại quyền đang có hiệu lực trước khi cắt thừa hưởng. Thiếu bước
                     // này thì mọi người chỉ có quyền nhờ trang cha mất quyền ngay lập tức,
-                    // kể cả người vừa bấm, và trang thành không ai mở được.
+                    // kể cả người vừa bấm, và trang thành không ai mở được. Quyền chung thừa
+                    // hưởng được chép thành quyền chung của trang; chỉ những ai có quyền cao hơn
+                    // quyền chung (hoặc là khách) mới cần một bản ghi riêng.
+                    let general: Option<(String, i64, String)> = sqlx::query_as(GENERAL_ACCESS_SQL)
+                        .bind(page)
+                        .fetch_optional(&mut *db)
+                        .await?;
+                    let general = general.map(|(role, _, _)| role);
                     sqlx::query(
                         "INSERT INTO page_permissions (page_id, user_id, role)
                          SELECT $1, m.user_id, effective_role($1, m.user_id)
                          FROM workspace_members m
                          JOIN pages p ON p.id = $1 AND p.workspace_id = m.workspace_id
                          WHERE effective_role($1, m.user_id) IS NOT NULL
+                           AND (m.role = 'guest' OR $2::text IS NULL
+                                OR effective_role($1, m.user_id) > $2::text::page_role)
                          ON CONFLICT (page_id, user_id) DO NOTHING",
                     )
                     .bind(page)
+                    .bind(&general)
+                    .execute(&mut *db)
+                    .await?;
+                    sqlx::query(
+                        "UPDATE pages SET member_role = COALESCE(member_role, $2::text::page_role) WHERE id = $1",
+                    )
+                    .bind(page)
+                    .bind(&general)
                     .execute(&mut *db)
                     .await?;
                 }
