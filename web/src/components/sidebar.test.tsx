@@ -68,3 +68,39 @@ describe("thanh bên theo vai trò", () => {
     expect(screen.queryByRole("region", { name: "Được chia sẻ với tôi" })).toBeNull();
   });
 });
+
+describe("thanh bên chia mục như Notion", () => {
+  const roots: PageNode[] = [
+    { id: 10, parent_id: null, title: "Sổ tay", depth: 1, role: "editor", shared_with_workspace: true },
+    { id: 11, parent_id: null, title: "Nháp của tôi", depth: 1, role: "owner", shared_with_workspace: false, mine: true },
+  ];
+  const handlers = () => ({
+    onSelect: vi.fn(),
+    onCreateChild: vi.fn(),
+    onCreateRoot: vi.fn(),
+    onTrash: vi.fn(),
+    onRestore: vi.fn(),
+    onMove: vi.fn(),
+  });
+
+  it("trang_chung_va_trang_rieng_nam_o_hai_muc_moi_muc_co_nut_tao_dung_loai", () => {
+    const on = handlers();
+    render(<Sidebar tree={buildTree(roots, [10, 11])} trash={[]} selected={null} workspaceName="Công ty" {...on} />);
+    const common = screen.getByRole("region", { name: "Không gian chung" });
+    const personal = screen.getByRole("region", { name: "Riêng tư" });
+    expect(common.textContent).toContain("Sổ tay");
+    expect(common.textContent).not.toContain("Nháp của tôi");
+    expect(personal.textContent).toContain("Nháp của tôi");
+    fireEvent.click(screen.getByRole("button", { name: "Trang mới cho cả không gian" }));
+    expect(on.onCreateRoot).toHaveBeenLastCalledWith(false);
+    fireEvent.click(screen.getByRole("button", { name: "Trang riêng tư mới" }));
+    expect(on.onCreateRoot).toHaveBeenLastCalledWith(true);
+  });
+
+  it("khach_khong_co_nut_tao_trang_ngoai_cung", () => {
+    const { onCreateRoot: _unused, ...rest } = handlers();
+    render(<Sidebar tree={buildTree([roots[0]], [10])} trash={[]} selected={null} {...rest} />);
+    expect(screen.queryByRole("button", { name: "Trang mới cho cả không gian" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Riêng tư" })).toBeNull();
+  });
+});

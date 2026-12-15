@@ -116,7 +116,9 @@ impl Fixture {
              INSERT INTO pages(workspace_id,parent_id,title,inherit_permissions,created_by)
                  VALUES (1,NULL,'Trang chung',true,1);
              INSERT INTO page_blocks(page_id,content) VALUES (1,'Đoạn một'),(1,'Đoạn hai');
-             INSERT INTO page_permissions VALUES (1,2,'editor'), (1,3,'viewer');",
+             INSERT INTO page_permissions VALUES (1,2,'editor'), (1,3,'viewer');
+             -- Kiểm quyền theo từng người: trang không mở chung cho cả không gian.
+             UPDATE pages SET member_role = NULL;",
         )
         .execute(&db)
         .await

@@ -34,7 +34,8 @@ async fn world(pool: sqlx::PgPool) -> Harness {
             (1, 'Quy chế nghỉ phép công ty', 'paragraph', 1),
             (1, 'Liên hệ chị Lan: 0912345678', 'paragraph', 2);
          INSERT INTO pages(workspace_id, title, created_by) VALUES (1, 'Trang riêng của chủ', 1);
-         INSERT INTO page_blocks (page_id, content) VALUES (2, 'bí mật');",
+         INSERT INTO page_blocks (page_id, content) VALUES (2, 'bí mật');
+             UPDATE pages SET member_role = NULL;",
     )
     .execute(&api.pool)
     .await

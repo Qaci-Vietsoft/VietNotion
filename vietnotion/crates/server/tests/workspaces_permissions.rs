@@ -42,7 +42,8 @@ impl Fixture {
                  (1,1,'secret-title',false,1),(1,2,'Trang cháu',true,1);
              INSERT INTO page_blocks(page_id,content) VALUES
                  (1,'Nội dung cũ'),(2,'Nội dung con'),(3,'secret-content'),(4,'Nội dung cháu');
-             INSERT INTO page_links VALUES (2,1),(3,1);",
+             INSERT INTO page_links VALUES (2,1),(3,1);
+             UPDATE pages SET member_role = NULL;",
         )
         .execute(&db)
         .await
@@ -356,7 +357,8 @@ async fn collaboration_workspaces_permissions__quan_tri_mo_trang_rieng_tu_cua_ng
 async fn collaboration_workspaces_permissions__thanh_vien_roi_khong_gian() {
     support::with_database(|db| async move {
         let f = Fixture::new(db).await;
-        sqlx::query("INSERT INTO pages(workspace_id,title,inherit_permissions,created_by) VALUES (1,'Trang rời',false,3)")
+        sqlx::raw_sql("INSERT INTO pages(workspace_id,title,inherit_permissions,created_by) VALUES (1,'Trang rời',false,3);
+             UPDATE pages SET member_role = NULL;")
             .execute(&f.db).await.unwrap();
         f.grant(1, "viewer").await;
         let time: String = sqlx::query_scalar("SELECT clock_timestamp()::text").fetch_one(&f.db).await.unwrap();

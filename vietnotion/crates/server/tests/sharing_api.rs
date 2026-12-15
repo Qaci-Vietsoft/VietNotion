@@ -40,7 +40,8 @@ impl Fixture {
              INSERT INTO workspace_members VALUES (1,1,'member'), (1,2,'admin'), (1,3,'member');
              INSERT INTO pages(workspace_id,parent_id,title,inherit_permissions,created_by) VALUES
                  (1,NULL,'Trang chung',true,1),(1,1,'Trang con',true,1);
-             INSERT INTO page_blocks(page_id,content) VALUES (1,'Nội dung'),(2,'Nội dung con');",
+             INSERT INTO page_blocks(page_id,content) VALUES (1,'Nội dung'),(2,'Nội dung con');
+             UPDATE pages SET member_role = NULL;",
         )
         .execute(&db)
         .await
@@ -461,7 +462,8 @@ async fn khach_khong_nhan_quyen_chung() {
         let f = Fixture::new(db.clone()).await;
         sqlx::raw_sql(
             "INSERT INTO pages(workspace_id,parent_id,title,inherit_permissions,created_by)
-                 VALUES (1,NULL,'Trang được mời',true,1);",
+                 VALUES (1,NULL,'Trang được mời',true,1);
+             UPDATE pages SET member_role = NULL;",
         )
         .execute(&db)
         .await
@@ -519,6 +521,98 @@ async fn cat_thua_huong_giu_quyen_chung_ma_khong_ghi_tung_nguoi() {
         // Đổi quyền chung ở trang cha không còn ảnh hưởng trang con.
         f.ok("PUT", "/api/pages/1/general-access", &f.owner, json!({"role": null})).await;
         f.ok("GET", "/api/pages/2", &f.member, Value::Null).await;
+    })
+    .await;
+}
+
+/// Không gian là chỗ làm việc chung: người được mời vào thấy ngay các trang của không gian (và trang
+/// con), trừ trang riêng tư của người khác và trang con đã đặt quyền hạn chế. Trang riêng tư hiện ở
+/// mục riêng của người tạo; trang chung không bị liệt kê lại ở "Được chia sẻ với tôi".
+#[tokio::test]
+async fn vao_khong_gian_thi_thay_trang_chung_khong_thay_trang_rieng() {
+    support::with_database(|db| async move {
+        let f = Fixture::new(db.clone()).await;
+        let shared = f.ok("POST", "/api/workspaces/1/pages", &f.owner, json!({"title": "Sổ tay"})).await;
+        assert_eq!(shared["shared_with_workspace"], json!(true));
+        let shared = shared["id"].as_i64().unwrap();
+        let mine = f
+            .ok("POST", "/api/workspaces/1/pages", &f.owner, json!({"title": "Nháp riêng", "private": true}))
+            .await["id"]
+            .as_i64()
+            .unwrap();
+        let child = f
+            .ok("POST", &format!("/api/pages/{shared}/children"), &f.owner, json!({"title": "Quy trình"}))
+            .await["id"]
+            .as_i64()
+            .unwrap();
+        let salary = f
+            .ok("POST", &format!("/api/pages/{shared}/children"), &f.owner, json!({"title": "Thang lương"}))
+            .await["id"]
+            .as_i64()
+            .unwrap();
+        f.ok("PUT", &format!("/api/pages/{salary}/inheritance"), &f.owner, json!({"inherit": false})).await;
+        f.ok("PUT", &format!("/api/pages/{salary}/general-access"), &f.owner, json!({"role": null})).await;
+
+        // Thành viên (chưa ai cấp riêng gì) thấy trang chung và trang con, sửa được.
+        f.ok("GET", &format!("/api/pages/{shared}"), &f.member, Value::Null).await;
+        f.ok("GET", &format!("/api/pages/{child}"), &f.member, Value::Null).await;
+        let (status, _) = f
+            .call("PATCH", &format!("/api/pages/{child}/title"), &f.member, json!({"title": "Quy trình mới"}))
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        for hidden in [mine, salary] {
+            let (status, _) = f.call("GET", &format!("/api/pages/{hidden}"), &f.member, Value::Null).await;
+            assert_eq!(status, StatusCode::NOT_FOUND, "trang {hidden} phải kín");
+        }
+        let roots = f.ok("GET", "/api/workspaces/1/pages", &f.member, Value::Null).await;
+        let titles: Vec<&str> = roots["pages"].as_array().unwrap().iter().map(|p| p["title"].as_str().unwrap()).collect();
+        assert!(titles.contains(&"Sổ tay") && !titles.contains(&"Nháp riêng"), "{roots}");
+        let others = f.ok("GET", "/api/workspaces/1/shared", &f.member, Value::Null).await;
+        assert_eq!(others["count"], json!(0), "trang chung không lặp ở mục được chia sẻ: {others}");
+
+        // Người tạo thấy trang riêng của mình, đánh dấu là riêng.
+        let roots = f.ok("GET", "/api/workspaces/1/pages", &f.owner, Value::Null).await;
+        let draft = roots["pages"].as_array().unwrap().iter().find(|p| p["id"] == json!(mine)).unwrap().clone();
+        assert_eq!(draft["shared_with_workspace"], json!(false));
+        assert_eq!(draft["mine"], json!(true));
+    })
+    .await;
+}
+
+/// Chuyển trang giữ đúng ai mở được: trang con của trang chung ra ngoài cùng vẫn chung; trang chung
+/// chuyển vào trong trang riêng thì theo trang riêng.
+#[tokio::test]
+async fn chuyen_trang_giu_dung_nguoi_mo_duoc() {
+    support::with_database(|db| async move {
+        let f = Fixture::new(db.clone()).await;
+        let shared = f.ok("POST", "/api/workspaces/1/pages", &f.owner, json!({"title": "Chung"})).await["id"].as_i64().unwrap();
+        let private = f
+            .ok("POST", "/api/workspaces/1/pages", &f.owner, json!({"title": "Riêng", "private": true}))
+            .await["id"]
+            .as_i64()
+            .unwrap();
+        let child = f
+            .ok("POST", &format!("/api/pages/{shared}/children"), &f.owner, json!({"title": "Con"}))
+            .await["id"]
+            .as_i64()
+            .unwrap();
+        f.ok("POST", &format!("/api/pages/{child}/move"), &f.owner, json!({"parent": null})).await;
+        f.ok("GET", &format!("/api/pages/{child}"), &f.member, Value::Null).await;
+        f.ok("POST", &format!("/api/pages/{shared}/move"), &f.owner, json!({"parent": private})).await;
+        let (status, _) = f.call("GET", &format!("/api/pages/{shared}"), &f.member, Value::Null).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "vào trong trang riêng thì theo trang riêng");
+    })
+    .await;
+}
+
+/// Khách không tạo được trang ngoài cùng (trang đó sẽ mở cho cả không gian).
+#[tokio::test]
+async fn khach_khong_tao_trang_ngoai_cung() {
+    support::with_database(|db| async move {
+        let f = Fixture::new(db.clone()).await;
+        sqlx::query("INSERT INTO workspace_members VALUES (1, 4, 'guest')").execute(&db).await.unwrap();
+        let (status, _) = f.call("POST", "/api/workspaces/1/pages", &f.outsider, json!({"title": "Lạ"})).await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
     })
     .await;
 }

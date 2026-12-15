@@ -194,19 +194,6 @@ struct GeneralAccess {
     role: Option<PageRole>,
 }
 
-/// Quyền chung đang áp dụng cho trang: của chính nó, hoặc của trang tổ tiên gần nhất mà nó thừa
-/// hưởng (đi lên chừng nào còn thừa hưởng và tầng đó chưa đặt quyền chung). Trả kèm trang nguồn.
-const GENERAL_ACCESS_SQL: &str = "
-    WITH RECURSIVE chain AS (
-        SELECT id, title, parent_id, inherit_permissions, member_role, 0 AS depth
-          FROM pages WHERE id = $1
-        UNION ALL
-        SELECT p.id, p.title, p.parent_id, p.inherit_permissions, p.member_role, c.depth + 1
-          FROM chain c JOIN pages p ON p.id = c.parent_id
-         WHERE c.inherit_permissions AND c.member_role IS NULL AND c.depth < 200
-    )
-    SELECT member_role::text, id, title FROM chain
-     WHERE member_role IS NOT NULL ORDER BY depth LIMIT 1";
 
 /// Vai trò trong không gian, dùng chung cho hai đường thành viên. Người ngoài nhận
 /// `NotFound` chứ không phải `Forbidden`, để không lộ sự tồn tại của không gian.
@@ -393,7 +380,7 @@ impl<'a> AuthorizedPage<'a> {
                     .bind(page)
                     .fetch_one(&mut *db)
                     .await?;
-                let general: Option<(String, i64, String)> = sqlx::query_as(GENERAL_ACCESS_SQL)
+                let general: Option<(String, i64, String)> = sqlx::query_as(crate::permissions::GENERAL_ACCESS_SQL)
                     .bind(page)
                     .fetch_optional(&mut *db)
                     .await?;
@@ -467,7 +454,7 @@ impl<'a> AuthorizedPage<'a> {
                     // kể cả người vừa bấm, và trang thành không ai mở được. Quyền chung thừa
                     // hưởng được chép thành quyền chung của trang; chỉ những ai có quyền cao hơn
                     // quyền chung (hoặc là khách) mới cần một bản ghi riêng.
-                    let general: Option<(String, i64, String)> = sqlx::query_as(GENERAL_ACCESS_SQL)
+                    let general: Option<(String, i64, String)> = sqlx::query_as(crate::permissions::GENERAL_ACCESS_SQL)
                         .bind(page)
                         .fetch_optional(&mut *db)
                         .await?;

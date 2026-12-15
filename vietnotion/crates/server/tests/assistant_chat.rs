@@ -59,7 +59,8 @@ impl Fixture {
                  (2,'# Thang lương','heading',1),
                  (2,'Kỹ sư bậc 2 lương bí mật 35 triệu','paragraph',2),
                  (3,'# Lộ trình sản phẩm','heading',1),
-                 (3,'Quý 1 ra mắt tính năng chia sẻ quyền','paragraph',2);",
+                 (3,'Quý 1 ra mắt tính năng chia sẻ quyền','paragraph',2);
+             UPDATE pages SET member_role = NULL;",
         )
         .execute(&db)
         .await
@@ -292,7 +293,8 @@ async fn ai_workspace_qa__nhieu_nguon_cho_mot_cau_tra_loi() {
              INSERT INTO page_blocks(page_id,content,block_type,position) VALUES
                  (4,'Ngân sách dự án phần marketing là 200 triệu','paragraph',1),
                  (5,'Ngân sách dự án phần nhân sự là 500 triệu','paragraph',1),
-                 (6,'Ngân sách dự án phần hạ tầng là 300 triệu','paragraph',1);",
+                 (6,'Ngân sách dự án phần hạ tầng là 300 triệu','paragraph',1);
+             UPDATE pages SET member_role = NULL;",
         )
         .execute(&db)
         .await
@@ -381,7 +383,8 @@ async fn trung_vai_am_tiet_khong_dau_khong_tinh_la_tim_thay() {
                  (1,NULL,'Quy trình xin thiết bị',true,1);
              INSERT INTO page_blocks(page_id,content,block_type,position) VALUES
                  (4,'Điền phiếu đề nghị, nêu rõ lý do và cấu hình cần','paragraph',1),
-                 (4,'Quản lý nhóm xác nhận nhu cầu','paragraph',2);",
+                 (4,'Quản lý nhóm xác nhận nhu cầu','paragraph',2);
+             UPDATE pages SET member_role = NULL;",
         )
         .execute(&db)
         .await

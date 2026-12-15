@@ -178,6 +178,7 @@ pub(crate) async fn move_page(
             ));
         }
     }
+    crate::permissions::keep_access_on_move(ctx.db(), page.id, input.parent.is_none()).await?;
     sqlx::query("UPDATE pages SET parent_id = $2, updated_at = now() WHERE id = $1")
         .bind(page.id)
         .bind(input.parent)
@@ -276,7 +277,19 @@ pub(crate) async fn restore(
     .bind(page.id)
     .execute(ctx.db())
     .await?;
-    // Trang cha cũ không còn (bị xóa vĩnh viễn hoặc vẫn trong thùng rác) thì ra cấp ngoài cùng.
+    // Trang cha cũ không còn (bị xóa vĩnh viễn hoặc vẫn trong thùng rác) thì ra cấp ngoài cùng,
+    // giữ nguyên ai đang mở được nó.
+    let orphaned: bool = sqlx::query_scalar(
+        "SELECT parent_id IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM pages parent WHERE parent.id = pages.parent_id AND parent.deleted_at IS NULL)
+           FROM pages WHERE id = $1",
+    )
+    .bind(page.id)
+    .fetch_one(ctx.db())
+    .await?;
+    if orphaned {
+        crate::permissions::keep_access_on_move(ctx.db(), page.id, true).await?;
+    }
     sqlx::query(
         "UPDATE pages SET parent_id = NULL WHERE id = $1 AND parent_id IS NOT NULL
          AND NOT EXISTS (

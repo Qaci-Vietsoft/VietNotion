@@ -52,7 +52,9 @@ impl Harness {
              INSERT INTO workspaces(name) VALUES ('Nhóm');
              INSERT INTO workspace_members VALUES (1, 1, 'admin'), (1, 2, 'member');
              INSERT INTO pages(workspace_id, title, created_by) VALUES (1, 'Công việc', 1);
-             INSERT INTO page_permissions VALUES (1, 2, 'editor');",
+             INSERT INTO page_permissions VALUES (1, 2, 'editor');
+             -- Quyền theo từng người: trang không mở chung cho cả không gian.
+             UPDATE pages SET member_role = NULL;",
         )
         .execute(&pool)
         .await

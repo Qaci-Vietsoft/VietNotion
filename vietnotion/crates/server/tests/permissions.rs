@@ -12,7 +12,8 @@ async fn decision_matrix_uses_page_roles_and_requires_workspace_membership() {
             INSERT INTO workspaces(name) VALUES ('Nhóm');
             INSERT INTO workspace_members VALUES (1,1,'member'),(1,2,'member'),(1,3,'member'),(1,4,'member'),(1,6,'admin');
             INSERT INTO pages(workspace_id,title,created_by) VALUES (1,'Trang riêng',1);
-            INSERT INTO page_permissions VALUES (1,2,'editor'),(1,3,'commenter'),(1,4,'viewer'),(1,5,'owner');")
+            INSERT INTO page_permissions VALUES (1,2,'editor'),(1,3,'commenter'),(1,4,'viewer'),(1,5,'owner');
+             UPDATE pages SET member_role = NULL;")
             .execute(&pool).await.unwrap();
         let mut db = pool.acquire().await.unwrap();
         use PageRole::{Owner, Editor, Commenter, Viewer};

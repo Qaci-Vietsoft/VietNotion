@@ -276,7 +276,15 @@ export function App() {
       const roots = allRoots.filter((root) => !sharedIds.has(root.id));
       const subtrees = await Promise.all(roots.map((root) => api.subtree(root.id)));
       const pages: PageNode[] = subtrees.flat();
-      setTree(buildTree(pages, roots.map((root) => root.id)));
+      // Cây con không mang cờ "chung/riêng" của trang gốc: chép từ danh sách gốc sang.
+      const flags = new Map(roots.map((root) => [root.id, root]));
+      setTree(
+        buildTree(pages, roots.map((root) => root.id)).map((node) => ({
+          ...node,
+          shared_with_workspace: flags.get(node.id)?.shared_with_workspace,
+          mine: flags.get(node.id)?.mine,
+        })),
+      );
       // Trang được chia sẻ riêng kèm cây con của nó (cây chính không với tới vì không xem được cha).
       const sharedTrees = await Promise.all(sharedRoots.map((root) => api.subtree(root.id)));
       setShared(buildTree(sharedTrees.flat(), sharedRoots.map((root) => root.id)));
@@ -391,10 +399,12 @@ export function App() {
   const selectedTitle = selectedNode?.title ?? null;
 
   const workspaceName = workspaces?.find((item) => item.id === workspace)?.name ?? "";
-  const newRootPage = () => {
+  const newRootPage = (isPrivate = false) => {
     if (workspace === null) return;
-    createAndOpen(api.createRootPage(workspace, "Trang không tên"));
+    createAndOpen(api.createRootPage(workspace, "Trang không tên", isPrivate));
   };
+  // Khách chỉ làm việc trong trang được mời: không tạo trang ngoài cùng (máy chủ cũng chặn).
+  const isGuest = workspaces?.find((item) => item.id === workspace)?.role === "guest";
 
   return (
     <div className="vn-app">
@@ -440,7 +450,7 @@ export function App() {
           >
             <span className="vn-nav-icon"><Icon as={House} /></span>Trang chủ
           </button>
-          <button type="button" className="vn-nav-item" onClick={newRootPage}>
+          <button type="button" className="vn-nav-item" onClick={() => newRootPage()} disabled={isGuest} title={isGuest ? "Khách chỉ làm việc trong trang được mời" : undefined}>
             <span className="vn-nav-icon"><Icon as={PenLine} /></span>Trang mới
           </button>
           <button type="button" className="vn-nav-item" onClick={() => setPicking(true)}>
@@ -520,7 +530,8 @@ export function App() {
             trash={trash}
             selected={selected}
             onSelect={openPage}
-            onCreateRoot={newRootPage}
+            workspaceName={workspaceName}
+            onCreateRoot={isGuest ? undefined : newRootPage}
             onCreateChild={(parent) => createAndOpen(api.createChild(parent, "Trang không tên"))}
             onTrash={(page) => {
               if (!window.confirm("Bỏ trang này và cả cây con vào thùng rác?")) return;
@@ -694,7 +705,7 @@ export function App() {
             workspaceName={workspaceName}
             pages={homePages([...tree, ...shared])}
             onOpen={openPage}
-            onNewPage={newRootPage}
+            onNewPage={() => newRootPage()}
             onTemplates={() => setPicking(true)}
             onAsk={() => setChat(true)}
             onExport={async () => {

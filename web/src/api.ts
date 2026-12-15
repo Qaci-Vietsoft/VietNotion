@@ -148,6 +148,10 @@ export interface PageNode {
   is_database?: boolean;
   /** Vai trò của người đang xem trên trang này; quyết định nút nào hiện ở thanh bên. */
   role?: PageRole;
+  /** Chỉ ở trang ngoài cùng: mở cho mọi thành viên không gian (mục "Không gian chung"). */
+  shared_with_workspace?: boolean;
+  /** Chỉ ở trang ngoài cùng: do chính người đang xem tạo. */
+  mine?: boolean;
 }
 
 export interface SearchHit {
@@ -583,8 +587,9 @@ export const api = {
       "GET",
       `/api/workspaces/${workspace}/trash`,
     ).then((r) => r.pages),
-  createRootPage: (workspace: number, title: string) =>
-    request<PageNode>("POST", `/api/workspaces/${workspace}/pages`, { title }),
+  /** Trang ngoài cùng mới: mặc định mở cho cả không gian; `isPrivate` thì chỉ người tạo thấy. */
+  createRootPage: (workspace: number, title: string, isPrivate = false) =>
+    request<PageNode>("POST", `/api/workspaces/${workspace}/pages`, { title, private: isPrivate }),
 
   subtree: (page: number) =>
     request<{ pages: PageNode[] }>("GET", `/api/pages/${page}/tree`).then((r) => r.pages),
