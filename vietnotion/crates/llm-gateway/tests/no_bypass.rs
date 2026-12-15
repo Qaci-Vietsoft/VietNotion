@@ -576,13 +576,17 @@ fn local_model_only_sends_the_sealed_prompt() {
     let code = without_comments(&std::fs::read_to_string(dir.join("local_model.rs")).unwrap());
     assert_eq!(
         call_arguments(&code, "post"),
-        vec!["format!(\"{}/v1/chat/completions\", self.base"],
+        vec!["self.url(\"chat\""],
         "chỉ POST tới điểm cuối sinh chữ cố định"
     );
-    assert_eq!(
-        call_arguments(&code, "get").into_iter().filter(|a| a.starts_with("format!")).collect::<Vec<_>>(),
-        vec!["format!(\"{}/health\", self.base"],
-    );
+    assert_eq!(call_arguments(&code, "get"), vec!["self.url(\"status\""]);
+    // Mọi địa chỉ đều dựng từ `base` do người vận hành đặt, qua đúng bốn chuỗi cố định này.
+    for url in ["{}/v1/chat/completions", "{}/health", "{}/chat/completions", "{}/models"] {
+        assert!(code.contains(&format!("format!(\"{url}\", self.base)")), "thiếu địa chỉ {url}");
+    }
+    assert_eq!(code.matches("format!(\"{}/").count(), 4, "không có địa chỉ nào khác");
+    // Khoá API chỉ đi ra bằng Authorization: Bearer tới chính địa chỉ đó.
+    assert_eq!(code.matches("bearer_auth").count(), 1);
     // Văn bản người dùng chỉ đi ra qua SealedPrompt.
     assert_eq!(code.matches("masked_text()").count(), 1, "chỉ một chỗ đọc văn bản đã che");
     assert!(code.contains("prompt: SealedPrompt"), "complete phải nhận SealedPrompt");

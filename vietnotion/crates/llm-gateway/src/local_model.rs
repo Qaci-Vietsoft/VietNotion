@@ -26,6 +26,9 @@ pub struct LocalModelProvider {
     http: reqwest::Client,
     base: String,
     model: String,
+    /// Khi có (đặt bằng `VIETNOTION_LLM_API_KEY`), mô hình là dịch vụ ngoài chuẩn OpenAI như Gemini
+    /// (`.../v1beta/openai`): gửi kèm khoá, đường chat là `{base}/chat/completions`.
+    api_key: Option<String>,
 }
 
 impl LocalModelProvider {
@@ -41,7 +44,30 @@ impl LocalModelProvider {
             http,
             base: base.trim_end_matches('/').to_string(),
             model: model.to_string(),
+            api_key: None,
         })
+    }
+
+    pub fn with_api_key(mut self, key: &str) -> Self {
+        self.api_key = Some(key.trim().to_string()).filter(|key| !key.is_empty());
+        self
+    }
+
+    fn url(&self, path: &str) -> String {
+        // llama.cpp: `/v1/chat/completions`, `/health`. Dịch vụ ngoài có khoá: `/chat/completions`, `/models`.
+        match (&self.api_key, path) {
+            (None, "chat") => format!("{}/v1/chat/completions", self.base),
+            (None, _) => format!("{}/health", self.base),
+            (Some(_), "chat") => format!("{}/chat/completions", self.base),
+            (Some(_), _) => format!("{}/models", self.base),
+        }
+    }
+
+    fn authorize(&self, request: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+        match &self.api_key {
+            Some(key) => request.bearer_auth(key),
+            None => request,
+        }
     }
 
     pub fn model(&self) -> &str {
@@ -52,8 +78,7 @@ impl LocalModelProvider {
     /// là cách đánh thức máy đang tắt (Azure bật lại khi có yêu cầu đầu tiên).
     pub async fn status(&self) -> Result<bool, ProviderError> {
         let response = self
-            .http
-            .get(format!("{}/health", self.base))
+            .authorize(self.http.get(self.url("status")))
             .timeout(Duration::from_secs(5))
             .send()
             .await
@@ -98,8 +123,7 @@ impl ModelProvider for LocalModelProvider {
     async fn complete(&self, prompt: SealedPrompt) -> Result<ModelReply, ProviderError> {
         let (system, limit) = instructions(prompt.task());
         let response = self
-            .http
-            .post(format!("{}/v1/chat/completions", self.base))
+            .authorize(self.http.post(self.url("chat")))
             .json(&json!({
                 "model": self.model,
                 "stream": false,
