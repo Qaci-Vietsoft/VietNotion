@@ -53,6 +53,7 @@ export {
   Eye,
   ChevronDown,
   ChevronRight,
+  ShieldCheck,
 } from "lucide-react";
 
 /** Biểu tượng trang trí cạnh chữ: kích thước chuẩn 16px, ẩn khỏi cây trợ năng. */

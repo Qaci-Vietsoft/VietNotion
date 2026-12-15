@@ -25,6 +25,7 @@ beforeEach(() => {
     { id: 2, subject: "dev:Bình", role: "member" },
   ]);
   fake.workspaceInvitations.mockResolvedValue([]);
+  fake.revokeInvitation.mockResolvedValue(undefined);
 });
 
 function mount(isAdmin = true) {

@@ -1,7 +1,7 @@
 use crate::error::ShieldError;
 use crate::kind::PiiKind;
 use regex::Regex;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::OnceLock;
 
 fn placeholder_regex() -> &'static Regex {
@@ -21,6 +21,9 @@ pub struct ShieldSession {
     forward: HashMap<(PiiKind, String), String>,
     reverse: HashMap<String, String>,
     counters: HashMap<PiiKind, usize>,
+    /// Chuỗi có dạng chỗ giữ đã nằm sẵn trong văn bản gốc (ví dụ trang hướng dẫn viết
+    /// "Đã che: [SDT_1]"). Không cấp trùng, để khi khôi phục không biến chữ có sẵn đó thành số thật.
+    reserved: HashSet<String>,
 }
 
 impl Default for ShieldSession {
@@ -37,6 +40,7 @@ impl ShieldSession {
             forward: HashMap::new(),
             reverse: HashMap::new(),
             counters: HashMap::new(),
+            reserved: HashSet::new(),
         }
     }
 
@@ -66,12 +70,17 @@ impl ShieldSession {
             return Ok(existing.clone());
         }
 
-        let next_idx = self
-            .counters
-            .entry(kind)
-            .and_modify(|c| *c += 1)
-            .or_insert(1);
-        let placeholder = format!("[{}_{}]", kind.placeholder_tag(), *next_idx);
+        let placeholder = loop {
+            let next_idx = self
+                .counters
+                .entry(kind)
+                .and_modify(|c| *c += 1)
+                .or_insert(1);
+            let candidate = format!("[{}_{}]", kind.placeholder_tag(), *next_idx);
+            if !self.reserved.contains(&candidate) {
+                break candidate;
+            }
+        };
 
         self.forward.insert(key, placeholder.clone());
         self.reverse.insert(placeholder.clone(), value.to_string());
@@ -107,6 +116,43 @@ impl ShieldSession {
         Ok(out)
     }
 
+    /// Ghi nhận các chuỗi có dạng chỗ giữ nằm sẵn trong `text` để không cấp trùng.
+    pub(crate) fn reserve_literals(&mut self, text: &str) {
+        for found in placeholder_regex().find_iter(text) {
+            if !self.reverse.contains_key(found.as_str()) {
+                self.reserved.insert(found.as_str().to_string());
+            }
+        }
+    }
+
+    /// Khôi phục theo rào chắn đầu ra: tên người trả về đầy đủ, định danh nhạy cảm (căn cước,
+    /// số điện thoại, mã số thuế, BHXH, biển số, thư điện tử) chỉ trả về dạng che một phần.
+    /// Trả kèm các loại đã bị che để giao diện báo cho người đọc.
+    pub fn restore_guarded(&self, text: &str) -> Result<(String, BTreeSet<PiiKind>), ShieldError> {
+        if !self.active {
+            return Err(ShieldError::new(
+                "phiên làm việc",
+                "phiên đã kết thúc, bảng ánh xạ không còn khả dụng",
+            ));
+        }
+        let mut withheld = BTreeSet::new();
+        let out = placeholder_regex().replace_all(text, |found: &regex::Captures| {
+            let token = &found[0];
+            let Some(original) = self.reverse.get(token) else {
+                return token.to_string();
+            };
+            let tag = token[1..].split('_').next().unwrap_or_default();
+            match PiiKind::from_tag(tag) {
+                Some(kind) if kind.is_sensitive() => {
+                    withheld.insert(kind);
+                    crate::guard::partial(kind, original)
+                }
+                _ => original.clone(),
+            }
+        });
+        Ok((out.into_owned(), withheld))
+    }
+
     /// Khôi phục có kiểm tra quyền truy cập nguồn chứa định danh.
     ///
     /// Nếu `authorized == false`, giữ nguyên các chỗ giữ để không lộ định danh cho người
@@ -140,6 +186,7 @@ impl ShieldSession {
         self.reverse.clear();
         self.reverse.shrink_to_fit();
         self.counters.clear();
+        self.reserved.clear();
     }
 }
 
@@ -186,6 +233,19 @@ mod tests {
             .restore("Số của bạn là [CCCD_1] còn [CCCD_99] là giả.")
             .unwrap();
         assert_eq!(restored, "Số của bạn là 001301012345 còn [CCCD_99] là giả.");
+    }
+
+    #[test]
+    fn placeholder_already_in_text_is_never_reused() {
+        let shield = crate::PiiShield::new();
+        let mut session = ShieldSession::new();
+        let masked = shield
+            .mask(&mut session, "Gọi 0912345678. Ví dụ đã che: (SĐT [SDT_1]).")
+            .unwrap();
+        assert!(masked.contains("[SDT_2]"), "{masked}");
+        assert!(masked.contains("(SĐT [SDT_1])"), "{masked}");
+        let restored = session.restore("Ví dụ: [SDT_1]; số thật [SDT_2]").unwrap();
+        assert_eq!(restored, "Ví dụ: [SDT_1]; số thật 0912345678");
     }
 
     #[test]

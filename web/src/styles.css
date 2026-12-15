@@ -1693,6 +1693,45 @@ textarea {
   line-height: 1.55;
 }
 
+.vn-guard {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 0.8rem;
+  color: var(--vn-muted);
+}
+
+.vn-guard-note {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.vn-guard-note svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--vn-accent);
+}
+
+.vn-guard-sent summary {
+  cursor: pointer;
+  width: fit-content;
+}
+
+.vn-guard-sent pre {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  max-height: 240px;
+  overflow: auto;
+  border-radius: var(--vn-radius-sm);
+  background: var(--vn-surface-2, rgba(127, 127, 127, 0.08));
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.75rem;
+}
+
 .vn-cite {
   display: inline-grid;
   place-items: center;

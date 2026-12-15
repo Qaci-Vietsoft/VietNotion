@@ -512,6 +512,11 @@ export interface ChatReply {
   sources: ChatSource[];
   /** Nguyên văn phần đã gửi tới mô hình, sau khi che định danh. */
   prompt_sent: string;
+  /**
+   * Rào chắn đầu ra: loại định danh nhạy cảm đã bị che một phần trong phần hiện ra (`withheld`),
+   * và loại câu hỏi đòi xem (`asked`). Tên tiếng Việt, ví dụ "Số căn cước công dân".
+   */
+  guardrail?: { withheld: string[]; asked: string[] };
 }
 
 /** Trạng thái Copilot: mô hình thật (Gemma), mô hình giả để chạy thử, hay chưa cấu hình. */
