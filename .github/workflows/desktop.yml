@@ -1,11 +1,12 @@
 name: Desktop (Mac & Windows)
 
-# Vỏ Tauri mở bản VietNotion trên mạng. Đẩy tag `desktop-v*` để dựng cả hai bản
+# Vỏ Tauri mở bản VietNotion trên mạng. Đẩy tag `VietNotion-v*` (hoặc `desktop-v*` như cũ) để dựng cả hai bản
 # và đăng lên Releases; dùng workflow_dispatch để chỉ dựng thử (không đăng).
 
 on:
   push:
     tags:
+      - "VietNotion-v*"
       - "desktop-v*"
   workflow_dispatch:
 
@@ -55,11 +56,11 @@ jobs:
           name: vietnotion-${{ matrix.target }}
           path: out/*
       - name: Đăng lên Releases
-        if: startsWith(github.ref, 'refs/tags/desktop-v')
+        if: startsWith(github.ref, 'refs/tags/VietNotion-v') || startsWith(github.ref, 'refs/tags/desktop-v')
         uses: softprops/action-gh-release@v2
         with:
           files: out/*
-          name: VietNotion Desktop ${{ github.ref_name }}
+          name: ${{ startsWith(github.ref_name, 'VietNotion-v') && github.ref_name || format('VietNotion Desktop {0}', github.ref_name) }}
           body: |
             **Dùng ngay trên web (không cần cài):** https://vietnotion-qaci.pages.dev
 
