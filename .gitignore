@@ -17,3 +17,5 @@ web/node_modules/
 
 # Bản dựng đóng gói, không commit
 /dist/
+
+VietSoft/

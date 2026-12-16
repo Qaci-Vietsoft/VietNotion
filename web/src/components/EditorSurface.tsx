@@ -5,6 +5,7 @@ import type { VietNotionEditor } from "../editor/createEditor";
 import { mentionItems, type MentionSource } from "../editor/mentionItems";
 import { filterCommands, slashCommands, type SlashCommand } from "../editor/slashCommands";
 import { SlashMenu } from "./SlashMenu";
+import { useTheme } from "../theme";
 
 /**
  * Mặt soạn thảo: khung BlockNote cùng danh sách lệnh gạch chéo của VietNotion.
@@ -31,6 +32,7 @@ export function EditorSurface({
   /** Tắt khi người xem chỉ có quyền xem hoặc nhận xét: máy chủ sẽ từ chối mọi lần lưu. */
   editable?: boolean;
 }) {
+  const { effective: theme } = useTheme();
   return (
     <div
       className="vn-editor-wrap"
@@ -47,6 +49,9 @@ export function EditorSurface({
       editor={editor}
       className={className}
       editable={editable}
+      // Theo nút Giao diện của VietNotion, không theo máy: chọn Sáng trên máy để chế độ tối thì
+      // trình soạn thảo cũng sáng.
+      theme={theme}
       // Danh sách lệnh sẵn có bị tắt để thay bằng danh sách của VietNotion: nhãn tiếng Việt và
       // lọc được khi gõ không dấu.
       slashMenu={false}
