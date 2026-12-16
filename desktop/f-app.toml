@@ -1,6 +1,6 @@
 id = "vietnotion"
 name = "VietNotion"
-version = "1.2.0"
+version = "1.3.0"
 license = "MIT"
 privacy_policy = "https://github.com/Qaci-Vietsoft/VietNotion/blob/main/PRIVACY.md"
 summary = "Không gian làm việc tri thức tiếng Việt: ghi chú, cơ sở dữ liệu và hỏi đáp tài liệu"
@@ -29,8 +29,9 @@ features = [
   "Thư viện mẫu và nhập mẫu từ Notion bằng liên kết",
   "Xuất toàn bộ nội dung ra Markdown",
   "Giao diện VietSoft, có chế độ sáng và tối",
+  "Bảng vẽ toàn màn hình: viết tay bằng bút cảm ứng, hình, mũi tên, chữ và ảnh",
 ]
-release_notes = "Bản 1.2: giao diện làm lại theo design system VietSoft (nền xám nhạt, thẻ trắng, màu chàm, font Be Vietnam Pro); thêm nút chọn giao diện Sáng, Tối hoặc Theo máy; thanh bên, trang ghi chú, trang chủ và thư viện mẫu thống nhất với các app VietSoft khác."
+release_notes = "Bản 1.3: viết tay gộp vào bảng vẽ toàn màn hình (bút cảm ứng, hình, mũi tên, chữ, chèn ảnh; chế độ bút để ngón tay chỉ cuộn), khung viết tay cũ chuyển được sang bảng vẽ; trang giới thiệu mới cho người chưa đăng nhập và trang đăng nhập riêng."
 
 [[platforms]]
 os = "windows"

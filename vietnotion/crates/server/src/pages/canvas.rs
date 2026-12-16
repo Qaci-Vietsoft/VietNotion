@@ -3,8 +3,11 @@
 //! Phần tử của bảng vẽ do trình vẽ ở trình duyệt sinh ra và nằm nguyên trong `props.scene`. Đây là dữ
 //! liệu **từ máy khách** nên [`normalize`] là chỗ duy nhất quyết định cái gì được lưu:
 //!
-//! * chỉ nhận các kiểu phần tử vẽ được (hình, mũi tên, nét, chữ, khung); **ảnh, khung nhúng và iframe bị
+//! * chỉ nhận các kiểu phần tử vẽ được (hình, mũi tên, nét, chữ, khung, ảnh); **khung nhúng và iframe bị
 //!   bỏ** — chúng sẽ tải nội dung từ nơi khác khi mở trang;
+//! * **ảnh** chỉ được giữ khi `fileId` của nó nằm trong `props.files` và tệp đó là một tệp đính kèm của
+//!   chính máy chủ (`/api/attachments/<uuid>`). Địa chỉ ngoài, `data:` hay `javascript:` đều bị bỏ, nên
+//!   mở trang không bao giờ tải gì từ nơi khác;
 //! * liên kết gắn trên phần tử chỉ giữ nếu là `http(s)`, tránh `javascript:` trở thành liên kết bấm được;
 //! * trần số phần tử và dung lượng, để một khối không kéo sập cả trang;
 //! * bản xem trước phải là SVG (hiện qua thẻ `<img>`, không chạy script) và có trần dung lượng.
@@ -14,12 +17,34 @@ use serde_json::{json, Map, Value};
 use crate::ApiError;
 
 /// Kiểu phần tử được lưu.
-pub const ALLOWED: &[&str] = &["rectangle", "diamond", "ellipse", "arrow", "line", "freedraw", "text", "frame"];
+pub const ALLOWED: &[&str] = &["rectangle", "diamond", "ellipse", "arrow", "line", "freedraw", "text", "frame", "image"];
 
 pub const MAX_ELEMENTS: usize = 5_000;
 pub const MAX_SCENE_BYTES: usize = 2 * 1024 * 1024;
 pub const MAX_PREVIEW_BYTES: usize = 300 * 1024;
 pub const MAX_CAPTION_CHARS: usize = 300;
+pub const MAX_IMAGES: usize = 20;
+const ATTACHMENT_PREFIX: &str = "/api/attachments/";
+
+/// `/api/attachments/<uuid>` và không gì khác.
+fn is_attachment_ref(value: &str) -> bool {
+    value.strip_prefix(ATTACHMENT_PREFIX).is_some_and(|id| {
+        id.len() == 36 && id.char_indices().all(|(i, c)| if matches!(i, 8 | 13 | 18 | 23) { c == '-' } else { c.is_ascii_hexdigit() })
+    })
+}
+
+/// Bản đồ `fileId → tham chiếu tệp đính kèm`; mục nào không đúng dạng thì bỏ.
+fn clean_files(raw: Option<Value>) -> Map<String, Value> {
+    let value = match raw {
+        Some(Value::String(text)) => serde_json::from_str(&text).unwrap_or(Value::Null),
+        Some(other) => other,
+        None => Value::Null,
+    };
+    match value {
+        Value::Object(map) => map.into_iter().filter(|(_, v)| v.as_str().is_some_and(is_attachment_ref)).collect(),
+        _ => Map::new(),
+    }
+}
 
 fn safe_link(value: &Value) -> Value {
     match value.as_str().and_then(|raw| url::Url::parse(raw.trim()).ok()) {
@@ -48,8 +73,10 @@ pub fn normalize(props: &mut Map<String, Value>) -> Result<(), ApiError> {
     if items.len() > MAX_ELEMENTS {
         return Err(ApiError::Rejected(format!("Bảng vẽ nhiều hơn {MAX_ELEMENTS} phần tử.")));
     }
+    let files = clean_files(props.remove("files"));
     let mut kept = Vec::with_capacity(items.len());
     let mut dropped = 0usize;
+    let mut images = 0usize;
     for item in items {
         let Value::Object(mut element) = item else {
             return Err(ApiError::Rejected("Mỗi phần tử bảng vẽ phải là một đối tượng.".into()));
@@ -58,6 +85,14 @@ pub fn normalize(props: &mut Map<String, Value>) -> Result<(), ApiError> {
         if !ALLOWED.contains(&kind) {
             dropped += 1;
             continue;
+        }
+        if kind == "image" {
+            let known = element.get("fileId").and_then(Value::as_str).is_some_and(|id| files.contains_key(id));
+            images += 1;
+            if !known || images > MAX_IMAGES {
+                dropped += 1;
+                continue;
+            }
         }
         if element.contains_key("link") {
             let link = safe_link(&element["link"]);
@@ -68,6 +103,12 @@ pub fn normalize(props: &mut Map<String, Value>) -> Result<(), ApiError> {
     if serde_json::to_vec(&kept).map(|bytes| bytes.len()).unwrap_or(usize::MAX) > MAX_SCENE_BYTES {
         return Err(ApiError::Rejected("Bảng vẽ quá lớn (tối đa 2 MB).".into()));
     }
+    // Chỉ giữ tham chiếu của ảnh còn dùng trong bảng vẽ.
+    let used: Map<String, Value> = files
+        .into_iter()
+        .filter(|(id, _)| kept.iter().any(|e| e["type"] == "image" && e["fileId"].as_str() == Some(id.as_str())))
+        .collect();
+    props.insert("files".into(), Value::Object(used));
     props.insert("scene".into(), Value::Array(kept));
     if dropped > 0 {
         props.insert("dropped".into(), json!(dropped));
@@ -99,12 +140,46 @@ mod tests {
     fn drawable_elements_are_kept_and_loading_kinds_are_dropped() {
         let mut p = props(json!({"scene": serde_json::to_string(&json!([
             {"type": "rectangle", "id": "a"}, {"type": "freedraw", "id": "b"}, {"type": "text", "id": "c", "text": "xin chào"},
-            {"type": "image", "id": "d"}, {"type": "embeddable", "id": "e", "link": "https://evil.example"}, {"type": "iframe", "id": "f"}
+            {"type": "image", "id": "d", "fileId": "nope"}, {"type": "embeddable", "id": "e", "link": "https://evil.example"}, {"type": "iframe", "id": "f"}
         ])).unwrap()}));
         normalize(&mut p).unwrap();
         let kinds: Vec<&str> = p["scene"].as_array().unwrap().iter().map(|e| e["type"].as_str().unwrap()).collect();
         assert_eq!(kinds, ["rectangle", "freedraw", "text"]);
         assert_eq!(p["dropped"], 3);
+    }
+
+    const REF: &str = "/api/attachments/3f2b8c1e-5a4d-4e7f-9b21-0c6d8e1a2b3c";
+
+    #[test]
+    fn images_survive_only_when_backed_by_our_own_attachment() {
+        let mut p = props(json!({
+            "scene": [
+                {"type": "image", "id": "1", "fileId": "ok"}, {"type": "image", "id": "2", "fileId": "ext"},
+                {"type": "image", "id": "3", "fileId": "data"}, {"type": "image", "id": "4"}, {"type": "image", "id": "5", "fileId": "missing"}
+            ],
+            "files": {"ok": REF, "ext": "https://evil.example/x.png", "data": "data:image/png;base64,AAAA", "unused": REF}
+        }));
+        normalize(&mut p).unwrap();
+        let ids: Vec<&str> = p["scene"].as_array().unwrap().iter().map(|e| e["id"].as_str().unwrap()).collect();
+        assert_eq!(ids, ["1"]);
+        assert_eq!(p["files"], json!({"ok": REF}));
+        assert_eq!(p["dropped"], 4);
+    }
+
+    #[test]
+    fn attachment_reference_shape_is_strict() {
+        assert!(is_attachment_ref(REF));
+        for bad in ["/api/attachments/../../etc/passwd", "/api/attachments/3f2b8c1e", "https://x/api/attachments/3f2b8c1e-5a4d-4e7f-9b21-0c6d8e1a2b3c", "/api/attachments/3f2b8c1e-5a4d-4e7f-9b21-0c6d8e1a2b3c?x=1"] {
+            assert!(!is_attachment_ref(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn at_most_twenty_images_are_kept() {
+        let scene: Vec<Value> = (0..MAX_IMAGES + 3).map(|i| json!({"type": "image", "id": i.to_string(), "fileId": "a"})).collect();
+        let mut p = props(json!({"scene": scene, "files": {"a": REF}}));
+        normalize(&mut p).unwrap();
+        assert_eq!(p["scene"].as_array().unwrap().len(), MAX_IMAGES);
     }
 
     #[test]

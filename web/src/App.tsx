@@ -13,7 +13,7 @@ import { MembersPanel } from "./components/MembersPanel";
 import { PageEditor } from "./components/PageEditor";
 import { SearchBox } from "./components/SearchBox";
 import { Sidebar, buildTree, type TreeNode } from "./components/Sidebar";
-import { SignIn } from "./components/SignIn";
+import { SignedOut } from "./components/Landing";
 import { TemplatePicker } from "./components/TemplatePicker";
 import { InvitationsBanner } from "./components/InvitationsBanner";
 import { firebaseSignOut } from "./firebase";
@@ -359,7 +359,7 @@ export function App() {
       .catch((reason: Error) => setError(reason.message));
   }
 
-  if (!token) return <SignIn onSignedIn={setToken} />;
+  if (!token) return <SignedOut onSignedIn={setToken} />;
 
   if (workspaces !== null && workspaces.length === 0) {
     return (
