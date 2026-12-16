@@ -1,6 +1,6 @@
 id = "vietnotion"
 name = "VietNotion"
-version = "1.1.0"
+version = "1.2.0"
 license = "MIT"
 privacy_policy = "https://github.com/Qaci-Vietsoft/VietNotion/blob/main/PRIVACY.md"
 summary = "Không gian làm việc tri thức tiếng Việt: ghi chú, cơ sở dữ liệu và hỏi đáp tài liệu"
@@ -28,8 +28,9 @@ features = [
   "Che thông tin định danh trước khi gửi cho mô hình ngôn ngữ",
   "Thư viện mẫu và nhập mẫu từ Notion bằng liên kết",
   "Xuất toàn bộ nội dung ra Markdown",
+  "Giao diện VietSoft, có chế độ sáng và tối",
 ]
-release_notes = "Bản 1.1: vào không gian là thấy trang của cả nhóm (mục Không gian chung và Riêng tư); chia sẻ làm lại theo kiểu Notion; lệnh \"/\" tìm được bằng tiếng Việt và tiếng Anh; Copilot che số căn cước, số điện thoại trong câu trả lời; hai người cùng mở một trang không còn mất chữ của nhau; sửa 20 lỗi khi các chức năng đi cùng nhau (thùng rác, sao chép, lịch sử phiên bản, tìm kiếm)."
+release_notes = "Bản 1.2: giao diện làm lại theo design system VietSoft (nền xám nhạt, thẻ trắng, màu chàm, font Be Vietnam Pro); thêm nút chọn giao diện Sáng, Tối hoặc Theo máy; thanh bên, trang ghi chú, trang chủ và thư viện mẫu thống nhất với các app VietSoft khác."
 
 [[platforms]]
 os = "windows"
