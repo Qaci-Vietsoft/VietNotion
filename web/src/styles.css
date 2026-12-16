@@ -1,71 +1,120 @@
 /*
- * Bộ màu lấy đúng từ Orca (biến `:root` và `.dark` trong bản dựng của Orca): nền trung tính,
- * thanh bên tách bằng một nấc sáng, viền là trắng/đen trong suốt thay vì xám đặc, màu nhấn AI
- * là tím (violet-400). Tên biến `--vn-*` giữ nguyên để mọi quy tắc cũ tự theo bộ màu mới.
+ * Bộ màu theo design system VietSoft (VietSoft/tokens.css, khung "VietNotion · ghi chú" trong
+ * V-Launcher): nền trang xám rất nhạt, thanh bên và thẻ trắng, một màu nhấn chàm lấy từ logo.
+ * Tên biến `--vn-*` giữ nguyên để mọi quy tắc cũ tự theo bộ màu mới.
+ *
+ * Chế độ: `data-theme="light" | "dark"` trên <html> do nút Giao diện đặt; không có thuộc tính thì
+ * theo máy (`prefers-color-scheme`).
  */
 :root {
-  --vn-bg: #ffffff;
-  --vn-sidebar: #fafafa;
-  --vn-surface: #ffffff;
-  --vn-panel: #ffffff;
-  --vn-hover: #f5f5f5;
-  --vn-active: #ebebeb;
-  --vn-border: #e5e5e5;
-  --vn-border-strong: #d4d4d4;
-  --vn-text: #0a0a0a;
-  --vn-muted: #696969;
-  --vn-primary: #171717;
-  --vn-primary-fg: #fafafa;
-  --vn-accent: #2563eb;
+  --vn-bg: #f5f5f7; /* vs-bg: nền trang */
+  --vn-sidebar: #ffffff; /* vs-card */
+  --vn-surface: #ffffff; /* vs-card: ô nhập, khối mã */
+  --vn-panel: #ffffff; /* vs-card: hộp thoại, menu */
+  --vn-hover: #efeff2; /* vs-muted */
+  --vn-active: #e7e7ec;
+  --vn-border: #e0e0e5; /* vs-border */
+  --vn-border-strong: #cfcfd6;
+  --vn-text: #1d1d1f; /* vs-heading */
+  --vn-body: #3a3a3c; /* vs-fg: chữ thân */
+  --vn-muted: #626267; /* vs-muted-fg */
+  --vn-primary: #4338ca; /* vs-primary-strong: nút chính */
+  --vn-primary-fg: #ffffff;
+  --vn-accent: #4338ca; /* link, mục đang chọn, vòng focus */
   /* Chữ trên nền màu nhấn: đủ tương phản 4.5:1 ở cả hai chế độ. */
   --vn-on-accent: #ffffff;
-  --vn-ai: #7c3aed;
+  --vn-ai: #5b5bd6;
   --vn-danger: #dc2626;
-  --vn-danger-bg: #fef2f2;
-  --vn-shadow: 0 8px 28px rgb(0 0 0 / 12%);
-  --vn-radius: 10px;
-  --vn-radius-sm: 6px;
-  /* Tông nền nhạt cho khối nhấn mạnh và nhãn, như Notion. */
-  --vn-tint-gray: #f1f1ef;
-  --vn-tint-blue: #e7f0fd;
-  --vn-tint-yellow: #fbf3db;
-  --vn-tint-red: #fdebec;
-  --vn-tint-green: #edf3ec;
-  --vn-tint-purple: #f3eef9;
+  --vn-danger-bg: #fdecec;
+  --vn-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 8px 24px rgb(0 0 0 / 6%);
+  --vn-radius: 12px;
+  --vn-radius-sm: 8px;
+  --vn-radius-lg: 20px;
+  /* Tông nền nhạt cho khối nhấn mạnh và nhãn: cặp trạng thái của VietSoft. */
+  --vn-tint-gray: #efeff2;
+  --vn-tint-blue: #ececfb; /* vs-info-bg */
+  --vn-tint-yellow: #fdf3dc; /* vs-wait-bg */
+  --vn-tint-red: #fdecec; /* vs-bad-bg */
+  --vn-tint-green: #e8f5ec; /* vs-ok-bg */
+  --vn-tint-purple: #ececfb;
+  --vn-info-fg: #3730a3;
+  --vn-wait-fg: #8a4b08;
+  --vn-bad-fg: #991b1b;
+  --vn-ok-fg: #166534;
   font-family: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  color-scheme: light dark;
+  color-scheme: light;
   /* Thang lớp chồng cố định, thay cho các z-index tuỳ tiện. */
   --vn-z-fab: 30;
   --vn-z-drawer: 50;
   --vn-focus: var(--vn-accent);
 }
 
+:root[data-theme="dark"] {
+  --vn-bg: #000000;
+  --vn-sidebar: #1c1c1e;
+  --vn-surface: #1c1c1e;
+  --vn-panel: #1c1c1e;
+  --vn-hover: #2c2c2e;
+  --vn-active: #38383a;
+  --vn-border: #38383a;
+  --vn-border-strong: #48484a;
+  --vn-text: #f5f5f7;
+  --vn-body: #d1d1d6;
+  --vn-muted: #a1a1a6;
+  --vn-primary: #5e5ce6;
+  --vn-primary-fg: #ffffff;
+  /* Nền tối: chàm đậm chỉ đạt 3,36:1 nên link và mục chọn dùng chàm sáng (vs-secondary). */
+  --vn-accent: #a5a4f7;
+  --vn-on-accent: #1c1c1e;
+  --vn-ai: #a5a4f7;
+  --vn-danger: #f87171;
+  --vn-danger-bg: #3f1010;
+  --vn-shadow: none;
+  --vn-tint-gray: #2c2c2e;
+  --vn-tint-blue: #25244a;
+  --vn-tint-yellow: #3d2a06;
+  --vn-tint-red: #3f1010;
+  --vn-tint-green: #163a24;
+  --vn-tint-purple: #25244a;
+  --vn-info-fg: #d6d5fb;
+  --vn-wait-fg: #fde68a;
+  --vn-bad-fg: #fecaca;
+  --vn-ok-fg: #bbf7d0;
+  color-scheme: dark;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
-    --vn-bg: #0a0a0a;
-    --vn-sidebar: #171717;
-    --vn-surface: #171717;
-    --vn-panel: #1f1f23;
-    --vn-hover: #262626;
-    --vn-active: #404040;
-    --vn-border: #ffffff12;
-    --vn-border-strong: #ffffff24;
-    --vn-text: #f0f0f0;
-    --vn-muted: #acacac;
-    --vn-primary: #e5e5e5;
-    --vn-primary-fg: #171717;
-    --vn-accent: #7aa2ff;
-    --vn-on-accent: #0a0a0a;
-    --vn-ai: #a78bfa;
+  :root:not([data-theme="light"]) {
+    --vn-bg: #000000;
+    --vn-sidebar: #1c1c1e;
+    --vn-surface: #1c1c1e;
+    --vn-panel: #1c1c1e;
+    --vn-hover: #2c2c2e;
+    --vn-active: #38383a;
+    --vn-border: #38383a;
+    --vn-border-strong: #48484a;
+    --vn-text: #f5f5f7;
+    --vn-body: #d1d1d6;
+    --vn-muted: #a1a1a6;
+    --vn-primary: #5e5ce6;
+    --vn-primary-fg: #ffffff;
+    --vn-accent: #a5a4f7;
+    --vn-on-accent: #1c1c1e;
+    --vn-ai: #a5a4f7;
     --vn-danger: #f87171;
-    --vn-danger-bg: #2a1414;
-    --vn-shadow: 0 12px 36px rgb(0 0 0 / 55%);
-    --vn-tint-gray: #252525;
-    --vn-tint-blue: #172338;
-    --vn-tint-yellow: #2d2611;
-    --vn-tint-red: #33191a;
-    --vn-tint-green: #17271c;
-    --vn-tint-purple: #241b33;
+    --vn-danger-bg: #3f1010;
+    --vn-shadow: none;
+    --vn-tint-gray: #2c2c2e;
+    --vn-tint-blue: #25244a;
+    --vn-tint-yellow: #3d2a06;
+    --vn-tint-red: #3f1010;
+    --vn-tint-green: #163a24;
+    --vn-tint-purple: #25244a;
+    --vn-info-fg: #d6d5fb;
+    --vn-wait-fg: #fde68a;
+    --vn-bad-fg: #fecaca;
+    --vn-ok-fg: #bbf7d0;
+    color-scheme: dark;
   }
 }
 
@@ -2921,27 +2970,21 @@ textarea {
 }
 
 .vn-approval-chip[data-status="approved"] {
-  color: #166534;
-  border-color: #86efac;
-  background: #f0fdf4;
+  color: var(--vn-ok-fg);
+  border-color: transparent;
+  background: var(--vn-tint-green);
 }
 
 .vn-approval-chip[data-status="pending"] {
-  color: #92400e;
-  border-color: #fcd34d;
-  background: #fffbeb;
+  color: var(--vn-wait-fg);
+  border-color: transparent;
+  background: var(--vn-tint-yellow);
 }
 
 .vn-approval-chip[data-status="returned"] {
-  color: #991b1b;
-  border-color: #fca5a5;
-  background: #fef2f2;
-}
-
-@media (prefers-color-scheme: dark) {
-  .vn-approval-chip[data-status="approved"] { color: #86efac; background: transparent; }
-  .vn-approval-chip[data-status="pending"] { color: #fcd34d; background: transparent; }
-  .vn-approval-chip[data-status="returned"] { color: #fca5a5; background: transparent; }
+  color: var(--vn-bad-fg);
+  border-color: transparent;
+  background: var(--vn-tint-red);
 }
 
 /* Tích hợp ----------------------------------------------------------------------- */
@@ -3746,4 +3789,349 @@ summary {
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--vn-muted);
+}
+
+/* =====================================================================================
+ * Design system VietSoft — khung "VietNotion · ghi chú" của V-Launcher.
+ * Gom ở cuối để đè lên dáng vẻ cũ; màu lấy từ biến `--vn-*` đã nối với token VietSoft.
+ * ===================================================================================== */
+
+body {
+  color: var(--vn-body);
+}
+
+/* Thanh bên trắng, tách vùng chính bằng một đường viền. */
+.vn-side {
+  width: 248px;
+  flex-basis: 248px;
+  background: var(--vn-sidebar);
+  font-size: 0.9375rem;
+  color: var(--vn-text);
+}
+
+.vn-side-top {
+  gap: 12px;
+  padding: 16px 12px 8px;
+}
+
+/* Ô chữ cái của không gian: nền chàm nhạt, chữ chàm (vs-info). */
+.vn-logo {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--vn-radius-sm);
+  background: var(--vn-tint-blue);
+  color: var(--vn-info-fg);
+  font-size: 0.8125rem;
+}
+
+.vn-side-brand select {
+  font-weight: 700;
+  font-size: 0.9375rem;
+  color: var(--vn-text);
+}
+
+.vn-side .vn-search input {
+  background: var(--vn-surface);
+  border-color: var(--vn-border);
+  border-radius: var(--vn-radius-sm);
+  padding: 8px 12px;
+}
+
+/* Mục điều hướng: đang chọn thì nền xám nhạt và vạch chàm bên trái, như V-Launcher. */
+.vn-nav {
+  gap: 2px;
+  padding: 4px 8px 8px;
+}
+
+.vn-nav-item {
+  padding: 8px 10px;
+  border-radius: var(--vn-radius-sm);
+  font-weight: 500;
+}
+
+.vn-nav-item:hover:not(:disabled) {
+  background: var(--vn-hover);
+}
+
+.vn-nav-item[aria-current="page"] {
+  background: var(--vn-hover);
+  box-shadow: inset 3px 0 0 var(--vn-accent);
+  font-weight: 700;
+}
+
+.vn-side .vn-sidebar h2 {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--vn-muted);
+}
+
+.vn-side .vn-tree-row {
+  min-height: 32px;
+}
+
+.vn-side .vn-tree-row.is-selected {
+  background: var(--vn-hover);
+}
+
+.vn-side .vn-tree-row.is-selected .vn-tree-title {
+  font-weight: 700;
+}
+
+.vn-side .vn-tree-title {
+  font-weight: 500;
+}
+
+.vn-leaf-icon {
+  color: var(--vn-muted);
+}
+
+.vn-avatar {
+  background: var(--vn-tint-blue);
+  color: var(--vn-info-fg);
+  font-weight: 700;
+}
+
+.vn-side-foot {
+  padding: 10px 12px;
+}
+
+.vn-side-foot .vn-me {
+  font-weight: 600;
+  color: var(--vn-text);
+}
+
+.vn-theme-button {
+  display: inline-grid;
+  place-items: center;
+}
+
+/* Vùng chính: nền xám nhạt, cột nội dung như một tờ giấy không viền. */
+.vn-page-head h1,
+.vn-title-input {
+  font-size: 2.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--vn-text);
+}
+
+.vn-crumb {
+  color: var(--vn-muted);
+}
+
+.vn-crumb strong {
+  color: var(--vn-text);
+}
+
+/* Trình soạn thảo: chữ thân vs-fg, tiêu đề vs-heading, menu trên thẻ trắng. */
+.vn-editor {
+  --bn-colors-editor-text: var(--vn-body);
+  --bn-colors-menu-background: var(--vn-panel);
+  --bn-colors-hovered-background: var(--vn-hover);
+  --bn-colors-selected-background: var(--vn-accent);
+  --bn-colors-selected-text: var(--vn-on-accent);
+  --bn-border-radius: var(--vn-radius-sm);
+}
+
+.vn-editor .bn-block-content[data-content-type="heading"] {
+  color: var(--vn-text);
+}
+
+.vn-editor .bn-block-content[data-content-type="heading"] h2,
+.vn-editor .bn-block-content[data-content-type="heading"] h3 {
+  font-weight: 700;
+}
+
+.vn-editor [data-content-type="checkListItem"] input[type="checkbox"] {
+  accent-color: var(--vn-text);
+}
+
+/* Khối nhấn mạnh: nền màu trạng thái, không viền, bo 12px (vs-info, vs-wait, vs-bad, vs-ok). */
+.vn-callout {
+  border: none;
+  border-radius: var(--vn-radius);
+  padding: 12px 16px;
+  font-weight: 500;
+}
+
+.vn-callout[data-level="note"] {
+  background: var(--vn-tint-blue);
+  color: var(--vn-info-fg);
+}
+
+.vn-callout[data-level="warning"] {
+  background: var(--vn-tint-yellow);
+  color: var(--vn-wait-fg);
+}
+
+.vn-callout[data-level="danger"] {
+  background: var(--vn-tint-red);
+  color: var(--vn-bad-fg);
+}
+
+.vn-callout[data-level="success"] {
+  background: var(--vn-tint-green);
+  color: var(--vn-ok-fg);
+}
+
+/* Trang chủ: thẻ trắng bo 20px trên nền xám. */
+.vn-home h1 {
+  font-size: 2.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--vn-text);
+}
+
+.vn-quick button {
+  padding: 20px;
+  border-radius: var(--vn-radius-lg);
+  border-color: var(--vn-border);
+  background: var(--vn-surface);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.vn-quick button:hover:not(:disabled) {
+  background: var(--vn-surface);
+  border-color: var(--vn-accent);
+  transform: translateY(-1px);
+}
+
+.vn-quick .vn-quick-icon {
+  color: var(--vn-accent);
+}
+
+/* Hộp thoại và menu: thẻ trắng bo 12px. */
+.vn-panel {
+  border-radius: var(--vn-radius);
+  background: var(--vn-panel);
+  box-shadow: var(--vn-shadow);
+}
+
+.vn-menu {
+  border-radius: var(--vn-radius);
+  background: var(--vn-panel);
+}
+
+/* Nút chính màu chàm, chữ trắng (vs-cta). */
+.is-primary {
+  background: var(--vn-primary);
+  color: var(--vn-primary-fg);
+  border-color: var(--vn-primary);
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vn-quick button {
+    transition: none;
+  }
+  .vn-quick button:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* Thư viện ở trang chủ: một thẻ trắng bo 20px, các dòng ngăn bằng đường kẻ nhạt (như "App của tôi"). */
+.vn-library ul {
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius-lg);
+  background: var(--vn-surface);
+  overflow: hidden;
+}
+
+.vn-library li:last-child {
+  border-bottom: none;
+}
+
+.vn-library li button {
+  padding: 14px 20px;
+  color: var(--vn-text);
+  font-weight: 500;
+}
+
+.vn-library li button:hover:not(:disabled) {
+  background: var(--vn-hover);
+}
+
+.vn-library h2 {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--vn-text);
+  margin-bottom: 12px;
+}
+
+/* Ô đánh dấu trong ghi chú cỡ 18px như bản mẫu. */
+.vn-editor [data-content-type="checkListItem"] input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+}
+
+/* Bìa thẻ mẫu: tám màu nhạt như thẻ app trong Store của V-Launcher. */
+:root {
+  --vn-cover-1: #dde4f6;
+  --vn-cover-2: #d7e9e3;
+  --vn-cover-3: #efe6d6;
+  --vn-cover-4: #f3dde2;
+  --vn-cover-5: #d6e9ee;
+  --vn-cover-6: #e7e0f3;
+  --vn-cover-7: #e0e0e5;
+  --vn-cover-8: #f6e2d8;
+}
+
+:root[data-theme="dark"] {
+  --vn-cover-1: #1e2640;
+  --vn-cover-2: #17302a;
+  --vn-cover-3: #332b1d;
+  --vn-cover-4: #3a2128;
+  --vn-cover-5: #16313a;
+  --vn-cover-6: #2a2340;
+  --vn-cover-7: #2c2c2e;
+  --vn-cover-8: #3a2a20;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --vn-cover-1: #1e2640;
+    --vn-cover-2: #17302a;
+    --vn-cover-3: #332b1d;
+    --vn-cover-4: #3a2128;
+    --vn-cover-5: #16313a;
+    --vn-cover-6: #2a2340;
+    --vn-cover-7: #2c2c2e;
+    --vn-cover-8: #3a2a20;
+  }
+}
+
+/* Thẻ mẫu: thẻ trắng bo 20px, bìa tràn mép trên. */
+.vn-gallery-card {
+  padding: 0;
+  gap: 0;
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius-lg);
+  background: var(--vn-surface);
+  overflow: hidden;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.vn-gallery-card:hover:not(:disabled) {
+  background: var(--vn-surface);
+  border-color: var(--vn-accent);
+  transform: translateY(-1px);
+}
+
+.vn-gallery-cover {
+  min-height: 92px;
+}
+
+.vn-gallery-text {
+  padding: 14px 16px 16px;
+}
+
+.vn-gallery-text strong {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--vn-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vn-gallery-card { transition: none; }
+  .vn-gallery-card:hover:not(:disabled) { transform: none; }
 }

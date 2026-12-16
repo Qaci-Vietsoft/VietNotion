@@ -131,7 +131,7 @@ export function TemplatePicker({
                 aria-label={`Tạo trang từ mẫu ${name}`}
                 onClick={() => create(template)}
               >
-                <span className="vn-gallery-cover" style={{ background: cover(groupOf(template)) }} aria-hidden="true">
+                <span className="vn-gallery-cover" style={{ background: cover(template.title) }} aria-hidden="true">
                   {icon}
                 </span>
                 <span className="vn-gallery-text">
@@ -166,16 +166,10 @@ function splitIcon(title: string): { icon: string; name: string } {
   return match ? { icon: match[1], name: match[2] } : { icon: "▦", name: title };
 }
 
-/** Màu bìa theo nhóm, để các mẫu cùng nhóm cùng một tông và dễ nhìn ra nhóm. */
+/** Màu bìa theo từng mẫu (như thẻ app trong Store): cùng tên thì luôn cùng màu. */
 function cover(group: string): string {
-  const tints = [
-    "var(--vn-tint-blue)",
-    "var(--vn-tint-purple)",
-    "var(--vn-tint-green)",
-    "var(--vn-tint-yellow)",
-    "var(--vn-tint-red)",
-    "var(--vn-tint-gray)",
-  ];
+  // Tám màu bìa nhạt như thẻ app trong Store của V-Launcher (không dùng màu trạng thái).
+  const tints = Array.from({ length: 8 }, (_, index) => `var(--vn-cover-${index + 1})`);
   let hash = 0;
   for (const char of group) hash = (hash * 31 + char.codePointAt(0)!) >>> 0;
   return tints[hash % tints.length];

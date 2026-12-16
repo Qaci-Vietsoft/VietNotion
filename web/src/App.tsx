@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, storedToken, storeToken, type AppNotification, type Invitation, type PageNode, type PendingApproval, type Workspace } from "./api";
 import { ChatPanel } from "./components/ChatPanel";
 import { linkedPage } from "./links";
+import { nextTheme, setTheme, THEME_LABEL, useTheme } from "./theme";
 import { Home, homePages } from "./components/Home";
 import { AuditPanel } from "./components/AuditPanel";
 import { BackupPanel } from "./components/BackupPanel";
@@ -19,7 +20,7 @@ import { firebaseSignOut } from "./firebase";
 import { forgetAll } from "./offline";
 import { startBackgroundSync } from "./offlineSync";
 import { loadDiagramSettings } from "./editor/diagramRuntime";
-import { Archive, Bell, House, Icon, LayoutTemplate, Menu, PenLine, Plug, ScrollText, Sparkles, Stamp, Users, Zap } from "./components/icons";
+import { Archive, Bell, House, Icon, LayoutTemplate, Menu, MonitorSmartphone, Moon, PenLine, Plug, ScrollText, Sparkles, Stamp, Sun, Users, Zap } from "./components/icons";
 
 /**
  * Vỏ ứng dụng: đăng nhập, chọn không gian làm việc, cây trang, trình soạn thảo và tìm kiếm.
@@ -547,6 +548,7 @@ export function App() {
             {(myName ?? "?").slice(0, 1).toUpperCase()}
           </span>
           <span className="vn-me">{myName ?? "…"}</span>
+          <ThemeButton />
           <button
             type="button"
             onClick={() => {
@@ -761,5 +763,23 @@ export function App() {
         />
       ) : null}
     </div>
+  );
+}
+
+/** Nút Giao diện ở chân thanh bên: bấm để đổi Sáng → Tối → Theo máy. */
+function ThemeButton() {
+  const { choice } = useTheme();
+  const next = nextTheme(choice);
+  const glyph = choice === "light" ? Sun : choice === "dark" ? Moon : MonitorSmartphone;
+  return (
+    <button
+      type="button"
+      className="vn-icon-button vn-theme-button"
+      aria-label={`Giao diện: ${THEME_LABEL[choice]}. Bấm để chuyển sang ${THEME_LABEL[next]}`}
+      title={`Giao diện: ${THEME_LABEL[choice]}`}
+      onClick={() => setTheme(next)}
+    >
+      <Icon as={glyph} />
+    </button>
   );
 }

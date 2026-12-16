@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import type { PageNode } from "../api";
-import { ChevronDown, ChevronRight, Database, Eye, Icon, MessageSquare, Plus, Trash2 } from "./icons";
+import { ChevronDown, ChevronRight, Database, Eye, FileText, Icon, MessageSquare, Plus, Trash2 } from "./icons";
 
 export interface TreeNode extends PageNode {
   children: TreeNode[];
@@ -79,7 +79,7 @@ function Row({
           onClick={() => setOpen(!open)}
           disabled={!hasChildren}
         >
-          {hasChildren ? <Icon as={open ? ChevronDown : ChevronRight} size={14} /> : <span className="vn-twisty-dot" aria-hidden="true" />}
+          {hasChildren ? <Icon as={open ? ChevronDown : ChevronRight} size={14} /> : <Icon as={FileText} size={15} className="vn-leaf-icon" />}
         </button>
         <button type="button" className="vn-tree-title" onClick={() => props.onSelect(node.id)}>
           {node.is_database ? <span className="vn-db-mark" role="img" aria-label="Bảng dữ liệu"><Icon as={Database} size={14} /> </span> : null}

@@ -45,7 +45,10 @@ export function SearchBox({
       <input
         type="search"
         value={query}
-        placeholder="Tìm trong không gian (gõ không dấu cũng được)"
+        // Chữ gợi ý ngắn cho vừa thanh bên (như bản mẫu VietSoft); tên đầy đủ cho trình đọc màn hình.
+        placeholder="Tìm trang"
+        aria-label="Tìm trong không gian (gõ không dấu cũng được)"
+        title="Gõ không dấu cũng được"
         onChange={(event) => setQuery(event.target.value)}
       />
       {error ? <p className="vn-error">{error}</p> : null}
