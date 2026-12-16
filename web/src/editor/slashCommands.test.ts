@@ -49,7 +49,7 @@ describe("lệnh gạch chéo — tìm bằng tiếng Việt và tiếng Anh", (
     ["whiteboard", "canvas"],
     ["mermaid", "diagram-mermaid"],
     ["flowchart", "diagram-mermaid"],
-    ["handwriting", "handwriting"],
+    ["handwriting", "canvas"],
     // Tiếng Việt có dấu.
     ["Tiêu đề 1", "heading-1"],
     ["tiêu đề 2", "heading-2"],
@@ -65,7 +65,7 @@ describe("lệnh gạch chéo — tìm bằng tiếng Việt và tiếng Anh", (
     ["đường kẻ", "divider"],
     ["nhúng", "embed"],
     ["bảng vẽ", "canvas"],
-    ["viết tay", "handwriting"],
+    ["viết tay", "canvas"],
     ["sơ đồ", "diagram-mermaid"],
     // Tiếng Việt không dấu.
     ["tieu de 3", "heading-3"],

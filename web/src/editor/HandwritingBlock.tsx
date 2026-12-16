@@ -1,6 +1,7 @@
 import { createReactBlockSpec } from "@blocknote/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { strokesToScene } from "./canvas/fromStrokes";
 import { FrameResizeGrip } from "./FrameResize";
 
 /**
@@ -279,6 +280,30 @@ export const HandwritingBlock = createReactBlockSpec(
               onLive={setLiveHeight}
               onCommit={(next) => editor.updateBlock(block, { props: { height: next } })}
             />
+          ) : null}
+          {editor.isEditable ? (
+            <button
+              type="button"
+              className="vn-ink-convert"
+              contentEditable={false}
+              onClick={() =>
+                editor.replaceBlocks(
+                  [block],
+                  [
+                    {
+                      type: "canvas",
+                      props: {
+                        scene: JSON.stringify(strokesToScene(strokes)),
+                        caption: String(block.props.caption ?? ""),
+                        height: Math.max(240, Number(block.props.height) || 240),
+                      },
+                    } as never,
+                  ],
+                )
+              }
+            >
+              ⤢ Chuyển sang bảng vẽ (thêm hình, chữ, ảnh)
+            </button>
           ) : null}
           {editor.isEditable ? (
             <input

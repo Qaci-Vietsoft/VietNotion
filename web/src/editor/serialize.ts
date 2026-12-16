@@ -1,4 +1,5 @@
 import { parseScene } from "./CanvasBlock";
+import { parseFiles as parseFileMap } from "./canvas/images";
 import { parseStrokes } from "./HandwritingBlock";
 import { parseInlineStyles, type StyledText } from "./markdown";
 
@@ -292,7 +293,7 @@ export function docToBlocks(document: EditorBlock[]): DraftBlock[] {
           withChildren({
             type: "canvas",
             content: caption || `Bảng vẽ tự do (${scene.length} đối tượng)`,
-            props: { scene, preview: (props.preview as string) ?? "", caption, ...heightProp(props.height) },
+            props: { scene, preview: (props.preview as string) ?? "", caption, files: parseFileMap(props.files), ...heightProp(props.height) },
           }),
         );
         break;
@@ -532,6 +533,7 @@ function convert(blocks: ServerBlock[]): EditorBlock[] {
             type: "canvas",
             props: {
               scene: JSON.stringify(block.props?.scene ?? []),
+              files: JSON.stringify(block.props?.files ?? {}),
               preview: (block.props?.preview as string) ?? "",
               caption: (block.props?.caption as string) ?? "",
               ...heightProp(block.props?.height),

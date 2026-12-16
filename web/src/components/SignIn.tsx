@@ -20,9 +20,49 @@ import {
  * mật khẩu; bản chạy ở máy dùng đăng nhập phát triển gõ tên, chỉ hoạt động khi máy chủ chạy với
  * `VIETNOTION_DEV_AUTH=true`.
  */
-export function SignIn({ onSignedIn }: { onSignedIn: (token: string) => void }) {
+/**
+ * Trang đăng nhập riêng: một thẻ ở giữa, phía sau là khung ứng dụng làm mờ (dựng bằng CSS, chỉ để
+ * trang trí nên ẩn khỏi trình đọc màn hình). Có đường về trang giới thiệu.
+ */
+function SignInLayout({ children, signup = false }: { children: React.ReactNode; signup?: boolean }) {
+  return (
+    <main className="vn-auth">
+      <div className="vn-auth-backdrop" aria-hidden="true">
+        <div className="vn-auth-ghost-side">
+          {Array.from({ length: 10 }, (_, i) => (
+            <i key={i} style={{ width: `${50 + ((i * 37) % 40)}%` }} />
+          ))}
+        </div>
+        <div className="vn-auth-ghost-main">
+          <b />
+          <i />
+          <i />
+          <i />
+          <div>
+            <u />
+            <u />
+            <u />
+          </div>
+        </div>
+      </div>
+      <div className="vn-auth-card">
+        <a className="vn-auth-back" href="#/">
+          ← Trang chủ
+        </a>
+        <span className="vn-auth-logo" aria-hidden="true">
+          V
+        </span>
+        <h1>VietNotion: không gian làm việc của công ty.</h1>
+        <p className="vn-auth-sub">{signup ? "Tạo tài khoản để bắt đầu" : "Đăng nhập để tiếp tục"}</p>
+        {children}
+      </div>
+    </main>
+  );
+}
+
+export function SignIn({ onSignedIn, signup = false }: { onSignedIn: (token: string) => void; signup?: boolean }) {
   return firebaseEnabled ? (
-    <FirebaseSignIn onSignedIn={onSignedIn} />
+    <FirebaseSignIn onSignedIn={onSignedIn} signup={signup} />
   ) : (
     <DevSignIn onSignedIn={onSignedIn} />
   );
@@ -53,10 +93,9 @@ function DevSignIn({ onSignedIn }: { onSignedIn: (token: string) => void }) {
   }
 
   return (
-    <main className="vn-signin">
+    <SignInLayout>
       <form onSubmit={submit}>
-        <h1>VietNotion</h1>
-        <label htmlFor="subject">Tên người dùng</label>
+                <label htmlFor="subject">Tên người dùng</label>
         <input
           id="subject"
           value={subject}
@@ -70,12 +109,12 @@ function DevSignIn({ onSignedIn }: { onSignedIn: (token: string) => void }) {
         </button>
         {error ? <p className="vn-error">{error}</p> : null}
       </form>
-    </main>
+    </SignInLayout>
   );
 }
 
-function FirebaseSignIn({ onSignedIn }: { onSignedIn: (token: string) => void }) {
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+function FirebaseSignIn({ onSignedIn, signup: startSignup }: { onSignedIn: (token: string) => void; signup: boolean }) {
+  const [mode, setMode] = useState<"signin" | "signup">(startSignup ? "signup" : "signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState<string | null>(null);
@@ -127,9 +166,9 @@ function FirebaseSignIn({ onSignedIn }: { onSignedIn: (token: string) => void })
 
   if (pending !== null) {
     return (
-      <main className="vn-signin">
+      <SignInLayout>
         <form onSubmit={(event) => event.preventDefault()}>
-          <h1>Xác minh email</h1>
+          <h2>Xác minh email</h2>
           <p>
             Đã gửi thư xác minh tới <strong>{pending}</strong>. Bấm link trong thư (xem cả mục
             Spam), rồi quay lại đây.
@@ -178,13 +217,13 @@ function FirebaseSignIn({ onSignedIn }: { onSignedIn: (token: string) => void })
           {info ? <p role="status">{info}</p> : null}
           {error ? <p className="vn-error">{error}</p> : null}
         </form>
-      </main>
+      </SignInLayout>
     );
   }
 
   const signup = mode === "signup";
   return (
-    <main className="vn-signin">
+    <SignInLayout signup={signup}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -195,8 +234,7 @@ function FirebaseSignIn({ onSignedIn }: { onSignedIn: (token: string) => void })
           );
         }}
       >
-        <h1>VietNotion</h1>
-        <button type="button" disabled={busy || !loaded} onClick={() => void run(signInWithGoogle)}>
+                <button type="button" disabled={busy || !loaded} onClick={() => void run(signInWithGoogle)}>
           Đăng nhập bằng Google
         </button>
         <p className="vn-signin-or">hoặc dùng email</p>
@@ -255,6 +293,6 @@ function FirebaseSignIn({ onSignedIn }: { onSignedIn: (token: string) => void })
         {info ? <p role="status">{info}</p> : null}
         {error ? <p className="vn-error">{error}</p> : null}
       </form>
-    </main>
+    </SignInLayout>
   );
 }

@@ -1,6 +1,7 @@
 import { createReactBlockSpec } from "@blocknote/react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 
+import { parseFiles } from "./canvas/images";
 import { FrameResizeGrip } from "./FrameResize";
 
 /**
@@ -30,6 +31,8 @@ export const CanvasBlock = createReactBlockSpec(
     content: "none",
     propSchema: {
       scene: { default: "[]" },
+      /** Bản đồ `fileId → /api/attachments/<id>` của ảnh trong bảng vẽ (chuỗi JSON như `scene`). */
+      files: { default: "{}" },
       preview: { default: "" },
       caption: { default: "" },
       height: { default: 240 },
@@ -56,7 +59,7 @@ export const CanvasBlock = createReactBlockSpec(
             aria-label={scene.length ? "Mở bảng vẽ tự do" : "Mở bảng vẽ tự do (đang trống)"}
             onClick={() => setOpen(true)}
           >
-            {src ? <img src={src} alt={caption || "Bản xem trước bảng vẽ"} /> : <span className="vn-hint">{scene.length ? "Bấm để mở bảng vẽ" : "Bảng vẽ trống — bấm để bắt đầu viết và vẽ"}</span>}
+            {src ? <img src={src} alt={caption || "Bản xem trước bảng vẽ"} /> : <span className="vn-hint">{scene.length ? "Bấm để mở bảng vẽ" : "Bảng vẽ trống — bấm để viết tay, vẽ hình, gõ chữ"}</span>}
           </button>
           <div className="vn-canvas-meta">
             <span>
@@ -76,8 +79,10 @@ export const CanvasBlock = createReactBlockSpec(
                 editable={editor.isEditable}
                 caption={caption}
                 onCaption={(next) => editor.updateBlock(block, { props: { caption: next } })}
-                onSave={(elements, nextPreview) =>
-                  editor.updateBlock(block, { props: { scene: JSON.stringify(elements), preview: nextPreview } })
+                files={parseFiles(block.props.files)}
+                upload={(file) => editor.uploadFile!(file) as Promise<string>}
+                onSave={(elements, nextPreview, nextFiles) =>
+                  editor.updateBlock(block, { props: { scene: JSON.stringify(elements), preview: nextPreview, files: JSON.stringify(nextFiles) } })
                 }
                 onClose={() => setOpen(false)}
               />
