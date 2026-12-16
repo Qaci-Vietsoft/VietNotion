@@ -85,7 +85,8 @@ async fn tokens__khong_tu_quan_ly_token_va_thu_hoi_co_hieu_luc_ngay() {
 async fn tokens__hanh_dong_dung_bang_quyen_cua_chu_token() {
     support::with_database(|pool| async move {
         let api = Harness::new(pool).await;
-        sqlx::query("INSERT INTO pages(workspace_id, title, created_by) VALUES (1, 'Riêng của chủ', 1)").execute(&api.pool).await.unwrap();
+        sqlx::raw_sql("INSERT INTO pages(workspace_id, title, created_by) VALUES (1, 'Riêng của chủ', 1);
+             UPDATE pages SET member_role = NULL;").execute(&api.pool).await.unwrap();
         sqlx::query("INSERT INTO page_permissions VALUES (2, 1, 'owner')").execute(&api.pool).await.ok();
         let (_, token) = make(&api, VIEWER, "write").await;
         // Người dùng 2 chỉ có quyền trên trang 1.

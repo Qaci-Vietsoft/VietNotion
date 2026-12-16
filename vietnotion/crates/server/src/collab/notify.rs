@@ -183,6 +183,9 @@ pub(super) async fn list(
          WHERE n.recipient_id = $1
            -- Mất quyền xem trang thì thông báo cũ cũng không còn hiện tên trang hay đoạn trích.
            AND effective_role(n.page_id, $1) IS NOT NULL
+           -- Trang trong thùng rác thì thông báo ẩn theo (khôi phục thì hiện lại), không trỏ vào
+           -- một trang không mở được.
+           AND p.deleted_at IS NULL
          ORDER BY n.id DESC",
     )
     .bind(user)

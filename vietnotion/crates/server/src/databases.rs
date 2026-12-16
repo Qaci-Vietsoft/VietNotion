@@ -272,7 +272,13 @@ async fn dispatch(
             row
         }
     };
-    authorize(&mut tx, gate, user, operation.required_role()).await?;
+    // Xem một hàng thì nhận cả hàng trong thùng rác (trả kèm `trashed` để giao diện mời khôi phục);
+    // mọi thao tác khác chỉ trên hàng, bảng đang sống.
+    if matches!(operation, Operation::GetRow) {
+        crate::permissions::authorize_including_trash(&mut tx, gate, user, operation.required_role()).await?;
+    } else {
+        authorize(&mut tx, gate, user, operation.required_role()).await?;
+    }
 
     let data = run(operation, &mut tx, user, &ids, &params, &body).await?;
     tx.commit().await?;

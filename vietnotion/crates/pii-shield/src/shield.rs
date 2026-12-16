@@ -46,6 +46,7 @@ impl PiiShield {
         }
 
         let matches = self.detect_all(text)?;
+        session.reserve_literals(text);
         apply_matches(session, text, &matches)
     }
 

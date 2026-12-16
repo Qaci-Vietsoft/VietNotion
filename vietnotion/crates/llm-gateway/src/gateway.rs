@@ -1,9 +1,10 @@
+use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use pii_shield::{PiiShield, ShieldError, ShieldSession};
+use pii_shield::{PiiKind, PiiShield, Redaction, ShieldError, ShieldSession};
 
 use crate::provider::{ModelProvider, ProviderError};
 use crate::sealed::{SealedPrompt, Task};
@@ -55,6 +56,8 @@ pub struct Completion {
     pub text: String,
     /// Đúng chuỗi ký tự đã rời hệ thống. Luôn là bản đã che, dùng để kiểm toán.
     pub prompt_sent: String,
+    /// Loại định danh nhạy cảm chỉ được trả về ở dạng che một phần ([`Gateway::send_guarded`]).
+    pub withheld: BTreeSet<PiiKind>,
 }
 
 /// Cửa duy nhất để gọi mô hình ngôn ngữ.
@@ -86,6 +89,12 @@ impl Gateway {
     }
 
     /// Tổng số byte đã thực sự rời hệ thống qua gateway (luôn là văn bản đã che).
+    /// Rào chắn đầu ra cho văn bản sắp hiện cho người đọc: che một phần mọi định danh nhạy cảm
+    /// bằng đúng lớp nhận dạng của gateway. Không gửi gì đi.
+    pub fn redact_shown(&self, text: &str) -> Result<Redaction, ShieldError> {
+        self.shield.redact_sensitive(text)
+    }
+
     pub fn bytes_sent(&self) -> u64 {
         self.bytes_sent.load(Ordering::SeqCst)
     }
@@ -107,6 +116,29 @@ impl Gateway {
         task: Task,
         text: &str,
     ) -> Result<Completion, GatewayError> {
+        self.call(session, task, text, false).await
+    }
+
+    /// Như [`Gateway::send`], nhưng câu trả lời đi qua rào chắn đầu ra: tên người khôi phục đầy
+    /// đủ, còn căn cước, số điện thoại, mã số thuế, BHXH, biển số, thư điện tử chỉ trả về dạng che
+    /// một phần. Dùng cho văn bản *hiện ra* cho người đọc (Copilot), không dùng cho văn bản ghi
+    /// lại vào trang của chính người dùng.
+    pub async fn send_guarded(
+        &self,
+        session: &mut ShieldSession,
+        task: Task,
+        text: &str,
+    ) -> Result<Completion, GatewayError> {
+        self.call(session, task, text, true).await
+    }
+
+    async fn call(
+        &self,
+        session: &mut ShieldSession,
+        task: Task,
+        text: &str,
+        guarded: bool,
+    ) -> Result<Completion, GatewayError> {
         let masked = self.shield.mask(session, text)?;
         let prompt = SealedPrompt::seal(masked.clone(), task);
 
@@ -120,10 +152,16 @@ impl Gateway {
             Err(_) => return Err(GatewayError::Timeout(self.timeout)),
         };
 
-        let text = self.shield.restore(session, &reply.into_masked_text())?;
+        let reply = reply.into_masked_text();
+        let (text, withheld) = if guarded {
+            session.restore_guarded(&reply)?
+        } else {
+            (self.shield.restore(session, &reply)?, BTreeSet::new())
+        };
         Ok(Completion {
             text,
             prompt_sent: masked,
+            withheld,
         })
     }
 }

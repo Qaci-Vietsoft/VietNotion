@@ -37,9 +37,12 @@ struct Named {
     name: String,
 }
 
+/// Trang ngoài cùng mới: mặc định mở cho cả không gian; `private` thì chỉ người tạo.
 #[derive(Deserialize)]
-struct Titled {
+struct NewRootPage {
     title: String,
+    #[serde(default)]
+    private: bool,
 }
 
 fn check_name(name: &str) -> Result<(), ApiError> {
@@ -110,7 +113,9 @@ async fn root_pages(
     member_role(&mut tx, workspace, user).await?;
     let rows: Vec<Value> = sqlx::query_scalar(
         "SELECT jsonb_build_object('id', p.id, 'parent_id', NULL::bigint, 'title', p.title,
-                                   'depth', 1, 'role', effective_role(p.id, $2))
+                                   'depth', 1, 'role', effective_role(p.id, $2),
+                                   'shared_with_workspace', p.member_role IS NOT NULL,
+                                   'mine', p.created_by = $2)
            FROM pages p
           WHERE p.workspace_id = $1 AND p.parent_id IS NULL AND p.deleted_at IS NULL
             AND p.is_template = false AND effective_role(p.id, $2) IS NOT NULL
@@ -146,7 +151,10 @@ async fn shared_pages(
             AND effective_role(p.id, $2) IS NOT NULL
             AND (
                  (p.parent_id IS NOT NULL AND effective_role(p.parent_id, $2) IS NULL)
-              OR (p.parent_id IS NULL AND p.created_by IS DISTINCT FROM $2)
+              OR (p.parent_id IS NULL AND p.created_by IS DISTINCT FROM $2
+                  AND (p.member_role IS NULL OR EXISTS (
+                        SELECT 1 FROM workspace_members m
+                         WHERE m.workspace_id = p.workspace_id AND m.user_id = $2 AND m.role = 'guest')))
             )
           ORDER BY p.title, p.id",
     )
@@ -183,7 +191,9 @@ async fn trashed_pages(
     Ok(Json(json!({"count": rows.len(), "pages": rows})))
 }
 
-/// Trang ngoài cùng mới. Trigger `initial_page_owner` cho người tạo quyền chủ trang.
+/// Trang ngoài cùng mới. Trigger `initial_page_owner` cho người tạo quyền chủ trang, trigger
+/// `root_page_shared_with_workspace` mở trang cho mọi thành viên; trang riêng tư thì tắt ngay.
+/// Khách không tạo được trang ngoài cùng: khách chỉ làm việc trong trang được mời.
 async fn create_root_page(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -191,10 +201,12 @@ async fn create_root_page(
     body: Bytes,
 ) -> Result<Json<Value>, ApiError> {
     let user = state.user(&headers).await?;
-    let input: Titled = decode(&body)?;
+    let input: NewRootPage = decode(&body)?;
     check_name(&input.title)?;
     let mut tx = state.pool()?.begin().await?;
-    member_role(&mut tx, workspace, user).await?;
+    if member_role(&mut tx, workspace, user).await? == "guest" {
+        return Err(ApiError::Forbidden);
+    }
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO pages(workspace_id, parent_id, title, created_by)
          VALUES ($1, NULL, $2, $3) RETURNING id",
@@ -204,8 +216,15 @@ async fn create_root_page(
     .bind(user)
     .fetch_one(&mut *tx)
     .await?;
+    if input.private {
+        sqlx::query("UPDATE pages SET member_role = NULL WHERE id = $1")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+    }
     tx.commit().await?;
-    Ok(Json(
-        json!({"id": id, "parent_id": Value::Null, "title": input.title, "depth": 1}),
-    ))
+    Ok(Json(json!({
+        "id": id, "parent_id": Value::Null, "title": input.title, "depth": 1,
+        "shared_with_workspace": !input.private,
+    })))
 }

@@ -87,7 +87,8 @@ async fn fixture(db: PgPool) -> Fixture {
          INSERT INTO page_permissions VALUES (1,2,'commenter');
          INSERT INTO page_blocks(page_id,content,block_type,position) VALUES
              (1,'Mục tiêu quý 1','paragraph',1), (1,'Ngân sách dự kiến','paragraph',2),
-             (2,'Khối của trang khác','paragraph',1);",
+             (2,'Khối của trang khác','paragraph',1);
+             UPDATE pages SET member_role = NULL;",
     )
     .execute(&db)
     .await

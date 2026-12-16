@@ -1,0 +1,10 @@
+DROP TRIGGER IF EXISTS pages_touch ON pages;
+DROP FUNCTION IF EXISTS touch_page_itself();
+DROP TRIGGER IF EXISTS db_cells_touch_insert ON db_cells;
+DROP TRIGGER IF EXISTS db_cells_touch_update ON db_cells;
+DROP TRIGGER IF EXISTS db_cells_touch_delete ON db_cells;
+DROP FUNCTION IF EXISTS touch_pages_from_cells();
+DROP TRIGGER IF EXISTS page_blocks_touch_insert ON page_blocks;
+DROP TRIGGER IF EXISTS page_blocks_touch_update ON page_blocks;
+DROP TRIGGER IF EXISTS page_blocks_touch_delete ON page_blocks;
+DROP FUNCTION IF EXISTS touch_pages_from_blocks();

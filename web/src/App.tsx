@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, storedToken, storeToken, type AppNotification, type Invitation, type PageNode, type PendingApproval, type Workspace } from "./api";
 import { ChatPanel } from "./components/ChatPanel";
+import { linkedPage } from "./links";
 import { Home, homePages } from "./components/Home";
 import { AuditPanel } from "./components/AuditPanel";
 import { BackupPanel } from "./components/BackupPanel";
@@ -109,6 +110,47 @@ export function App() {
     setFocusBlock(null);
     setSelected(page);
   }, []);
+
+  // Liên kết tới trang (`#/p/<id>`): mở khi vào app (kể cả sau khi đăng nhập) hoặc khi dán vào
+  // thanh địa chỉ của tab đang mở. Trang ở không gian khác thì chuyển sang không gian đó.
+  const [link, setLink] = useState<number | null>(() => linkedPage(window.location.hash));
+  useEffect(() => {
+    const follow = () => {
+      const id = linkedPage(window.location.hash);
+      if (id !== null) setLink(id);
+    };
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, []);
+  const workspaceRef = useRef<number | null>(null);
+  workspaceRef.current = workspace;
+  useEffect(() => {
+    if (link === null || !token || workspaces === null) return;
+    let cancelled = false;
+    api
+      .page(link)
+      .then((info) => {
+        if (cancelled) return;
+        if (info.workspace_id !== undefined && info.workspace_id !== workspaceRef.current) setWorkspace(info.workspace_id);
+        openPage(link);
+      })
+      .catch(() => {
+        if (!cancelled) setNotice("Không mở được trang trong liên kết: trang đã bị xoá, hoặc bạn chưa được chia sẻ trang này.");
+      })
+      .finally(() => {
+        if (!cancelled) setLink(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [link, token, workspaces, openPage]);
+  // Trang đang mở luôn hiện trên thanh địa chỉ, để chép gửi cho người khác hay tải lại vẫn đúng trang.
+  useEffect(() => {
+    if (link !== null) return;
+    const want = selected !== null ? `#/p/${selected}` : "";
+    if (window.location.hash === want || (!want && !window.location.hash.startsWith("#/p/"))) return;
+    window.history.replaceState(null, "", want || window.location.pathname + window.location.search);
+  }, [selected, link]);
 
   const loadInbox = useCallback(() => {
     api
@@ -234,7 +276,15 @@ export function App() {
       const roots = allRoots.filter((root) => !sharedIds.has(root.id));
       const subtrees = await Promise.all(roots.map((root) => api.subtree(root.id)));
       const pages: PageNode[] = subtrees.flat();
-      setTree(buildTree(pages, roots.map((root) => root.id)));
+      // Cây con không mang cờ "chung/riêng" của trang gốc: chép từ danh sách gốc sang.
+      const flags = new Map(roots.map((root) => [root.id, root]));
+      setTree(
+        buildTree(pages, roots.map((root) => root.id)).map((node) => ({
+          ...node,
+          shared_with_workspace: flags.get(node.id)?.shared_with_workspace,
+          mine: flags.get(node.id)?.mine,
+        })),
+      );
       // Trang được chia sẻ riêng kèm cây con của nó (cây chính không với tới vì không xem được cha).
       const sharedTrees = await Promise.all(sharedRoots.map((root) => api.subtree(root.id)));
       setShared(buildTree(sharedTrees.flat(), sharedRoots.map((root) => root.id)));
@@ -349,10 +399,12 @@ export function App() {
   const selectedTitle = selectedNode?.title ?? null;
 
   const workspaceName = workspaces?.find((item) => item.id === workspace)?.name ?? "";
-  const newRootPage = () => {
+  const newRootPage = (isPrivate = false) => {
     if (workspace === null) return;
-    createAndOpen(api.createRootPage(workspace, "Trang không tên"));
+    createAndOpen(api.createRootPage(workspace, "Trang không tên", isPrivate));
   };
+  // Khách chỉ làm việc trong trang được mời: không tạo trang ngoài cùng (máy chủ cũng chặn).
+  const isGuest = workspaces?.find((item) => item.id === workspace)?.role === "guest";
 
   return (
     <div className="vn-app">
@@ -398,7 +450,7 @@ export function App() {
           >
             <span className="vn-nav-icon"><Icon as={House} /></span>Trang chủ
           </button>
-          <button type="button" className="vn-nav-item" onClick={newRootPage}>
+          <button type="button" className="vn-nav-item" onClick={() => newRootPage()} disabled={isGuest} title={isGuest ? "Khách chỉ làm việc trong trang được mời" : undefined}>
             <span className="vn-nav-icon"><Icon as={PenLine} /></span>Trang mới
           </button>
           <button type="button" className="vn-nav-item" onClick={() => setPicking(true)}>
@@ -478,7 +530,8 @@ export function App() {
             trash={trash}
             selected={selected}
             onSelect={openPage}
-            onCreateRoot={newRootPage}
+            workspaceName={workspaceName}
+            onCreateRoot={isGuest ? undefined : newRootPage}
             onCreateChild={(parent) => createAndOpen(api.createChild(parent, "Trang không tên"))}
             onTrash={(page) => {
               if (!window.confirm("Bỏ trang này và cả cây con vào thùng rác?")) return;
@@ -652,7 +705,7 @@ export function App() {
             workspaceName={workspaceName}
             pages={homePages([...tree, ...shared])}
             onOpen={openPage}
-            onNewPage={newRootPage}
+            onNewPage={() => newRootPage()}
             onTemplates={() => setPicking(true)}
             onAsk={() => setChat(true)}
             onExport={async () => {

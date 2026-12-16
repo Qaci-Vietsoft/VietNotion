@@ -20,7 +20,9 @@
 
 use axum::{extract::State, http::HeaderMap, routing::{get, post}, Json, Router};
 use llm_gateway::{Gateway, Task};
-use pii_shield::ShieldSession;
+use std::collections::BTreeSet;
+
+use pii_shield::{PiiKind, ShieldSession};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::{PgConnection, Postgres, Transaction};
@@ -310,27 +312,33 @@ async fn chat(
 
     // Không trang nào trong phạm vi: không gọi mô hình — không có gì để gửi.
     if sources.is_empty() {
-        return Ok(Json(reply(
+        return reply(
+            gateway,
             &input,
             llm_gateway::NOT_FOUND.to_string(),
             &sources,
             String::new(),
             false,
             &question,
-        )));
+            BTreeSet::new(),
+        )
+        .map(Json);
     }
 
     // Không đoạn nào khớp câu hỏi: trả "không tìm thấy" ngay, không đưa tài liệu không liên quan cho
     // mô hình (mô hình nhỏ dễ ghép ý từ nguồn lạc đề thành câu trả lời sai).
     if passages(&question, &sources).is_empty() {
-        return Ok(Json(reply(
+        return reply(
+            gateway,
             &input,
             llm_gateway::NOT_FOUND.to_string(),
             &sources,
             String::new(),
             false,
             &question,
-        )));
+            BTreeSet::new(),
+        )
+        .map(Json);
     }
 
     let mut text = format!("Câu hỏi: {question}\n");
@@ -345,8 +353,9 @@ async fn chat(
 
     // Bảng chỗ giữ chỉ sống trong `session`, bị xoá ngay sau khi khôi phục câu trả lời.
     let mut session = ShieldSession::new();
+    // Rào chắn đầu ra: tên người khôi phục đầy đủ, số định danh chỉ hiện dạng che một phần.
     let completion = gateway
-        .send(&mut session, Task::Answer, &text)
+        .send_guarded(&mut session, Task::Answer, &text)
         .await
         .map_err(|error| ApiError::Rejected(error.to_string()))?;
     session.end();
@@ -354,25 +363,37 @@ async fn chat(
     // "Tìm thấy" nghĩa là có đoạn khớp để hiện — cùng một tiêu chí với phần hiện ra, để giao
     // diện không bao giờ vừa báo tìm thấy vừa trống, hay vừa có đoạn vừa xin đọc rộng ra.
     let found = !passages(&question, &sources).is_empty();
-    Ok(Json(reply(
+    reply(
+        gateway,
         &input,
         completion.text,
         &sources,
         completion.prompt_sent,
         found,
         &question,
-    )))
+        completion.withheld,
+    )
+    .map(Json)
 }
 
+/// Câu trả lời gửi về giao diện, sau rào chắn đầu ra.
+///
+/// Mọi chữ hiện ra (câu trả lời, tên trang, đoạn trích) được quét lại bằng đủ các lớp nhận dạng
+/// và che một phần số định danh nhạy cảm — kể cả định danh không đi qua chỗ giữ (mô hình tự viết,
+/// hay nằm sẵn trong đoạn trích). Người có quyền mở trang nguồn vẫn đọc được bản đầy đủ ở đó;
+/// Copilot không đọc to số định danh ra (Nghị định 13/2023/NĐ-CP, OWASP LLM02).
+#[allow(clippy::too_many_arguments)]
 fn reply(
+    gateway: &Gateway,
     input: &ChatInput,
     answer: String,
     sources: &[Source],
     sent: String,
     found: bool,
     question: &str,
-) -> Value {
-    json!({
+    mut withheld: BTreeSet<PiiKind>,
+) -> Result<Value, ApiError> {
+    let mut body = json!({
         // Đoạn tìm được, theo trang: giao diện hiện cái này thay cho câu trả lời của mô hình.
         "results": passages(question, sources),
         "answer": answer,
@@ -388,7 +409,39 @@ fn reply(
             "workspace": source.workspace_name,
         })).collect::<Vec<_>>(),
         "prompt_sent": sent,
-    })
+    });
+    let mut guard = |text: &mut Value| -> Result<(), ApiError> {
+        let Some(raw) = text.as_str() else {
+            return Ok(());
+        };
+        let redaction = gateway
+            .redact_shown(raw)
+            .map_err(|error| ApiError::Rejected(error.to_string()))?;
+        withheld.extend(redaction.withheld);
+        *text = Value::String(redaction.text);
+        Ok(())
+    };
+    guard(&mut body["answer"])?;
+    for result in body["results"].as_array_mut().into_iter().flatten() {
+        guard(&mut result["title"])?;
+        for passage in result["passages"].as_array_mut().into_iter().flatten() {
+            guard(&mut passage["text"])?;
+        }
+    }
+    for source in body["sources"].as_array_mut().into_iter().flatten() {
+        guard(&mut source["title"])?;
+    }
+    let asked = pii_shield::requested_kinds(question);
+    let names = |kinds: &BTreeSet<PiiKind>| {
+        kinds.iter().map(|kind| kind.display_name()).collect::<Vec<_>>()
+    };
+    body["guardrail"] = json!({
+        // Loại định danh đã bị che một phần trong phần hiện ra.
+        "withheld": names(&withheld),
+        // Loại định danh câu hỏi đòi xem (rail đầu vào).
+        "asked": names(&asked),
+    });
+    Ok(body)
 }
 
 /// Gom các trang trong phạm vi, sau khi đã kiểm quyền.

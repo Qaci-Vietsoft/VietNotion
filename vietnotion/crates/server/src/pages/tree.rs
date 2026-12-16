@@ -178,6 +178,28 @@ pub(crate) async fn move_page(
             ));
         }
     }
+    // Hàng của bảng dữ liệu là một trang nhưng thuộc về bảng: chuyển ra ngoài thì hàng vẫn nằm
+    // trong bảng mà quyền lại theo chỗ mới (bảng hạn chế mà hàng lộ ra). Trang thường cũng không
+    // chui vào trong bảng được — ở đó chỉ có hàng.
+    let (is_row, into_table): (bool, bool) = sqlx::query_as(
+        "SELECT EXISTS (SELECT 1 FROM db_rows WHERE page_id = $1),
+                EXISTS (SELECT 1 FROM db_tables WHERE page_id = $2)",
+    )
+    .bind(page.id)
+    .bind(input.parent)
+    .fetch_one(ctx.db())
+    .await?;
+    if is_row {
+        return Err(ApiError::Rejected(
+            "Đây là một hàng của bảng dữ liệu: sắp xếp hay xoá hàng ngay trong bảng.".into(),
+        ));
+    }
+    if into_table {
+        return Err(ApiError::Rejected(
+            "Không chuyển trang vào trong bảng dữ liệu; thêm một hàng mới trong bảng.".into(),
+        ));
+    }
+    crate::permissions::keep_access_on_move(ctx.db(), page.id, input.parent.is_none()).await?;
     sqlx::query("UPDATE pages SET parent_id = $2, updated_at = now() WHERE id = $1")
         .bind(page.id)
         .bind(input.parent)
@@ -276,7 +298,19 @@ pub(crate) async fn restore(
     .bind(page.id)
     .execute(ctx.db())
     .await?;
-    // Trang cha cũ không còn (bị xóa vĩnh viễn hoặc vẫn trong thùng rác) thì ra cấp ngoài cùng.
+    // Trang cha cũ không còn (bị xóa vĩnh viễn hoặc vẫn trong thùng rác) thì ra cấp ngoài cùng,
+    // giữ nguyên ai đang mở được nó.
+    let orphaned: bool = sqlx::query_scalar(
+        "SELECT parent_id IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM pages parent WHERE parent.id = pages.parent_id AND parent.deleted_at IS NULL)
+           FROM pages WHERE id = $1",
+    )
+    .bind(page.id)
+    .fetch_one(ctx.db())
+    .await?;
+    if orphaned {
+        crate::permissions::keep_access_on_move(ctx.db(), page.id, true).await?;
+    }
     sqlx::query(
         "UPDATE pages SET parent_id = NULL WHERE id = $1 AND parent_id IS NOT NULL
          AND NOT EXISTS (

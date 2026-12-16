@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { api, type ChatPassage, type ChatReply, type ChatResult, type ChatScope, type ChatSource } from "../api";
 import { ModelBadge, modelName, useModelStatus, waitingText } from "./modelStatus";
+import { Icon, ShieldCheck } from "./icons";
 
 /**
  * Khung chat AI: hỏi đáp trên nội dung VietNotion, có dẫn nguồn.
@@ -300,6 +301,7 @@ export function ChatPanel({
                     </ol>
                   </>
                 )}
+                <Guardrail reply={reply} />
               </div>
             </div>
           );
@@ -446,3 +448,36 @@ function Answer({
   );
 }
 
+
+/**
+ * Rào chắn đầu ra, hiện cho người đọc: định danh nào đã bị che một phần, và đúng văn bản đã gửi
+ * cho mô hình (đã che) để ai cũng kiểm được tận mắt là không số thật nào rời hệ thống.
+ */
+function Guardrail({ reply }: { reply: ChatReply }) {
+  const withheld = reply.guardrail?.withheld ?? [];
+  if (withheld.length === 0 && !reply.prompt_sent) return null;
+  return (
+    <div className="vn-guard">
+      {withheld.length > 0 ? (
+        <p className="vn-guard-note">
+          <Icon as={ShieldCheck} size={14} />
+          <span>
+            Đã ẩn bớt {joinVi(withheld.map((kind) => kind.toLowerCase()))} theo chính sách bảo vệ dữ liệu cá nhân.
+            Mở trang nguồn để xem đầy đủ nếu bạn có quyền.
+          </span>
+        </p>
+      ) : null}
+      {reply.prompt_sent ? (
+        <details className="vn-guard-sent">
+          <summary>Văn bản đã gửi cho mô hình (đã che định danh)</summary>
+          <pre>{reply.prompt_sent}</pre>
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
+function joinVi(items: string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} và ${items[items.length - 1]}`;
+}

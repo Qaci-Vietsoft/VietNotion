@@ -193,5 +193,28 @@ describe("Khung chat AI — xin quyền trước khi đọc rộng hơn", () => 
     expect(onOpen).toHaveBeenCalledWith(5, 2);
     expect(aiWarmup).toHaveBeenCalled();
   });
-});
 
+  it("rao_chan_dau_ra_bao_da_an_va_cho_xem_van_ban_da_gui", async () => {
+    chat.mockResolvedValue({
+      ...FOUND,
+      prompt_sent: "Câu hỏi: cccd của [TEN_1]\nAnh [TEN_1] (CCCD [CCCD_1])",
+      guardrail: { withheld: ["Số căn cước công dân", "Số điện thoại"], asked: ["Số căn cước công dân"] },
+    });
+    mount();
+    ask("cccd của Nguyễn Văn An?");
+    expect(
+      await screen.findByText(/Đã ẩn bớt số căn cước công dân và số điện thoại theo chính sách bảo vệ dữ liệu cá nhân/),
+    ).toBeTruthy();
+    const sent = screen.getByText("Văn bản đã gửi cho mô hình (đã che định danh)");
+    fireEvent.click(sent);
+    expect(screen.getByText(/Anh \[TEN_1\] \(CCCD \[CCCD_1\]\)/)).toBeTruthy();
+  });
+
+  it("khong_che_gi_thi_khong_hien_dong_bao", async () => {
+    chat.mockResolvedValue({ ...FOUND, guardrail: { withheld: [], asked: [] } });
+    mount();
+    ask("Lộ trình quý 1?");
+    await screen.findByLabelText("Kết quả tìm được");
+    expect(screen.queryByText(/Đã ẩn bớt/)).toBeNull();
+  });
+});

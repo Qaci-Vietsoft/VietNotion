@@ -163,7 +163,10 @@ impl AppState {
         let llm_model = std::env::var("VIETNOTION_LLM_MODEL").unwrap_or_else(|_| "gemma3:4b".to_string());
         let state = Self::new(db);
         let real = llm_url.and_then(|url| match llm_gateway::LocalModelProvider::new(&url, &llm_model) {
-            Ok(provider) => Some(Arc::new(provider)),
+            Ok(provider) => Some(Arc::new(match std::env::var("VIETNOTION_LLM_API_KEY") {
+                Ok(key) => provider.with_api_key(&key),
+                Err(_) => provider,
+            })),
             Err(error) => {
                 eprintln!("không dựng được kết nối tới mô hình ({error}); dùng cấu hình AI còn lại");
                 None

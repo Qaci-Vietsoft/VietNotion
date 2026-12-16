@@ -6,7 +6,9 @@ import { editorOptions } from "../editor/createEditor";
 import { blocksToDoc, editorBlockId, docToBlocks, type ServerBlock } from "../editor/serialize";
 import type { VietNotionPartialBlock } from "../editor/schema";
 import { setDiagramPage } from "../editor/diagramRuntime";
-import { savePage, type IdMap } from "../pageSync";
+import { sameAsServer, savePage, type IdMap } from "../pageSync";
+import { isComposing } from "../editor/ime";
+import { TextSelection } from "@tiptap/pm/state";
 import { AssistantPanel } from "./AssistantPanel";
 import { CommentsPanel, type Anchor } from "./CommentsPanel";
 import { dropEdit, isOffline, pendingEdit, type PendingEdit } from "../offline";
@@ -55,7 +57,7 @@ export function PageEditor({
   workspace: number;
   /** Hiện ở đường dẫn trên thanh trên cùng. */
   workspaceName?: string;
-  /** Đổi tên xong thì cây trang bên trái phải đọc lại. */
+  /** Đổi tên hay đổi quyền xong thì cây trang bên trái phải đọc lại. */
   onRenamed?: () => void;
   /** Mọi trang trong không gian, để chọn đích khi thêm liên kết. */
   pages: PageRef[];
@@ -101,7 +103,9 @@ export function PageEditor({
   useEffect(() => setReading(false), [page]);
   const [commenting, setCommenting] = useState(focusComment !== null);
   const [openComments, setOpenComments] = useState<PageComment[]>([]);
-  const viewers = usePresence(page);
+  // Người khác vừa lưu trang này: kéo bản mới về khi người dùng rảnh tay (xem `pullRemote`).
+  const pullRef = useRef<() => void>(() => undefined);
+  const viewers = usePresence(page, () => pullRef.current());
   const [flash, setFlash] = useState<number | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [draftTitle, setDraftTitle] = useState(title);
@@ -160,8 +164,25 @@ export function PageEditor({
     }
   }, [editor, page]);
 
+  // Trạng thái để biết lúc nào "rảnh tay": không có chữ chờ lưu, không đang lưu.
+  const pendingSave = useRef(false);
+  const saving = useRef(false);
+  const editCount = useRef(0);
+  const pullWanted = useRef(false);
+
   const flush = useCallback(async () => {
     if (!canEditRef.current) return;
+    pendingSave.current = false;
+    saving.current = true;
+    try {
+      await flushNow();
+    } finally {
+      saving.current = false;
+      if (pullWanted.current) pullRef.current();
+    }
+  }, [editor, page]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const flushNow = async () => {
     setState("saving");
     const keepOnDevice = async () => {
       await stash(page, editor.document, saved.current);
@@ -177,9 +198,20 @@ export function PageEditor({
     } catch (reason) {
       if (reason instanceof NetworkError) return await keepOnDevice().catch(() => setState("error"));
       setState("error");
+      // Đang sửa mà trang bị người khác bỏ vào thùng rác, hay mình vừa bị thu quyền: nói rõ thay vì
+      // "Lỗi lưu" chung chung, để người dùng biết chép phần vừa gõ ra trước khi rời trang.
+      const status = (reason as { status?: number } | null)?.status;
+      if (status === 404 || status === 403) {
+        setError(
+          status === 404
+            ? "Trang này vừa bị bỏ vào thùng rác hoặc bạn không còn quyền xem. Phần vừa gõ chưa được lưu — hãy chép ra trước khi rời trang."
+            : "Bạn không còn quyền sửa trang này. Phần vừa gõ chưa được lưu — hãy chép ra trước khi rời trang.",
+        );
+        return;
+      }
       setError(reason instanceof Error ? reason.message : "Lưu không xong");
     }
-  }, [editor, page]);
+  };
 
   // Khối sơ đồ PlantUML dựng ở máy chủ nên cần biết nó đang ở trang nào.
   useEffect(() => {
@@ -270,6 +302,8 @@ export function PageEditor({
   useEffect(() => {
     const unsubscribe = editor.onChange(() => {
       if (applying.current || !canEditRef.current) return;
+      editCount.current += 1;
+      pendingSave.current = true;
       if (editor.prosemirrorView?.composing) return;
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => void flush(), AUTOSAVE_DELAY_MS);
@@ -279,6 +313,52 @@ export function PageEditor({
       window.clearTimeout(timer.current);
     };
   }, [editor, flush]);
+
+  /**
+   * Kéo thay đổi người khác vừa lưu về màn hình này — chỉ khi rảnh tay (không có chữ chờ lưu, không
+   * đang lưu, bộ gõ không đang ghép chữ), giữ nguyên vị trí con trỏ. Đang bận thì hẹn lại sau lần
+   * lưu kế tiếp. Nhờ vậy hai người mở cùng trang thấy chữ của nhau sau khoảng một giây và lần lưu
+   * của người này không xoá hay đổi ngược chữ của người kia (xem `savePage`).
+   */
+  const pullRemote = useCallback(async () => {
+    const view = editor.prosemirrorView;
+    if (applying.current || loading) return;
+    if (pendingSave.current || saving.current || (view && isComposing(view))) {
+      pullWanted.current = true;
+      return;
+    }
+    pullWanted.current = false;
+    const before = editCount.current;
+    const server = await api.blocks(page).catch(() => null);
+    if (!server) return;
+    if (editCount.current !== before || pendingSave.current || saving.current) {
+      pullWanted.current = true;
+      return;
+    }
+    if (sameAsServer(docToBlocks(editor.document), server)) {
+      saved.current = server;
+      return;
+    }
+    const selection = view?.state.selection;
+    const focused = view?.hasFocus() ?? false;
+    applying.current = true;
+    try {
+      editor.replaceBlocks(editor.document, blocksToDoc(server) as VietNotionPartialBlock[]);
+    } finally {
+      applying.current = false;
+    }
+    saved.current = server;
+    if (view && focused && selection) {
+      const size = view.state.doc.content.size;
+      const clamp = (at: number) => Math.max(1, Math.min(at, size - 1));
+      try {
+        view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, clamp(selection.from), clamp(selection.to))));
+      } catch {
+        // Vị trí cũ không còn hợp lệ trong bản mới: để con trỏ ở chỗ trình soạn thảo đặt.
+      }
+    }
+  }, [editor, page, loading]);
+  pullRef.current = () => void pullRemote();
 
   useEffect(() => {
     setDraftTitle(title);
@@ -665,8 +745,14 @@ export function PageEditor({
         <SharePanel
           page={page}
           workspace={workspace}
+          workspaceName={workspaceName}
+          title={draftTitle || title}
           onClose={() => setSharing(false)}
-          onChanged={(message) => setNote(message)}
+          onChanged={(message) => {
+            setNote(message);
+            // Đổi quyền chung có thể chuyển trang giữa "Không gian chung" và "Riêng tư": cây đọc lại.
+            onRenamed?.();
+          }}
         />
       ) : null}
       {history ? (

@@ -71,7 +71,8 @@ async fn nguoi_sua_doi_duoc_ten_nguoi_xem_thi_khong() {
              INSERT INTO workspace_members VALUES (1,1,'admin'), (1,2,'member');
              INSERT INTO pages(workspace_id,parent_id,title,inherit_permissions,created_by)
                  VALUES (1,NULL,'Không tên',true,1);
-             INSERT INTO page_permissions VALUES (1,2,'viewer');",
+             INSERT INTO page_permissions VALUES (1,2,'viewer');
+             UPDATE pages SET member_role = NULL;",
         )
         .execute(&db)
         .await

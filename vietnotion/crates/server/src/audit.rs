@@ -106,6 +106,14 @@ pub fn classify(method: &Method, path: &str) -> Option<Event> {
                 ..event("share", id(page))
             })
         }
+        ["api", "pages", page, "general-access"] if *method == Method::PUT => Some(Event {
+            detail: json!({"change": "general_access"}),
+            ..event("share", id(page))
+        }),
+        ["api", "pages", page, "inheritance"] if *method == Method::PUT => Some(Event {
+            detail: json!({"change": "inheritance"}),
+            ..event("share", id(page))
+        }),
         ["api", "pages", page, "publication"] if *method == Method::POST => Some(event("publish", id(page))),
         ["api", "pages", page, "publication"] if *method == Method::DELETE => Some(event("unpublish", id(page))),
         ["api", "pages", page, "approval"] if *method == Method::POST => Some(event("approval_request", id(page))),

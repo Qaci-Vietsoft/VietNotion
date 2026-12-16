@@ -157,8 +157,10 @@ async fn chia_se_trang_cho_nguoi_ngoai_qua_loi_moi_voi_quyen_chi_xem() {
         assert_eq!(status, StatusCode::FORBIDDEN);
         let (status, _) = call(&router, "GET", "/api/pages/2", Some(&binh), Value::Null).await;
         assert_eq!(status, StatusCode::NOT_FOUND);
+        // Vào nhờ lời mời xem trang thì là khách, không phải thành viên: quyền chung của các trang
+        // khác không mở cho khách.
         let spaces = ok(&router, "GET", "/api/workspaces", &binh, Value::Null).await;
-        assert_eq!(spaces["workspaces"][0]["role"], "member");
+        assert_eq!(spaces["workspaces"][0]["role"], "guest");
         // Người đã ở trong không gian thì được cấp quyền ngay, không qua lời mời.
         let granted = ok(&router, "POST", "/api/pages/2/invitations", &an, json!({"subject": "Bình", "role": "commenter"})).await;
         assert_eq!(granted["status"], "granted");
@@ -171,7 +173,7 @@ async fn chia_se_trang_cho_nguoi_ngoai_qua_loi_moi_voi_quyen_chi_xem() {
 }
 
 #[tokio::test]
-async fn vao_qua_loi_moi_trang_thi_loi_moi_thanh_vien_tu_dong_va_loi_moi_quan_tri_nang_quyen() {
+async fn vao_qua_loi_moi_trang_van_giu_loi_moi_thanh_vien_va_loi_moi_quan_tri_nang_quyen() {
     support::with_database(|db| async move {
         let (router, an) = setup(db).await;
         ok(&router, "POST", "/api/workspaces/1/invitations", &an, json!({"subject": "Bình", "role": "member"})).await;
@@ -181,6 +183,12 @@ async fn vao_qua_loi_moi_trang_thi_loi_moi_thanh_vien_tu_dong_va_loi_moi_quan_tr
         assert_eq!(mine["count"], 2);
         let page_invite = mine["invitations"].as_array().unwrap().iter().find(|i| !i["page_id"].is_null()).unwrap()["id"].as_i64().unwrap();
         ok(&router, "POST", &format!("/api/invitations/{page_invite}/accept"), &binh, Value::Null).await;
+        // Nhận lời mời xem trang chỉ làm khách, nên lời mời vào hẳn không gian vẫn còn chờ.
+        let left = ok(&router, "GET", "/api/invitations", &binh, Value::Null).await;
+        assert_eq!(left["count"], 1);
+        let member_invite = left["invitations"][0]["id"].as_i64().unwrap();
+        ok(&router, "POST", &format!("/api/invitations/{member_invite}/accept"), &binh, Value::Null).await;
+        assert_eq!(ok(&router, "GET", "/api/workspaces", &binh, Value::Null).await["workspaces"][0]["role"], "member");
         assert_eq!(ok(&router, "GET", "/api/invitations", &binh, Value::Null).await["count"], 0);
         assert_eq!(ok(&router, "GET", "/api/workspaces/1/invitations", &an, Value::Null).await, json!([]));
         // Lời mời làm quản trị vẫn có ý nghĩa với thành viên: chấp nhận thì được nâng.

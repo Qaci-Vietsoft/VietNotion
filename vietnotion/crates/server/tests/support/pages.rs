@@ -80,9 +80,10 @@ impl Fixture {
         workspace
     }
 
-    /// Trang ngoài cùng; người tạo thành chủ trang nhờ trigger `initial_page_owner`.
+    /// Trang ngoài cùng; người tạo thành chủ trang nhờ trigger `initial_page_owner`. Các bài kiểm
+    /// quyền cần trang chỉ mở cho người được cấp, nên tắt quyền chung mặc định của không gian.
     pub async fn root_page(&self, workspace: i64, title: &str, creator: i64) -> i64 {
-        sqlx::query_scalar(
+        let id: i64 = sqlx::query_scalar(
             "INSERT INTO pages(workspace_id, parent_id, title, created_by)
              VALUES ($1, NULL, $2, $3) RETURNING id",
         )
@@ -91,7 +92,13 @@ impl Fixture {
         .bind(creator)
         .fetch_one(&self.db)
         .await
-        .unwrap()
+        .unwrap();
+        sqlx::query("UPDATE pages SET member_role = NULL WHERE id = $1")
+            .bind(id)
+            .execute(&self.db)
+            .await
+            .unwrap();
+        id
     }
 
     pub async fn login(&self, subject: &str) -> String {

@@ -220,8 +220,10 @@ async fn search_data_vietnamese_search__trang_bi_xoa() {
             .await
             .contains(&2));
 
-        // Hành động bỏ vào thùng rác thuộc nhóm trang; tầng tìm kiếm chỉ đọc bảng này.
-        sqlx::query("INSERT INTO page_trash(page_id, trashed_by) VALUES (2, 1)")
+        // Đúng cột mà nút "Bỏ vào thùng rác" của cây trang ghi (`deleted_at`). Trước đây bài này
+        // ghi vào bảng `page_trash` mà ứng dụng không bao giờ ghi, nên xanh mà ứng dụng thật vẫn
+        // tìm ra trang trong thùng rác.
+        sqlx::query("UPDATE pages SET deleted_at = now(), trash_root_id = 2 WHERE id = 2")
             .execute(&db)
             .await
             .unwrap();

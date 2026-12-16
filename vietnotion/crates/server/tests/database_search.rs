@@ -78,7 +78,8 @@ async fn noi_dung_hang_du_lieu_tim_duoc_va_khong_lot_ra_ngoai_quyen() {
              INSERT INTO workspace_members VALUES (1,1,'admin'), (1,2,'member');
              INSERT INTO pages(workspace_id,parent_id,title,inherit_permissions,created_by) VALUES
                  (1,NULL,'Khách hàng',true,1), (1,NULL,'Hợp đồng mật',false,1);
-             INSERT INTO page_permissions VALUES (1,2,'viewer');",
+             INSERT INTO page_permissions VALUES (1,2,'viewer');
+             UPDATE pages SET member_role = NULL;",
         )
         .execute(&db)
         .await

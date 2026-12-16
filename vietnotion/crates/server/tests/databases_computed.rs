@@ -32,7 +32,8 @@ async fn column(api: &Harness, table: i64, body: Value) -> (StatusCode, Value) {
 async fn world(pool: sqlx::PgPool) -> World {
     let api = Harness::new(pool).await;
     // Trang 2 là bảng "Khách": người dùng 2 KHÔNG có quyền xem.
-    sqlx::query("INSERT INTO pages(workspace_id, title, created_by) VALUES (1, 'Khách', 1)")
+    sqlx::raw_sql("INSERT INTO pages(workspace_id, title, created_by) VALUES (1, 'Khách', 1);
+             UPDATE pages SET member_role = NULL;")
         .execute(&api.pool)
         .await
         .unwrap();

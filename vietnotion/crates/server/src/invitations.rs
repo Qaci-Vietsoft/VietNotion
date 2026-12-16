@@ -205,7 +205,9 @@ async fn invite_to_workspace(
         let current = workspace_role(&mut tx, workspace, target).await?;
         // Đã ở trong không gian (kể cả chính mình) thì không có gì để mời, trừ lời mời nâng một
         // thành viên lên quản trị — vẫn cần người đó tự chấp nhận.
-        let promoting = input.role == "admin" && current.as_deref() == Some("member");
+        // Khách (chỉ vào nhờ lời mời xem trang) thì mời làm thành viên thật vẫn được.
+        let promoting = (input.role == "admin" && current.as_deref() == Some("member"))
+            || current.as_deref() == Some("guest");
         if target == user || (current.is_some() && !promoting) {
             return Err(ApiError::Rejected("Người này đã ở trong không gian.".into()));
         }
@@ -252,7 +254,7 @@ async fn invite_to_page(
         }
     }
     let invitation =
-        upsert(&mut tx, workspace, Some(page), &subject, "member", Some(role.as_str()), user).await?;
+        upsert(&mut tx, workspace, Some(page), &subject, "guest", Some(role.as_str()), user).await?;
     tx.commit().await?;
     Ok(Json(json!({"status": "invited", "invitation": invitation})))
 }
@@ -285,10 +287,13 @@ async fn accept(
     let mut tx = state.pool()?.begin().await?;
     let (workspace, page, workspace_role, page_role) = own_pending(&mut tx, invitation, user).await?;
     // Đã là thành viên thì giữ vai trò cũ; chỉ lời mời làm quản trị (quản trị mời, người nhận
-    // tự chấp nhận) mới nâng thành viên lên quản trị. Không lời mời nào hạ quyền ai.
+    // tự chấp nhận) mới nâng lên quản trị, và lời mời vào không gian nâng khách thành thành viên.
+    // Không lời mời nào hạ quyền ai: lời mời xem trang không biến thành viên thành khách.
     sqlx::query(
         "INSERT INTO workspace_members VALUES ($1, $2, $3) ON CONFLICT (workspace_id, user_id)
-         DO UPDATE SET role = 'admin' WHERE EXCLUDED.role = 'admin'",
+         DO UPDATE SET role = EXCLUDED.role
+         WHERE EXCLUDED.role = 'admin'
+            OR (workspace_members.role = 'guest' AND EXCLUDED.role = 'member')",
     )
     .bind(workspace)
     .bind(user)
@@ -316,10 +321,11 @@ async fn accept(
         "UPDATE invitations i SET status = 'accepted', decided_at = now()
            FROM users u
           WHERE u.id = $2 AND {MATCHES} AND i.workspace_id = $1 AND i.page_id IS NULL
-            AND i.workspace_role = 'member' AND i.status = 'pending'"
+            AND i.workspace_role = 'member' AND i.status = 'pending' AND $3 <> 'guest'"
     ))
     .bind(workspace)
     .bind(user)
+    .bind(&workspace_role)
     .execute(&mut *tx)
     .await?;
     let name: String = sqlx::query_scalar("SELECT name FROM workspaces WHERE id = $1")

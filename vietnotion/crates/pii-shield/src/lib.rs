@@ -2,6 +2,7 @@
 
 pub mod dataset;
 pub mod error;
+pub mod guard;
 pub mod eval;
 pub mod kind;
 pub mod matched;
@@ -12,6 +13,7 @@ pub mod shield;
 pub mod uncertain;
 
 pub use error::ShieldError;
+pub use guard::{partial, requested_kinds, Redaction};
 pub use kind::PiiKind;
 pub use matched::Match;
 pub use session::ShieldSession;

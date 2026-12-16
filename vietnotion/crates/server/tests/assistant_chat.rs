@@ -59,7 +59,8 @@ impl Fixture {
                  (2,'# Thang lương','heading',1),
                  (2,'Kỹ sư bậc 2 lương bí mật 35 triệu','paragraph',2),
                  (3,'# Lộ trình sản phẩm','heading',1),
-                 (3,'Quý 1 ra mắt tính năng chia sẻ quyền','paragraph',2);",
+                 (3,'Quý 1 ra mắt tính năng chia sẻ quyền','paragraph',2);
+             UPDATE pages SET member_role = NULL;",
         )
         .execute(&db)
         .await
@@ -292,7 +293,8 @@ async fn ai_workspace_qa__nhieu_nguon_cho_mot_cau_tra_loi() {
              INSERT INTO page_blocks(page_id,content,block_type,position) VALUES
                  (4,'Ngân sách dự án phần marketing là 200 triệu','paragraph',1),
                  (5,'Ngân sách dự án phần nhân sự là 500 triệu','paragraph',1),
-                 (6,'Ngân sách dự án phần hạ tầng là 300 triệu','paragraph',1);",
+                 (6,'Ngân sách dự án phần hạ tầng là 300 triệu','paragraph',1);
+             UPDATE pages SET member_role = NULL;",
         )
         .execute(&db)
         .await
@@ -324,9 +326,10 @@ async fn ai_workspace_qa__ngu_canh_chua_danh_sach_nhan_su() {
         assert_eq!(status, StatusCode::OK, "{reply}");
         let sent = reply["prompt_sent"].as_str().unwrap();
         assert!(!sent.contains("0912345678") && !sent.contains("Nguyễn Văn Bình"), "định danh rời hệ thống: {sent}");
-        // Câu trả lời người dùng thấy được khôi phục về tên và số gốc.
+        // Rào chắn đầu ra: tên được khôi phục, số điện thoại chỉ hiện dạng che một phần.
         let answer = reply["answer"].as_str().unwrap();
-        assert!(answer.contains("0912345678") && answer.contains("Nguyễn Văn Bình"), "{answer}");
+        assert!(answer.contains("Nguyễn Văn Bình"), "{answer}");
+        assert!(!answer.contains("0912345678") && answer.contains("•••••••678"), "{answer}");
     })
     .await;
 }
@@ -380,7 +383,8 @@ async fn trung_vai_am_tiet_khong_dau_khong_tinh_la_tim_thay() {
                  (1,NULL,'Quy trình xin thiết bị',true,1);
              INSERT INTO page_blocks(page_id,content,block_type,position) VALUES
                  (4,'Điền phiếu đề nghị, nêu rõ lý do và cấu hình cần','paragraph',1),
-                 (4,'Quản lý nhóm xác nhận nhu cầu','paragraph',2);",
+                 (4,'Quản lý nhóm xác nhận nhu cầu','paragraph',2);
+             UPDATE pages SET member_role = NULL;",
         )
         .execute(&db)
         .await
@@ -393,6 +397,62 @@ async fn trung_vai_am_tiet_khong_dau_khong_tinh_la_tim_thay() {
         assert_eq!(reply["found"], json!(false), "{reply}");
         assert_eq!(reply["results"], json!([]));
         assert_eq!(reply["suggest_scope"], json!("workspace"));
+    })
+    .await;
+}
+
+/// Rào chắn đầu ra: hỏi thẳng số căn cước và số điện thoại của một người thì Copilot không đọc
+/// to số đầy đủ ở bất kỳ chỗ nào của phản hồi (câu trả lời, đoạn trích), chỉ dạng che một phần,
+/// và báo rõ đã ẩn gì. Tên người vẫn hiện. Trang hướng dẫn có sẵn chữ "[SDT_1]" không bị biến
+/// thành số thật.
+#[tokio::test]
+async fn copilot_khong_doc_to_so_dinh_danh() {
+    support::with_database(|db| async move {
+        let f = Fixture::new(db.clone()).await;
+        sqlx::raw_sql(
+            "INSERT INTO page_blocks(page_id,content,block_type,position) VALUES
+                 (1,'Đầu vào: Anh Nguyễn Văn An (SĐT 0912345678) (CCCD 042205004123) cần hỗ trợ nghỉ phép.','paragraph',4),
+                 (1,'Đã che: Anh [NGUOI_1] (SĐT [SDT_1]) cần hỗ trợ nghỉ phép.','paragraph',5);",
+        )
+        .execute(&db)
+        .await
+        .unwrap();
+        let (status, reply) = f
+            .ask(
+                &f.an,
+                json!({"question": "cccd của Nguyễn Văn An và số điện thoại nghỉ phép", "scope": "page", "page": 1}),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{reply}");
+        let whole = reply.to_string();
+        let shown = whole.replace(reply["prompt_sent"].as_str().unwrap(), "");
+        for secret in ["0912345678", "042205004123"] {
+            assert!(!shown.contains(secret), "{secret} hiện ra cho người hỏi: {reply}");
+            assert!(!reply["prompt_sent"].as_str().unwrap().contains(secret), "{secret} rời hệ thống");
+        }
+        let passages = reply["results"][0]["passages"].as_array().unwrap();
+        let masked = passages
+            .iter()
+            .find(|p| p["text"].as_str().unwrap().starts_with("Đầu vào"))
+            .expect("đoạn chứa định danh vẫn hiện, ở dạng đã che");
+        let text = masked["text"].as_str().unwrap();
+        assert!(text.contains("Nguyễn Văn An") && text.contains("•••••••••123"), "{text}");
+        // Che giữ nguyên độ dài nên vị trí tô đậm (UTF-16) vẫn chỉ đúng từ.
+        let units: Vec<u16> = text.encode_utf16().collect();
+        for mark in masked["marks"].as_array().unwrap() {
+            let (from, to) = (mark[0].as_u64().unwrap() as usize, mark[1].as_u64().unwrap() as usize);
+            let word = String::from_utf16(&units[from..to]).unwrap();
+            assert!(word.chars().all(char::is_alphanumeric), "tô lệch: {word:?}");
+        }
+        // Chữ "[SDT_1]" có sẵn trong trang giữ nguyên, không bị khôi phục thành số thật.
+        let sent = reply["prompt_sent"].as_str().unwrap();
+        assert!(sent.contains("(SĐT [SDT_1])") && sent.contains("[SDT_2]"), "{sent}");
+        assert!(reply["answer"].as_str().unwrap().contains("(SĐT [SDT_1])"), "{reply}");
+        let guard = &reply["guardrail"];
+        for kind in ["Số căn cước công dân", "Số điện thoại"] {
+            assert!(guard["withheld"].as_array().unwrap().contains(&json!(kind)), "{guard}");
+            assert!(guard["asked"].as_array().unwrap().contains(&json!(kind)), "{guard}");
+        }
     })
     .await;
 }

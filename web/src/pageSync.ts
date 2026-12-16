@@ -102,6 +102,7 @@ export async function savePage(
 
   const ids: number[] = [];
   const keep = new Set<number>();
+  const mine = new Map<number, DraftBlock>();
   const lastAt = new Map<number | null, number | null>();
   let previous: { id: number; type: string } | null = null;
 
@@ -131,30 +132,30 @@ export async function savePage(
           break;
         }
       }
-      if ((candidate.parent_block_id ?? null) !== parentId || before !== after) {
-        await api.moveBlock(page, id, { parent_block_id: parentId, after, first: after === null });
+      try {
+        if ((candidate.parent_block_id ?? null) !== parentId || before !== after) {
+          await api.moveBlock(page, id, { parent_block_id: parentId, after, first: after === null });
+          place(id, parentId, after);
+        }
+        const unchanged =
+          candidate.type === draft.type &&
+          candidate.content === draft.content &&
+          sameProps(candidate.props, draft.props);
+        if (!unchanged) {
+          await api.updateBlock(page, id, { type: draft.type, content: draft.content, props: draft.props });
+        }
+      } catch (reason) {
+        // Người khác vừa xoá khối này mà mình lại đang sửa nó: giữ chữ của mình bằng một khối mới.
+        if (!gone(reason)) throw reason;
+        id = await create(page, draft, parentId, after);
         place(id, parentId, after);
       }
-      const unchanged =
-        candidate.type === draft.type &&
-        candidate.content === draft.content &&
-        sameProps(candidate.props, draft.props);
-      if (!unchanged) {
-        await api.updateBlock(page, id, { type: draft.type, content: draft.content, props: draft.props });
-      }
     } else {
-      const created = await api.createBlock(page, {
-        type: draft.type,
-        content: draft.content,
-        props: draft.props,
-        parent_block_id: parentId,
-        after,
-        first: after === null,
-      });
-      id = created.id;
+      id = await create(page, draft, parentId, after);
       place(id, parentId, after);
     }
     if (draft.local_id) known.set(draft.local_id, id);
+    mine.set(id, draft);
     ids.push(id);
     keep.add(id);
     lastAt.set(parentId, id);
@@ -162,8 +163,49 @@ export async function savePage(
   }
 
   for (const block of ordered) {
-    if (!keep.has(block.id)) await api.deleteBlock(page, block.id);
+    if (keep.has(block.id)) continue;
+    // Người khác đã xoá trước thì thôi: điều mình muốn (khối không còn) đã đúng.
+    await api.deleteBlock(page, block.id).catch((reason: unknown) => {
+      if (!gone(reason)) throw reason;
+    });
   }
 
-  return api.blocks(page);
+  // Mốc cho lần lưu sau là **những gì người này đang thấy**, không phải toàn bộ máy chủ. Lấy cả
+  // trang máy chủ làm mốc thì khối người khác vừa thêm (chưa hiện trên màn hình này) sẽ bị lần lưu
+  // sau xoá mất, và chữ người khác vừa sửa bị đổi ngược về bản cũ. Thay đổi của người khác được
+  // kéo về riêng (PageEditor, khi rảnh tay) rồi mới thành mốc.
+  const server = await api.blocks(page);
+  return server
+    .filter((block) => keep.has(block.id))
+    .map((block) => {
+      const draft = mine.get(block.id);
+      return draft ? { ...block, type: draft.type, content: draft.content, props: draft.props } : block;
+    });
+}
+
+/** Lỗi "không còn khối này" (người khác vừa xoá). */
+function gone(reason: unknown): boolean {
+  return (reason as { status?: number } | null)?.status === 404;
+}
+
+async function create(page: number, draft: DraftBlock, parentId: number | null, after: number | null): Promise<number> {
+  const created = await api.createBlock(page, {
+    type: draft.type,
+    content: draft.content,
+    props: draft.props,
+    parent_block_id: parentId,
+    after,
+    first: after === null,
+  });
+  return created.id;
+}
+
+/**
+ * Nội dung trên màn hình (`drafts`) có đúng như bản máy chủ không — so kiểu, chữ, thuộc tính theo
+ * thứ tự trang. Dùng để biết có cần kéo thay đổi của người khác về hay không.
+ */
+export function sameAsServer(drafts: DraftBlock[], server: ServerBlock[]): boolean {
+  const mineFlat = flatten(drafts, null, []).map(({ draft }) => [draft.type, draft.content, JSON.stringify(draft.props ?? {})]);
+  const theirs = orderSaved(server).map((block) => [block.type, block.content, JSON.stringify(block.props ?? {})]);
+  return JSON.stringify(mineFlat) === JSON.stringify(theirs);
 }
