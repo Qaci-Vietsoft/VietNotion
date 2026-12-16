@@ -26,8 +26,7 @@ features = [
   "Lịch sử phiên bản khôi phục được nguyên trang, thùng rác",
   "Hỏi VietNotion: trả lời trên tài liệu của bạn, có dẫn nguồn",
   "Che thông tin định danh trước khi gửi cho mô hình ngôn ngữ",
-  "Thư viện mẫu và nhập mẫu từ Notion bằng liên kết",
-  "Xuất toàn bộ nội dung ra Markdown",
+  "Thư viện mẫu, nhập mẫu từ Notion bằng liên kết, xuất toàn bộ ra Markdown",
   "Giao diện VietSoft, có chế độ sáng và tối",
   "Bảng vẽ toàn màn hình: viết tay bằng bút cảm ứng, hình, mũi tên, chữ và ảnh",
 ]
