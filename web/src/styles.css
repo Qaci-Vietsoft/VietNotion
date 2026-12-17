@@ -4175,7 +4175,8 @@ summary {
   color: var(--vn-text);
 }
 
-.vn-model-badge[data-state="warming"]::before {
+.vn-model-badge[data-state="warming"]::before,
+.vn-model-badge[data-state="signed-out"]::before {
   content: "";
   display: inline-block;
   width: 6px;
@@ -4184,6 +4185,10 @@ summary {
   border-radius: 50%;
   background: var(--vn-ai);
   vertical-align: 1px;
+}
+
+.vn-model-badge[data-state="signed-out"]::before {
+  background: var(--vn-danger);
 }
 
 .vn-answer {

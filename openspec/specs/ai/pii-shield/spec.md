@@ -110,3 +110,25 @@ dùng thay vì gửi văn bản chưa che.
 #### Scenario: Thành phần nhận dạng không chạy được
 - **WHEN** một thành phần của lớp che gặp lỗi
 - **THEN** yêu cầu bị dừng, không văn bản nào được gửi đi, và người dùng nhận được thông báo lỗi
+
+### Requirement: Công cụ AI dòng lệnh đã đăng nhập trên máy chủ
+
+Khi người vận hành đặt `VIETNOTION_LLM_CLI` là `claude`, `codex` hoặc `gemini`, hệ thống SHALL gửi
+văn bản tới Claude Code, Codex hoặc Gemini CLI đã đăng nhập trên máy chủ, không cần API key. Văn bản
+MUST đi qua lớp che như mọi nhà cung cấp khác và chỉ được viết vào stdin, không vào tham số dòng lệnh.
+Công cụ của AI (đọc tệp, chạy lệnh) MUST bị tắt; tiến trình con MUST chạy trong một thư mục tạm rỗng,
+bị dừng khi quá giờ hoặc khi yêu cầu bị huỷ. Hệ thống MUST không tự cài công cụ, không tự đăng nhập
+và không đọc token của công cụ.
+
+#### Scenario: Công cụ đã đăng nhập
+- **WHEN** người dùng hỏi Copilot và máy chủ dùng `VIETNOTION_LLM_CLI=claude`
+- **THEN** văn bản gửi tới Claude Code chỉ chứa chỗ giữ thay cho định danh, câu trả lời được khôi phục
+  rồi hiện ra, và đầu khung AI ghi "Claude Code · tài khoản trên máy"
+
+#### Scenario: Công cụ chưa đăng nhập
+- **WHEN** công cụ trên máy chủ chưa đăng nhập
+- **THEN** đầu khung AI ghi "chưa đăng nhập trên máy chủ" kèm lệnh đăng nhập, và lỗi trả về nêu rõ lệnh cần chạy
+
+#### Scenario: Codex từ chối mô hình mặc định
+- **WHEN** Codex báo mô hình không dùng được với tài khoản
+- **THEN** hệ thống thử lần lượt các mô hình trong danh sách của Codex và nhớ mô hình đã trả lời được
