@@ -37,6 +37,7 @@ tower-http = { version = "0.5", features = ["fs"] }
 url = "2.5.9"
 yrs = "0.28"
 zip = { version = "9", default-features = false, features = ["deflate"] }
+argon2 = "0.5"
 
 [dev-dependencies]
 rand = "0.8"

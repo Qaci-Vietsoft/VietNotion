@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { api, type PiiFinding, type Publication } from "../api";
+import { api, type PiiFinding, type Publication, type PublicationAccess } from "../api";
 
 /**
  * Xuất bản trang ra web công khai (NOT-11.3). Máy chủ quét PII trước: có định danh thì dừng lại,
@@ -12,6 +12,8 @@ export function PublishSection({ page, onChanged }: { page: number; onChanged: (
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [password, setPassword] = useState("");
+  const [expiry, setExpiry] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -36,6 +38,22 @@ export function PublishSection({ page, onChanged }: { page: number; onChanged: (
       setFindings(null);
       setState(result.publication);
       onChanged("Đã xuất bản trang ra web công khai.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setAccess(access: PublicationAccess, done: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await api.setPublicationAccess(page, access);
+      setState(result);
+      if ("password" in access) setPassword("");
+      if ("expires_on" in access) setExpiry("");
+      onChanged(done);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -115,6 +133,58 @@ export function PublishSection({ page, onChanged }: { page: number; onChanged: (
           >
             {copied ? "Đã sao chép" : "Sao chép liên kết"}
           </button>{" "}
+          <fieldset className="vn-publish-access" aria-label="Bảo vệ liên kết">
+            <legend>Bảo vệ liên kết</legend>
+            <p className="vn-hint">
+              {state.has_password ? "Đang có mật khẩu: người mở liên kết phải nhập mật khẩu." : "Chưa đặt mật khẩu."}
+            </p>
+            <label>
+              {state.has_password ? "Mật khẩu mới " : "Mật khẩu "}
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={password}
+                minLength={6}
+                maxLength={128}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </label>{" "}
+            <button
+              type="button"
+              disabled={busy || password.length < 6}
+              onClick={() => void setAccess({ password }, "Đã đặt mật khẩu cho trang công khai.")}
+            >
+              {state.has_password ? "Đổi mật khẩu" : "Đặt mật khẩu"}
+            </button>{" "}
+            {state.has_password ? (
+              <button type="button" disabled={busy} onClick={() => void setAccess({ password: null }, "Đã bỏ mật khẩu.")}>
+                Bỏ mật khẩu
+              </button>
+            ) : null}
+            <p className="vn-hint">
+              {state.expired
+                ? `Liên kết đã hết hạn (hết ngày ${state.expires_on}); người mở sẽ thấy thông báo hết hạn.`
+                : state.expires_on
+                  ? `Liên kết dùng được đến hết ngày ${state.expires_on}.`
+                  : "Chưa đặt ngày hết hạn."}
+            </p>
+            <label>
+              Hết hạn vào ngày{" "}
+              <input type="date" value={expiry} onChange={(event) => setExpiry(event.target.value)} />
+            </label>{" "}
+            <button
+              type="button"
+              disabled={busy || !expiry}
+              onClick={() => void setAccess({ expires_on: expiry }, "Đã đặt ngày hết hạn.")}
+            >
+              Đặt ngày hết hạn
+            </button>{" "}
+            {state.expires_on ? (
+              <button type="button" disabled={busy} onClick={() => void setAccess({ expires_on: null }, "Đã bỏ ngày hết hạn.")}>
+                Bỏ ngày hết hạn
+              </button>
+            ) : null}
+          </fieldset>
           <button type="button" disabled={busy} onClick={() => void publish(false)}>
             Cập nhật bản xuất bản
           </button>{" "}

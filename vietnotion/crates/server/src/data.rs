@@ -630,7 +630,7 @@ mod tests {
         // Bốn router đợt 3 cũng đã được xét, mỗi handler tự kiểm quyền (không đi qua dispatcher này):
         //   audit     — quản trị không gian (tests/audit_log.rs); lớp `audit::layer` chỉ GHI, không đọc nội dung.
         //   publish   — chủ trang qua `authorize(Owner)`; `/api/public/:token` cố ý không đăng nhập và chỉ
-        //               phục vụ bản chụp đã qua kiểm tra PII (tests/publish_page.rs).
+        //               phục vụ bản chụp đã qua kiểm tra PII, sau mật khẩu băm argon2id và hạn dùng nếu chủ trang đặt, có khoá khi thử sai liên tục (tests/publish_page.rs).
         //   approvals — `authorize` theo vai trò, người duyệt do chỉ định (tests/approvals.rs).
         //   backups   — quản trị không gian (tests/backups.rs).
         //   tokens    — chỉ phiên đăng nhập thật; lớp `tokens::layer` chặn token `read` ghi và chặn token tự quản lý

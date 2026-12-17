@@ -154,6 +154,21 @@ impl Harness {
         (status, headers, String::from_utf8_lossy(&bytes).into_owned())
     }
 
+    /// POST biểu mẫu `application/x-www-form-urlencoded` không đăng nhập (mở khoá trang công khai).
+    pub async fn post_form_anon(&self, uri: &str, form: &str) -> (StatusCode, axum::http::HeaderMap, String) {
+        let request = Request::builder()
+            .method(Method::POST)
+            .uri(uri)
+            .header("content-type", "application/x-www-form-urlencoded")
+            .body(Body::from(form.to_string()))
+            .unwrap();
+        let response = self.router.clone().oneshot(request).await.unwrap();
+        let status = response.status();
+        let headers = response.headers().clone();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        (status, headers, String::from_utf8_lossy(&bytes).into_owned())
+    }
+
     pub async fn get(&self, uri: &str, user: i64) -> (StatusCode, Value) {
         self.send(Method::GET, uri, user, None).await
     }
