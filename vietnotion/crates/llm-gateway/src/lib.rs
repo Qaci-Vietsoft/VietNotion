@@ -14,12 +14,14 @@
 //! trực tiếp. `tests/no_bypass.rs` canh thêm phần còn lại: rằng trong chính crate này
 //! cũng chỉ có một chỗ niêm phong và một chỗ gọi mô hình.
 
+mod cli_model;
 mod fake;
 mod gateway;
 mod local_model;
 mod provider;
 mod sealed;
 
+pub use cli_model::{CliModelProvider, CliTool};
 pub use fake::{DeterministicFakeProvider, NOT_FOUND};
 pub use gateway::{Completion, Gateway, GatewayError};
 pub use local_model::LocalModelProvider;

@@ -538,11 +538,20 @@ export interface ChatReply {
   guardrail?: { withheld: string[]; asked: string[] };
 }
 
-/** Trạng thái Copilot: mô hình thật (Gemma), mô hình giả để chạy thử, hay chưa cấu hình. */
+/**
+ * Trạng thái Copilot: mô hình thật (Gemma, hoặc công cụ AI dòng lệnh đã đăng nhập trên máy chủ),
+ * mô hình giả để chạy thử, hay chưa cấu hình.
+ */
 export interface AiStatus {
   kind: "model" | "fake" | "none";
   model?: string;
   ready: boolean;
+  /** Có khi máy chủ dùng Claude Code / Codex / Gemini CLI đã đăng nhập trên máy. */
+  cli?: "claude" | "codex" | "gemini";
+  /** `null`: công cụ không cho biết đã đăng nhập chưa (Gemini CLI). */
+  signed_in?: boolean | null;
+  /** Lệnh đăng nhập để người vận hành chạy trên máy chủ. */
+  login?: string;
 }
 
 export const api = {

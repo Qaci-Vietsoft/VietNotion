@@ -30,7 +30,7 @@ use sqlx::{PgConnection, Postgres, Transaction};
 use crate::{
     permissions::{authorize, PageRole},
     search_data::retrieval::retrieve,
-    ApiError, AppState,
+    ApiError, AppState, ModelHandle,
 };
 
 /// Ngữ cảnh tối đa cho mỗi trang, và số trang tối đa đưa vào một câu hỏi.
@@ -45,28 +45,48 @@ pub(crate) fn router() -> Router<AppState> {
 }
 
 /// Trạng thái Copilot cho giao diện: mô hình nào, đã nạp sẵn chưa. Không gửi văn bản nào.
+///
+/// Với công cụ AI dòng lệnh (`cli`), "sẵn sàng" nghĩa là công cụ đã đăng nhập trên máy chủ; `signed_in`
+/// là `null` khi công cụ không cho biết (Gemini CLI), lúc đó lỗi đăng nhập hiện ra ở câu trả lời.
 async fn status(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
     state.user(&headers).await?;
-    let Some(model) = state.model() else {
-        let kind = if state.ai.is_some() { "fake" } else { "none" };
-        return Ok(Json(json!({"kind": kind, "ready": state.ai.is_some()})));
-    };
-    let ready = model.status().await.unwrap_or(false);
-    Ok(Json(json!({"kind": "model", "model": model.model(), "ready": ready})))
+    match state.model() {
+        None => {
+            let kind = if state.ai.is_some() { "fake" } else { "none" };
+            Ok(Json(json!({"kind": kind, "ready": state.ai.is_some()})))
+        }
+        Some(ModelHandle::Local(model)) => {
+            let ready = model.status().await.unwrap_or(false);
+            Ok(Json(json!({"kind": "model", "model": model.model(), "ready": ready})))
+        }
+        Some(ModelHandle::Cli(model)) => {
+            let signed_in = model.status().await;
+            Ok(Json(json!({
+                "kind": "model",
+                "model": model.model(),
+                "ready": signed_in.unwrap_or(true),
+                "cli": model.tool().program(),
+                "signed_in": signed_in,
+                "login": model.tool().login_command(),
+            })))
+        }
+    }
 }
 
-/// Đánh thức máy mô hình (có thể đang tắt): trả về ngay, lời gọi chạy nền.
+/// Đánh thức máy mô hình (có thể đang tắt): trả về ngay, lời gọi chạy nền. Công cụ dòng lệnh không
+/// cần đánh thức.
 async fn warm_up(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
     state.user(&headers).await?;
-    if state.model().is_some() {
+    let local = matches!(state.model(), Some(ModelHandle::Local(_)));
+    if local {
         let state = state.clone();
         tokio::spawn(async move {
-            if let Some(model) = state.model() {
+            if let Some(ModelHandle::Local(model)) = state.model() {
                 let _ = model.status().await;
             }
         });
     }
-    Ok(Json(json!({"started": state.model().is_some()})))
+    Ok(Json(json!({"started": local})))
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
