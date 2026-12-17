@@ -26,7 +26,7 @@ interface Dot {
 const LINK = 150;
 /** Mật độ: một điểm trên mỗi chừng này px² màn hình, có trần để màn lớn không nặng. */
 const AREA_PER_DOT = 16000;
-const MAX_DOTS = 110;
+const MAX_DOTS = 900;
 const MIN_DOTS = 28;
 
 function makeDots(width: number, height: number): Dot[] {
@@ -61,7 +61,19 @@ export function NetworkBackground({ paused }: { paused: boolean }) {
     if (!canvas || !ctx) return; // môi trường không có canvas (ví dụ khi chạy test)
 
     let width = 0;
-    let height = 0;
+    let height = 0; // chiều cao khung nhìn
+    let pageHeight = 0;
+    let ratio = 1;
+    // Các vùng nền tối (dải tối, chân trang) theo toạ độ trang: đường nối ở đó vẽ đậm hơn cho rõ.
+    let darkBands: Array<[number, number]> = [];
+    const measureDark = () => {
+      const top = window.scrollY;
+      darkBands = Array.from(document.querySelectorAll(".vn-band-dark, .vn-foot")).map((el) => {
+        const r = el.getBoundingClientRect();
+        return [r.top + top, r.bottom + top] as [number, number];
+      });
+    };
+    const inDark = (y: number) => darkBands.some(([a, b]) => y >= a && y <= b); // chiều cao cả trang: các điểm rải trên toàn bộ trang và cuộn theo trang
     let dots: Dot[] = [];
     let frame = 0;
     const pointer = { x: -9999, y: -9999 };
@@ -72,6 +84,7 @@ export function NetworkBackground({ paused }: { paused: boolean }) {
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      ratio = dpr;
       width = window.innerWidth;
       height = window.innerHeight;
       canvas.width = Math.round(width * dpr);
@@ -79,23 +92,31 @@ export function NetworkBackground({ paused }: { paused: boolean }) {
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      dots = makeDots(width, height);
+      pageHeight = Math.max(height, document.documentElement.scrollHeight);
+      dots = makeDots(width, pageHeight);
+      measureDark();
       dirty = true;
     };
 
     const draw = () => {
+      const top = window.scrollY;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, width, height);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, -top * ratio);
       const lineAlpha = dark() ? 0.5 : 0.42;
       const dotAlpha = dark() ? 0.95 : 0.8;
-      for (let i = 0; i < dots.length; i++) {
-        const a = dots[i];
-        for (let j = i + 1; j < dots.length; j++) {
-          const b = dots[j];
+      // Chỉ xét các điểm trong khung nhìn (cộng thêm một khoảng nối) để trang dài vẫn nhẹ.
+      const visible = dots.filter((d) => d.y > top - LINK && d.y < top + height + LINK);
+      for (let i = 0; i < visible.length; i++) {
+        const a = visible[i];
+        for (let j = i + 1; j < visible.length; j++) {
+          const b = visible[j];
           const dx = a.x - b.x;
           const dy = a.y - b.y;
           const d2 = dx * dx + dy * dy;
           if (d2 > LINK * LINK) continue;
-          const t = 1 - Math.sqrt(d2) / LINK;
+          const boost = inDark((a.y + b.y) / 2) ? 1.7 : 1;
+          const t = Math.min(1, (1 - Math.sqrt(d2) / LINK) * boost);
           const grad = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
           const [ar, ag, ab] = rgb.get(a.color as (typeof FPT_COLORS)[number])!;
           const [br, bg, bb] = rgb.get(b.color as (typeof FPT_COLORS)[number])!;
@@ -122,7 +143,7 @@ export function NetworkBackground({ paused }: { paused: boolean }) {
           ctx.stroke();
         }
       }
-      for (const d of dots) {
+      for (const d of visible) {
         const [r, g, b] = rgb.get(d.color as (typeof FPT_COLORS)[number])!;
         ctx.fillStyle = `rgba(${r},${g},${b},${dotAlpha})`;
         ctx.beginPath();
@@ -137,8 +158,8 @@ export function NetworkBackground({ paused }: { paused: boolean }) {
         d.y += d.vy;
         if (d.x < -20) d.x = width + 20;
         else if (d.x > width + 20) d.x = -20;
-        if (d.y < -20) d.y = height + 20;
-        else if (d.y > height + 20) d.y = -20;
+        if (d.y < -20) d.y = pageHeight + 20;
+        else if (d.y > pageHeight + 20) d.y = -20;
       }
     };
 
@@ -154,7 +175,7 @@ export function NetworkBackground({ paused }: { paused: boolean }) {
 
     const onMove = (e: PointerEvent) => {
       pointer.x = e.clientX;
-      pointer.y = e.clientY;
+      pointer.y = e.clientY + window.scrollY;
       dirty = true;
     };
     const onLeave = () => {
@@ -163,15 +184,28 @@ export function NetworkBackground({ paused }: { paused: boolean }) {
       dirty = true;
     };
 
+    const onScroll = () => {
+      dirty = true;
+    };
+    const grow = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+      const next = Math.max(height, document.documentElement.scrollHeight);
+      if (Math.abs(next - pageHeight) > 200) resize();
+      else measureDark();
+    });
+    grow?.observe(document.body);
+
     resize();
     draw();
     frame = window.requestAnimationFrame(loop);
     window.addEventListener("resize", resize);
+    window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("pointermove", onMove, { passive: true });
     document.addEventListener("pointerleave", onLeave);
     return () => {
       window.cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);
+      window.removeEventListener("scroll", onScroll);
+      grow?.disconnect();
       window.removeEventListener("pointermove", onMove);
       document.removeEventListener("pointerleave", onLeave);
     };
