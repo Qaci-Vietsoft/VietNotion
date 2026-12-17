@@ -82,7 +82,10 @@ pub fn open(bytes: &[u8]) -> Result<Vec<ArchiveEntry>, ArchiveError> {
         let entry = archive
             .by_index_raw(index)
             .map_err(|_| ArchiveError::NotAnArchive)?;
-        let name = entry.name().to_string();
+        let name = entry
+            .name()
+            .map_err(|_| ArchiveError::NotAnArchive)?
+            .to_string();
         if escapes_directory(&name) {
             return Err(ArchiveError::PathEscapesDirectory(name));
         }
@@ -114,6 +117,10 @@ pub fn open(bytes: &[u8]) -> Result<Vec<ArchiveEntry>, ArchiveError> {
         if entry.is_dir() {
             continue;
         }
+        let entry_name = entry
+            .name()
+            .map_err(|_| ArchiveError::NotAnArchive)?
+            .to_string();
         let remaining = MAX_TOTAL_BYTES - unpacked;
         let mut bytes = Vec::new();
         let read = entry
@@ -128,7 +135,7 @@ pub fn open(bytes: &[u8]) -> Result<Vec<ArchiveEntry>, ArchiveError> {
         }
         unpacked += read;
         entries.push(ArchiveEntry {
-            name: entry.name().to_string(),
+            name: entry_name,
             bytes,
         });
     }
