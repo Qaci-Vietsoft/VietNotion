@@ -1,6 +1,6 @@
 id = "vietnotion"
 name = "VietNotion"
-version = "1.4.0"
+version = "1.5.0"
 license = "MIT"
 privacy_policy = "https://github.com/Qaci-Vietsoft/VietNotion/blob/main/PRIVACY.md"
 summary = "Không gian làm việc tri thức tiếng Việt: ghi chú, cơ sở dữ liệu và hỏi đáp tài liệu"
@@ -21,9 +21,9 @@ features = [
   "Bảng dữ liệu với nhiều kiểu xem, lọc, sắp xếp, nhóm, giao việc cho người phụ trách",
   "Tìm kiếm tiếng Việt khớp cả khi gõ không dấu",
   "Không gian chung cho cả nhóm, mục riêng tư, khách chỉ thấy trang được mời",
-  "Chia sẻ kiểu Notion: một ô mời, quyền chung, sao chép liên kết tới trang",
+  "Chia sẻ kiểu Notion và sửa chung thời gian thực: thấy con trỏ, tên người đang sửa",
   "Lệnh \"/\" gõ được bằng tiếng Việt lẫn tiếng Anh",
-  "Lịch sử phiên bản khôi phục được nguyên trang, thùng rác",
+  "Lịch sử phiên bản, thùng rác, xuất bản trang ra web có mật khẩu và hạn dùng",
   "Hỏi VietNotion: trả lời trên tài liệu của bạn, có dẫn nguồn",
   "Che thông tin định danh trước khi gửi cho mô hình ngôn ngữ",
   "Thư viện mẫu, nhập mẫu từ Notion bằng liên kết, xuất toàn bộ ra Markdown",
