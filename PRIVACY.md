@@ -7,6 +7,7 @@ Bản này áp dụng cho bản VietNotion chạy tại https://vietnotion-qaci.
 - **Tài khoản:** đăng nhập bằng Google hoặc email qua Firebase Authentication. Chúng tôi giữ định danh đăng nhập (thường là email), tên hiển thị và ảnh đại diện do nhà cung cấp đăng nhập trả về.
 - **Nội dung:** trang, bảng dữ liệu, bình luận, tệp đính kèm, lịch sử phiên bản và quyền chia sẻ bạn tạo ra. Nội dung nằm trong cơ sở dữ liệu PostgreSQL (Neon, khu vực Singapore), máy chủ ứng dụng chạy trên Microsoft Azure (khu vực Malaysia West).
 - **Nhật ký:** nhật ký hoạt động của không gian (ai làm gì, lúc nào) cho quản trị viên không gian xem. Nhật ký không chứa nội dung trang.
+- **Thống kê sử dụng:** mỗi ngày bạn dùng VietNotion, chúng tôi ghi số lần bạn dùng từng nhóm tính năng (ví dụ: soạn trang, bảng dữ liệu, trợ lý AI), gắn với mã tài khoản nội bộ. Chỉ có ngày, mã tài khoản, tên nhóm tính năng và số lần; không có nội dung, email hay địa chỉ IP. Nhóm phát triển dùng số liệu này để biết bao nhiêu người dùng và tính năng nào cần làm tốt hơn. Xoá tài khoản thì thống kê của bạn xoá theo.
 
 ## Trợ lý AI
 
@@ -21,4 +22,4 @@ Khi bạn dùng trợ lý AI (Hỏi VietNotion, viết, tóm tắt, dịch), vă
 
 Bạn xuất toàn bộ phần mình xem được ra tệp Markdown bằng chức năng **Xuất toàn bộ**. Yêu cầu khác về dữ liệu của bạn, gửi tới nhóm phát triển qua https://github.com/Qaci-Vietsoft/VietNotion/issues.
 
-*Cập nhật lần cuối: 15/12/2026.*
+*Cập nhật lần cuối: 17/12/2026.*

@@ -21,6 +21,7 @@ mod publish;
 mod tokens;
 mod webhooks;
 mod search_data;
+pub mod usage;
 pub mod workspaces;
 pub mod writing;
 pub use error::ApiError;
@@ -55,6 +56,8 @@ pub struct AppState {
     /// Mô hình thật (llama.cpp nội bộ), để hỏi trạng thái và đánh thức máy mô hình. Văn bản người dùng vẫn chỉ đi
     /// qua `ai` (gateway); bản này không có cách nào gửi văn bản tới mô hình.
     model: Option<ModelHandle>,
+    /// Bộ đếm thống kê sử dụng (ngày · người · tính năng), đổ xuống `usage_daily` theo lô.
+    usage: usage::UsageCounter,
 }
 
 /// Mô hình thật đang cắm, để hỏi trạng thái. Không bản nào gửi được văn bản tới mô hình ngoài gateway.
@@ -77,6 +80,7 @@ impl AppState {
             collab: Arc::new(collab::Registry::default()),
             plantuml: None,
             model: None,
+            usage: usage::UsageCounter::default(),
         }
     }
 
@@ -126,6 +130,11 @@ impl AppState {
         self.ai = Some(Arc::new(llm_gateway::Gateway::new(provider.clone(), writing::REAL_MODEL_TIMEOUT)));
         self.model = Some(ModelHandle::Cli(provider));
         self
+    }
+
+    /// Bộ đếm thống kê sử dụng dùng chung.
+    pub fn usage(&self) -> usage::UsageCounter {
+        self.usage.clone()
     }
 
     pub(crate) fn model(&self) -> Option<&ModelHandle> {
@@ -264,6 +273,7 @@ pub fn app(state: AppState) -> Router {
         .merge(webhooks::router())
         .fallback_service(ServeDir::new(STATIC_DIR))
         .layer(axum::middleware::from_fn_with_state(state.clone(), audit::layer))
+        .layer(axum::middleware::from_fn_with_state(state.clone(), usage::layer))
         .layer(axum::middleware::from_fn_with_state(state.clone(), tokens::layer))
         .layer(axum::middleware::from_fn(clip::cors_layer))
         .with_state(state)
