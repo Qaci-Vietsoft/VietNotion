@@ -88,7 +88,7 @@ impl LocalModelProvider {
 }
 
 /// Lời dặn hệ thống và số chữ tối đa được sinh cho từng việc.
-fn instructions(task: &Task) -> (String, u32) {
+pub(crate) fn instructions(task: &Task) -> (String, u32) {
     let (text, limit) = match task {
         Task::Write => (
             "Bạn là trợ lý viết trong ứng dụng ghi chú VietNotion. Viết tiếp nội dung người dùng đưa, cùng giọng văn và ngôn ngữ, khoảng 2–4 câu. Chỉ trả về phần viết thêm, không lặp lại đoạn gốc, không giải thích.".to_string(),

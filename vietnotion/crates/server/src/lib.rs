@@ -54,7 +54,16 @@ pub struct AppState {
     plantuml: Option<Arc<pages::PlantUmlRenderer>>,
     /// Mô hình thật (llama.cpp nội bộ), để hỏi trạng thái và đánh thức máy mô hình. Văn bản người dùng vẫn chỉ đi
     /// qua `ai` (gateway); bản này không có cách nào gửi văn bản tới mô hình.
-    model: Option<Arc<llm_gateway::LocalModelProvider>>,
+    model: Option<ModelHandle>,
+}
+
+/// Mô hình thật đang cắm, để hỏi trạng thái. Không bản nào gửi được văn bản tới mô hình ngoài gateway.
+#[derive(Clone)]
+pub(crate) enum ModelHandle {
+    /// llama.cpp nội bộ hoặc dịch vụ ngoài chuẩn OpenAI.
+    Local(Arc<llm_gateway::LocalModelProvider>),
+    /// Công cụ AI dòng lệnh đã đăng nhập trên máy chủ (Claude Code, Codex, Gemini CLI).
+    Cli(Arc<llm_gateway::CliModelProvider>),
 }
 
 impl AppState {
@@ -108,12 +117,19 @@ impl AppState {
     /// để hỏi trạng thái và đánh thức máy mô hình.
     pub fn with_local_model(mut self, provider: Arc<llm_gateway::LocalModelProvider>) -> Self {
         self.ai = Some(Arc::new(llm_gateway::Gateway::new(provider.clone(), writing::REAL_MODEL_TIMEOUT)));
-        self.model = Some(provider);
+        self.model = Some(ModelHandle::Local(provider));
         self
     }
 
-    pub(crate) fn model(&self) -> Option<&llm_gateway::LocalModelProvider> {
-        self.model.as_deref()
+    /// Cắm công cụ AI dòng lệnh đã đăng nhập trên máy (`VIETNOTION_LLM_CLI`). Văn bản vẫn chỉ đi qua gateway.
+    pub fn with_cli_model(mut self, provider: Arc<llm_gateway::CliModelProvider>) -> Self {
+        self.ai = Some(Arc::new(llm_gateway::Gateway::new(provider.clone(), writing::REAL_MODEL_TIMEOUT)));
+        self.model = Some(ModelHandle::Cli(provider));
+        self
+    }
+
+    pub(crate) fn model(&self) -> Option<&ModelHandle> {
+        self.model.as_ref()
     }
 
     pub fn with_model_gateway(mut self, gateway: Arc<llm_gateway::Gateway>) -> Self {
@@ -160,19 +176,46 @@ impl AppState {
         };
         let fake_ai = std::env::var("VIETNOTION_FAKE_AI").as_deref() == Ok("true");
         let llm_url = std::env::var("VIETNOTION_LLM_URL").ok().filter(|url| !url.trim().is_empty());
-        let llm_model = std::env::var("VIETNOTION_LLM_MODEL").unwrap_or_else(|_| "gemma3:4b".to_string());
+        let llm_model_set = std::env::var("VIETNOTION_LLM_MODEL").ok().filter(|model| !model.trim().is_empty());
+        let llm_model = llm_model_set.clone().unwrap_or_else(|| "gemma3:4b".to_string());
+        let llm_cli = std::env::var("VIETNOTION_LLM_CLI").ok().filter(|tool| !tool.trim().is_empty());
         let state = Self::new(db);
-        let real = llm_url.and_then(|url| match llm_gateway::LocalModelProvider::new(&url, &llm_model) {
-            Ok(provider) => Some(Arc::new(match std::env::var("VIETNOTION_LLM_API_KEY") {
-                Ok(key) => provider.with_api_key(&key),
-                Err(_) => provider,
-            })),
-            Err(error) => {
-                eprintln!("không dựng được kết nối tới mô hình ({error}); dùng cấu hình AI còn lại");
-                None
+        // Công cụ AI dòng lệnh đã đăng nhập trên máy (đặt rõ ràng) được ưu tiên hơn VIETNOTION_LLM_URL.
+        let cli = llm_cli.and_then(|name| {
+            let Some(tool) = llm_gateway::CliTool::parse(&name) else {
+                eprintln!("VIETNOTION_LLM_CLI={name} không hợp lệ (claude, codex hoặc gemini); dùng cấu hình AI còn lại");
+                return None;
+            };
+            match llm_gateway::CliModelProvider::new(tool, llm_model_set.as_deref()) {
+                Ok(provider) => Some(Arc::new(provider)),
+                Err(error) => {
+                    eprintln!("{error}; dùng cấu hình AI còn lại");
+                    None
+                }
             }
         });
-        let state = if let Some(provider) = real {
+        let real = if cli.is_some() {
+            None
+        } else {
+            llm_url.and_then(|url| match llm_gateway::LocalModelProvider::new(&url, &llm_model) {
+                Ok(provider) => Some(Arc::new(match std::env::var("VIETNOTION_LLM_API_KEY") {
+                    Ok(key) => provider.with_api_key(&key),
+                    Err(_) => provider,
+                })),
+                Err(error) => {
+                    eprintln!("không dựng được kết nối tới mô hình ({error}); dùng cấu hình AI còn lại");
+                    None
+                }
+            })
+        };
+        let state = if let Some(provider) = cli {
+            eprintln!(
+                "Copilot dùng {} đã đăng nhập trên máy này (chưa đăng nhập thì chạy: {})",
+                provider.model(),
+                provider.tool().login_command()
+            );
+            state.with_cli_model(provider)
+        } else if let Some(provider) = real {
             eprintln!("Copilot dùng mô hình {llm_model}");
             state.with_local_model(provider)
         } else if fake_ai {

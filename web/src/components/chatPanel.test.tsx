@@ -194,6 +194,22 @@ describe("Khung chat AI — xin quyền trước khi đọc rộng hơn", () => 
     expect(aiWarmup).toHaveBeenCalled();
   });
 
+  it("cong_cu_dong_lenh_da_dang_nhap_tra_loi_bang_tai_khoan_tren_may", async () => {
+    aiStatus.mockResolvedValue({ kind: "model", model: "Claude Code", ready: true, cli: "claude", signed_in: true, login: "claude auth login" });
+    chat.mockResolvedValue(FOUND);
+    mount({ page: null });
+    expect(await screen.findByText("Claude Code · tài khoản trên máy")).toBeTruthy();
+    ask("quý 1 chia sẻ quyền");
+    expect(await screen.findByText(/Trả lời \(Claude Code/)).toBeTruthy();
+  });
+
+  it("cong_cu_dong_lenh_chua_dang_nhap_chi_lenh_dang_nhap", async () => {
+    aiStatus.mockResolvedValue({ kind: "model", model: "Codex", ready: false, cli: "codex", signed_in: false, login: "codex login" });
+    mount({ page: null });
+    const badge = await screen.findByText("Codex · chưa đăng nhập trên máy chủ");
+    expect(badge.getAttribute("title")).toBe("Trên máy chủ, chạy: codex login");
+  });
+
   it("rao_chan_dau_ra_bao_da_an_va_cho_xem_van_ban_da_gui", async () => {
     chat.mockResolvedValue({
       ...FOUND,

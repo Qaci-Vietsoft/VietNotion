@@ -44,6 +44,7 @@ const ALLOWED_MENTIONS: &[&str] = &["crates/llm-gateway/tests/no_bypass.rs"];
 /// Danh sách này cố tình cứng: thêm một mô-đun thì bài kiểm fail, buộc người thêm phải
 /// nghĩ lại về bất biến thay vì lặng lẽ mở một cửa thứ hai.
 const GATEWAY_MODULES: &[&str] = &[
+    "cli_model.rs",
     "fake.rs",
     "gateway.rs",
     "lib.rs",
@@ -594,4 +595,50 @@ fn local_model_only_sends_the_sealed_prompt() {
         assert!(call_arguments(&code, method).is_empty(), "local_model.rs không được gọi `.{method}(`");
     }
     assert!(code.contains(".no_proxy()"), "không đi qua proxy");
+}
+
+/// Công cụ AI dòng lệnh đã đăng nhập (Claude Code, Codex, Gemini CLI) là đường ra thứ hai của
+/// gateway. Văn bản người dùng chỉ đi ra qua stdin, và chỉ là `prompt.masked_text()` của một
+/// SealedPrompt; tham số là mảng cố định, công cụ của AI bị tắt, thư mục làm việc là thư mục tạm rỗng.
+#[test]
+fn cli_model_only_sends_the_sealed_prompt() {
+    let root = workspace_root();
+    let dir = root.join("crates/llm-gateway/src");
+    // Chỉ tệp này được chạy tiến trình con.
+    for entry in std::fs::read_dir(&dir).unwrap().flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let code = without_comments(&std::fs::read_to_string(entry.path()).unwrap());
+        if name != "cli_model.rs" {
+            assert!(!code.contains("Command::new"), "{name}: chỉ cli_model.rs được chạy tiến trình con");
+        }
+    }
+    let code = without_comments(&std::fs::read_to_string(dir.join("cli_model.rs")).unwrap());
+    let body = code.split("#[cfg(test)]").next().unwrap();
+
+    // 1. Một chỗ chạy tiến trình, chương trình là đường dẫn tìm được của đúng ba công cụ.
+    assert_eq!(body.matches("Command::new(").count(), 1, "chỉ một chỗ chạy tiến trình con");
+    assert!(body.contains("Command::new(exe)"));
+    for program in ["\"claude\"", "\"codex\"", "\"gemini\""] {
+        assert!(body.contains(&format!("=> {program},")), "thiếu chương trình {program}");
+    }
+
+    // 2. Văn bản người dùng: một chỗ đọc văn bản đã che, đi vào stdin, không vào tham số.
+    assert_eq!(body.matches("masked_text()").count(), 1, "chỉ một chỗ đọc văn bản đã che");
+    assert!(body.contains("prompt: SealedPrompt"), "complete phải nhận SealedPrompt");
+    assert!(body.contains("compose(prompt.task(), prompt.masked_text())"));
+    assert!(body.contains("run(&self.exe, &args, input, &work.0)"), "câu hỏi đi qua stdin");
+    assert!(body.contains("let args = ask_args(self.tool, model, &reply_file);"), "tham số dựng từ mảng cố định");
+    assert!(!body.contains(".arg(input") && !body.contains("args.push(input"), "câu hỏi không vào tham số");
+
+    // 3. Tắt công cụ của AI ở cả ba, chạy trong thư mục tạm rỗng, giết tiến trình khi bị huỷ.
+    for flag in ["\"--tools\", \"\"", "\"--safe-mode\"", "\"--sandbox\", \"read-only\"", "\"--approval-mode\", \"plan\""] {
+        assert!(body.contains(flag), "thiếu cờ {flag}");
+    }
+    for required in [".current_dir(cwd)", ".kill_on_drop(true)", "std::fs::create_dir(&path)", "remove_dir_all", "MAX_OUTPUT_BYTES"] {
+        assert!(body.contains(required), "cli_model.rs phải có `{required}`");
+    }
+    // Không tự đăng nhập, không đọc tệp token của công cụ (chỉ hỏi tệp có tồn tại không).
+    for forbidden in ["&[\"login\"]", "auth.json", "read_to_string(home.join(\".gemini", "read_to_string(home.join(\".codex/auth"] {
+        assert!(!body.contains(forbidden), "cli_model.rs không được `{forbidden}`");
+    }
 }
