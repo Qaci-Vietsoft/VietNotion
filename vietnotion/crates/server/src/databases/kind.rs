@@ -14,6 +14,8 @@ pub enum ColumnKind {
     Select,
     /// Liên kết tới hàng của một bảng khác (lưu mảng mã hàng).
     Relation,
+    /// Người phụ trách: mảng mã người dùng, mỗi người phải là thành viên của không gian chứa bảng.
+    Person,
     /// Gom giá trị của các hàng liên kết; tính lúc đọc, không lưu.
     Rollup,
     /// Biểu thức trên các cột cùng hàng; tính lúc đọc, không lưu.
@@ -29,6 +31,7 @@ impl ColumnKind {
             Self::Date => "date",
             Self::Select => "select",
             Self::Relation => "relation",
+            Self::Person => "person",
             Self::Rollup => "rollup",
             Self::Formula => "formula",
         }
@@ -42,6 +45,7 @@ impl ColumnKind {
             "date" => Some(Self::Date),
             "select" => Some(Self::Select),
             "relation" => Some(Self::Relation),
+            "person" => Some(Self::Person),
             "rollup" => Some(Self::Rollup),
             "formula" => Some(Self::Formula),
             _ => None,
@@ -55,7 +59,7 @@ impl ColumnKind {
 
     /// Cột dùng được làm trường xếp nhóm (kanban, nhóm theo giá trị cột).
     pub fn groupable(self) -> bool {
-        matches!(self, Self::Text | Self::Select | Self::Checkbox)
+        matches!(self, Self::Text | Self::Select | Self::Checkbox | Self::Person)
     }
 
     /// Cột tính lúc đọc, không có ô nào được ghi vào.
@@ -66,6 +70,16 @@ impl ColumnKind {
     /// Cột nhận bộ lọc và sắp xếp. Quan hệ và cột tính không có giá trị đơn để so sánh.
     pub fn filterable(self) -> bool {
         !matches!(self, Self::Relation | Self::Rollup | Self::Formula)
+    }
+
+    /// Cột có cấu hình hoặc ngữ nghĩa riêng nên chỉ chọn lúc thêm cột, không đổi kiểu qua lại.
+    pub fn fixed(self) -> bool {
+        self.computed() || matches!(self, Self::Relation | Self::Person)
+    }
+
+    /// Cột sắp xếp được: mảng người không có thứ tự tự nhiên.
+    pub fn sortable(self) -> bool {
+        self.filterable() && self != Self::Person
     }
 
     /// Giá trị đúng kiểu đã khai báo chưa. `null` không bao giờ tới đây: ô trống được
@@ -80,6 +94,12 @@ impl ColumnKind {
             Self::Relation => value
                 .as_array()
                 .is_some_and(|ids| ids.len() <= 200 && ids.iter().all(|id| id.as_i64().is_some_and(|n| n > 0))),
+            // Mảng mã người dùng, không trùng, tối đa 50 người một ô.
+            Self::Person => value.as_array().is_some_and(|ids| {
+                let mut seen = std::collections::HashSet::new();
+                ids.len() <= 50
+                    && ids.iter().all(|id| id.as_i64().is_some_and(|n| n > 0 && seen.insert(n)))
+            }),
             // Cột tính không ghi được: mọi giá trị gửi lên đều bị từ chối.
             Self::Rollup | Self::Formula => false,
         }
@@ -121,7 +141,7 @@ impl ColumnKind {
                 "false" | "khong" | "không" | "0" => Some(Value::Bool(false)),
                 _ => None,
             },
-            Self::Date | Self::Relation | Self::Rollup | Self::Formula => None,
+            Self::Date | Self::Relation | Self::Person | Self::Rollup | Self::Formula => None,
         }
     }
 }
@@ -168,6 +188,17 @@ mod tests {
         assert!(ColumnKind::Date.accepts(&json!("2026-02-28")));
         assert!(!ColumnKind::Date.accepts(&json!("2026-02-30")));
         assert!(!ColumnKind::Date.accepts(&json!("2026-2-8")));
+    }
+
+    #[test]
+    fn person_column_takes_distinct_positive_user_ids() {
+        assert!(ColumnKind::Person.accepts(&json!([3, 7])));
+        assert!(ColumnKind::Person.accepts(&json!([])));
+        assert!(!ColumnKind::Person.accepts(&json!([3, 3])));
+        assert!(!ColumnKind::Person.accepts(&json!([0])));
+        assert!(!ColumnKind::Person.accepts(&json!(["An"])));
+        assert!(!ColumnKind::Person.accepts(&json!(3)));
+        assert!(ColumnKind::Person.groupable() && ColumnKind::Person.filterable() && !ColumnKind::Person.sortable());
     }
 
     #[test]

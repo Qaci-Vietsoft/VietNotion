@@ -14,10 +14,11 @@ import {
   type PageRef,
 } from "../api";
 import { cellText, ColumnConfigFields, ComputedCell, isComputed, RelationCell, type NewConfig } from "./DbComputed";
+import { Avatar, inGroup, ME, personIds, personName, PersonCell, PersonChips, usePeople, withPeopleNames, type People } from "./DbPerson";
 import { AutomationPanel } from "./AutomationPanel";
 import { CalendarView, GalleryView, TimelineView } from "./DbExtraViews";
 import type { LucideIcon } from "lucide-react";
-import { ArrowLeftRight, Calendar, CalendarDays, CircleDot, Columns3, FunctionSquare, GalleryHorizontal, GanttChart, Hash, Icon, Sigma, SquareCheck, Table, Type, Zap } from "./icons";
+import { ArrowLeftRight, Calendar, CalendarDays, CircleDot, Columns3, FunctionSquare, GalleryHorizontal, GanttChart, Hash, Icon, Sigma, SquareCheck, Table, Type, Users, Zap } from "./icons";
 
 /**
  * Bảng dữ liệu của một trang (NOT-07.1): xem dạng bảng hoặc Kanban, lọc, sắp, nhóm, sửa ô theo
@@ -37,11 +38,12 @@ const KINDS: Array<{ value: DbColumnKind; label: string; icon: LucideIcon }> = [
   { value: "date", label: "Ngày", icon: Calendar },
   { value: "checkbox", label: "Ô đánh dấu", icon: SquareCheck },
   { value: "relation", label: "Quan hệ", icon: ArrowLeftRight },
+  { value: "person", label: "Người", icon: Users },
   { value: "rollup", label: "Tổng hợp", icon: Sigma },
   { value: "formula", label: "Công thức", icon: FunctionSquare },
 ];
-/** Kiểu đổi qua lại được; quan hệ, tổng hợp và công thức có cấu hình riêng nên chỉ chọn lúc thêm cột. */
-const PLAIN_KINDS = KINDS.filter((k) => !isComputed(k.value) && k.value !== "relation");
+/** Kiểu đổi qua lại được; quan hệ, người, tổng hợp và công thức có ý nghĩa riêng nên chỉ chọn lúc thêm cột. */
+const PLAIN_KINDS = KINDS.filter((k) => !isComputed(k.value) && k.value !== "relation" && k.value !== "person");
 
 const OPS: Array<{ value: string; label: string; needsValue: boolean }> = [
   { value: "eq", label: "là", needsValue: true },
@@ -149,6 +151,7 @@ export function DatabaseView({
   const current = data && view && data.view.id === view.id ? data : null;
   const columns: DbColumn[] = current?.visible_columns ?? schema?.columns ?? [];
   const allColumns = schema?.columns ?? [];
+  const people = usePeople(workspace, allColumns.some((c) => c.kind === "person"));
 
   /** Giá trị đã có trong cột, để gợi ý khi gõ ô "Lựa chọn". */
   const choices = useMemo(() => {
@@ -179,6 +182,10 @@ export function DatabaseView({
 
   function writeRelation(row: DbRow, column: DbColumn, ids: number[]) {
     act(() => api.updateRow(table, row.id, { cells: { [String(column.id)]: ids } }));
+  }
+
+  function writePerson(row: DbRow, column: DbColumn, ids: number[]) {
+    act(() => api.updateRow(table, row.id, { cells: { [String(column.id)]: ids.length ? ids : null } }));
   }
 
   function editFormula(column: DbColumn) {
@@ -239,7 +246,11 @@ export function DatabaseView({
     view.filter && "all" in view.filter ? (view.filter.all as DbCondition[]) : view.filter && "column" in view.filter ? [view.filter] : [];
   const setConditions = (next: DbCondition[]) =>
     act(() => api.updateView(table, view.id, { filter: next.length ? { all: next } : null }));
-  const groupable = allColumns.filter((c) => c.kind === "select" || c.kind === "checkbox" || c.kind === "text");
+  const groupable = allColumns.filter((c) => c.kind === "select" || c.kind === "checkbox" || c.kind === "text" || c.kind === "person");
+  // "Việc của tôi": lối tắt cho bộ lọc "Người là tôi", dùng được ở mọi kiểu xem vì bộ lọc nằm trên chế độ xem.
+  const personColumn = allColumns.find((c) => c.kind === "person");
+  const isMine = (c: DbCondition) => c.column === personColumn?.id && c.op === "eq" && c.value === ME;
+  const mine = conditions.some(isMine);
 
   return (
     <section className="vn-db" aria-label="Bảng dữ liệu">
@@ -331,6 +342,18 @@ export function DatabaseView({
             <Icon as={Zap} size={14} /> Tự động hóa
           </button>
         ) : null}
+        {personColumn ? (
+          <button
+            type="button"
+            aria-pressed={mine}
+            title={`Chỉ hiện hàng có “${personColumn.name}” là bạn`}
+            onClick={() =>
+              setConditions(mine ? conditions.filter((c) => !isMine(c)) : [...conditions, { column: personColumn.id, op: "eq", value: ME }])
+            }
+          >
+            <Icon as={Users} size={14} /> Của tôi
+          </button>
+        ) : null}
         <button type="button" aria-pressed={panel === "filter"} onClick={() => setPanel(panel === "filter" ? null : "filter")}>
           Lọc{conditions.length ? ` (${conditions.length})` : ""}
         </button>
@@ -352,7 +375,7 @@ export function DatabaseView({
       {error ? <p className="vn-error">{error}</p> : null}
 
       {panel === "filter" ? (
-        <FilterPanel columns={allColumns} conditions={conditions} onChange={setConditions} />
+        <FilterPanel columns={allColumns} conditions={conditions} people={people} onChange={setConditions} />
       ) : null}
       {panel === "sort" ? (
         <div className="vn-db-panel" aria-label="Sắp xếp">
@@ -442,7 +465,7 @@ export function DatabaseView({
       {view.kind === "calendar" ? (
         <CalendarView
           view={view}
-          data={current}
+          data={withPeopleNames(current, allColumns, people)}
           columns={allColumns}
           canEdit={canEdit}
           onOpen={onOpen}
@@ -453,7 +476,7 @@ export function DatabaseView({
         />
       ) : view.kind === "gallery" ? (
         <GalleryView
-          data={current}
+          data={withPeopleNames(current, allColumns, people)}
           columns={columns}
           canEdit={canEdit}
           onOpen={onOpen}
@@ -462,7 +485,7 @@ export function DatabaseView({
       ) : view.kind === "timeline" ? (
         <TimelineView
           view={view}
-          data={current}
+          data={withPeopleNames(current, allColumns, people)}
           columns={allColumns}
           canEdit={canEdit}
           onOpen={onOpen}
@@ -475,6 +498,7 @@ export function DatabaseView({
           data={current}
           columns={columns}
           groupColumn={allColumns.find((c) => c.id === view.group_by) ?? null}
+          people={people}
           canEdit={canEdit}
           dragging={dragging}
           setDragging={setDragging}
@@ -489,9 +513,12 @@ export function DatabaseView({
           columns={columns}
           canEdit={canEdit}
           choices={choices}
+          people={people}
+          groupColumn={allColumns.find((c) => c.id === view.group_by)}
           onOpen={onOpen}
           onWrite={writeCell}
           onRelation={writeRelation}
+          onPerson={writePerson}
           onEditFormula={editFormula}
           onRename={(row, title) => act(() => api.updateRow(table, row.id, { title }))}
           onKind={changeKind}
@@ -534,13 +561,23 @@ export function DatabaseView({
   );
 }
 
+/** Chữ của giá trị trong một điều kiện lọc (cột Người: "tôi" hoặc tên người). */
+function conditionValue(column: DbColumn | undefined, value: unknown, people: People): string {
+  if (column?.kind === "person") return value === ME ? "tôi" : personName(people, Number(value));
+  return display(value);
+}
+
+const PERSON_OPS = ["eq", "ne", "is_empty", "is_not_empty"];
+
 function FilterPanel({
   columns,
   conditions,
+  people,
   onChange,
 }: {
   columns: DbColumn[];
   conditions: DbCondition[];
+  people: People;
   onChange: (next: DbCondition[]) => void;
 }) {
   const [column, setColumn] = useState<number | "">("");
@@ -548,6 +585,7 @@ function FilterPanel({
   const [value, setValue] = useState("");
   const chosen = columns.find((c) => c.id === column);
   const needsValue = OPS.find((o) => o.value === op)?.needsValue ?? true;
+  const ops = chosen?.kind === "person" ? OPS.filter((o) => PERSON_OPS.includes(o.value)) : OPS;
 
   return (
     <div className="vn-db-panel" aria-label="Lọc">
@@ -556,7 +594,7 @@ function FilterPanel({
           <span>
             {columns.find((c) => c.id === condition.column)?.name ?? "?"}{" "}
             {OPS.find((o) => o.value === condition.op)?.label ?? condition.op}{" "}
-            {condition.value !== undefined ? <strong>{display(condition.value)}</strong> : null}
+            {condition.value !== undefined ? <strong>{conditionValue(columns.find((c) => c.id === condition.column), condition.value, people)}</strong> : null}
           </span>
           <button type="button" aria-label="Bỏ điều kiện" onClick={() => onChange(conditions.filter((_, i) => i !== index))}>
             ✕
@@ -571,11 +609,21 @@ function FilterPanel({
           let parsed: unknown = value;
           if (chosen.kind === "number") parsed = Number(value);
           if (chosen.kind === "checkbox") parsed = value === "true";
+          if (chosen.kind === "person") parsed = value === "" || value === ME ? ME : Number(value);
           onChange([...conditions, needsValue ? { column: chosen.id, op, value: parsed } : { column: chosen.id, op }]);
           setValue("");
         }}
       >
-        <select aria-label="Cột để lọc" value={column} onChange={(e) => setColumn(e.target.value === "" ? "" : Number(e.target.value))}>
+        <select
+          aria-label="Cột để lọc"
+          value={column}
+          onChange={(e) => {
+            const next = e.target.value === "" ? "" : Number(e.target.value);
+            setColumn(next);
+            // Phép so đang chọn có thể không dùng được với cột mới (cột Người chỉ có "là", "không là", "trống").
+            if (columns.find((c) => c.id === next)?.kind === "person" && !PERSON_OPS.includes(op)) setOp("eq");
+          }}
+        >
           <option value="">Cột…</option>
           {columns.map((c) => (
             <option key={c.id} value={c.id}>
@@ -584,14 +632,25 @@ function FilterPanel({
           ))}
         </select>
         <select aria-label="Phép so" value={op} onChange={(e) => setOp(e.target.value)}>
-          {OPS.map((o) => (
+          {ops.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
             </option>
           ))}
         </select>
         {needsValue ? (
-          chosen?.kind === "checkbox" ? (
+          chosen?.kind === "person" ? (
+            <select aria-label="Giá trị" value={value || ME} onChange={(e) => setValue(e.target.value)}>
+              <option value={ME}>tôi</option>
+              {people.members
+                .filter((m) => m.id !== people.me)
+                .map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {personName(people, m.id)}
+                  </option>
+                ))}
+            </select>
+          ) : chosen?.kind === "checkbox" ? (
             <select aria-label="Giá trị" value={value} onChange={(e) => setValue(e.target.value)}>
               <option value="true">đã đánh dấu</option>
               <option value="false">chưa đánh dấu</option>
@@ -659,14 +718,18 @@ function Cell({
   choices,
   onWrite,
   onRelation,
+  onPerson,
+  people,
   onOpen,
 }: {
   row: DbRow;
   column: DbColumn;
   canEdit: boolean;
   choices: string[];
+  people: People;
   onWrite: (row: DbRow, column: DbColumn, raw: string | boolean) => void;
   onRelation: (row: DbRow, column: DbColumn, ids: number[]) => void;
+  onPerson: (row: DbRow, column: DbColumn, ids: number[]) => void;
   onOpen: (page: number) => void;
 }) {
   const value = row.cells[String(column.id)];
@@ -676,6 +739,9 @@ function Cell({
     return (
       <RelationCell column={column} value={value} canEdit={canEdit} onOpen={onOpen} onChange={(ids) => onRelation(row, column, ids)} />
     );
+  }
+  if (column.kind === "person") {
+    return <PersonCell column={column} value={value} people={people} canEdit={canEdit} onChange={(ids) => onPerson(row, column, ids)} />;
   }
   if (column.kind === "checkbox") {
     return (
@@ -723,9 +789,12 @@ function TableGrid({
   columns,
   canEdit,
   choices,
+  people,
+  groupColumn: groupColumnRow,
   onOpen,
   onWrite,
   onRelation,
+  onPerson,
   onEditFormula,
   onRename,
   onKind,
@@ -744,6 +813,9 @@ function TableGrid({
   columns: DbColumn[];
   canEdit: boolean;
   choices: Map<number, string[]>;
+  people: People;
+  groupColumn: DbColumn | undefined;
+  onPerson: (row: DbRow, column: DbColumn, ids: number[]) => void;
   onInsertRow: (place: DbPlace) => void;
   onMoveRow: (row: DbRow, place: DbPlace) => void;
   onDeleteRow: (row: DbRow) => void;
@@ -773,8 +845,9 @@ function TableGrid({
       ? [{ key: "all", label: null, rows }]
       : (data?.groups ?? []).map((group) => ({
           key: display(group.value),
-          label: group.value === null ? "(Trống)" : display(group.value),
-          rows: rows.filter((row) => display(row.cells[String(groupColumn)] ?? null) === display(group.value)),
+          label:
+            group.value === null ? "(Trống)" : groupColumnRow?.kind === "person" ? personName(people, Number(group.value)) : display(group.value),
+          rows: rows.filter((row) => inGroup(groupColumnRow, row.cells[String(groupColumn)], group.value, display)),
         }));
 
   return (
@@ -807,7 +880,7 @@ function TableGrid({
                         }
                       }}
                     />
-                    {isComputed(column.kind) || column.kind === "relation" ? (
+                    {isComputed(column.kind) || column.kind === "relation" || column.kind === "person" ? (
                       <span className="vn-hint">
                         {KINDS.find((k) => k.value === column.kind)?.label}
                         {column.kind === "formula" ? ` · ${String((column.config as { expr?: string })?.expr ?? "")}` : ""}
@@ -976,7 +1049,9 @@ function TableGrid({
                       canEdit={canEdit}
                       choices={choices.get(column.id) ?? []}
                       onWrite={onWrite}
+                      people={people}
                       onRelation={onRelation}
+                      onPerson={onPerson}
                       onOpen={onOpen}
                     />
                   </td>
@@ -1002,6 +1077,7 @@ function Kanban({
   data,
   columns,
   groupColumn,
+  people,
   canEdit,
   dragging,
   setDragging,
@@ -1013,6 +1089,7 @@ function Kanban({
   data: DbViewRows | null;
   columns: DbColumn[];
   groupColumn: DbColumn | null;
+  people: People;
   canEdit: boolean;
   dragging: number | null;
   setDragging: (row: number | null) => void;
@@ -1035,16 +1112,18 @@ function Kanban({
   const values: unknown[] = [...known.filter((v) => v === null), ...known.filter((v) => v !== null)];
   const key = String(groupColumn.id);
   const others = columns.filter((column) => column.id !== groupColumn.id);
+  const byPerson = groupColumn.kind === "person";
+  const valueLabel = (value: unknown) => (value === null ? "Trống" : byPerson ? personName(people, Number(value)) : display(value));
 
   return (
     <div className="vn-kanban" aria-label={`Kanban theo ${groupColumn.name}`}>
       {values.map((value) => {
-        const cards = rows.filter((row) => display(row.cells[key] ?? null) === display(value));
+        const cards = rows.filter((row) => inGroup(groupColumn, row.cells[key], value, display));
         return (
           <section
             key={display(value) || "∅"}
             className="vn-kanban-col"
-            aria-label={`Cột ${value === null ? "Trống" : display(value)}`}
+            aria-label={`Cột ${valueLabel(value)}`}
             onDragOver={(event) => canEdit && event.preventDefault()}
             onDrop={(event) => {
               event.preventDefault();
@@ -1057,7 +1136,9 @@ function Kanban({
             }}
           >
             <header>
-              <span className="vn-tag">{value === null ? "Trống" : display(value)}</span>
+              <span className="vn-tag">
+                {byPerson && value !== null ? <Avatar name={valueLabel(value)} /> : null} {valueLabel(value)}
+              </span>
               <span className="vn-hint">{cards.length}</span>
             </header>
             {cards.map((row) => (
@@ -1081,7 +1162,14 @@ function Kanban({
                   if (cell === undefined || cell === null || cell === "") return null;
                   return (
                     <span key={column.id} className="vn-hint">
-                      {column.name}: {column.kind === "checkbox" ? (cell ? "☑" : "☐") : display(cell)}
+                      {column.name}:{" "}
+                      {column.kind === "checkbox" ? (
+                        cell ? "☑" : "☐"
+                      ) : column.kind === "person" ? (
+                        <PersonChips ids={personIds(cell)} people={people} />
+                      ) : (
+                        display(cell)
+                      )}
                     </span>
                   );
                 })}
@@ -1095,7 +1183,28 @@ function Kanban({
           </section>
         );
       })}
-      {canEdit && groupColumn.kind !== "checkbox" ? (
+      {canEdit && byPerson ? (
+        <select
+          className="vn-kanban-col vn-kanban-new"
+          aria-label={`Thêm cột ${groupColumn.name} mới`}
+          value=""
+          onChange={(e) => {
+            if (!e.target.value) return;
+            known.push(Number(e.target.value));
+            setFresh(e.target.value);
+          }}
+        >
+          <option value="">＋ Người…</option>
+          {people.members
+            .filter((m) => !known.some((value) => value === m.id))
+            .map((m) => (
+              <option key={m.id} value={m.id}>
+                {personName(people, m.id)}
+              </option>
+            ))}
+        </select>
+      ) : null}
+      {canEdit && groupColumn.kind !== "checkbox" && !byPerson ? (
         <form
           className="vn-kanban-col vn-kanban-new"
           onSubmit={(event) => {

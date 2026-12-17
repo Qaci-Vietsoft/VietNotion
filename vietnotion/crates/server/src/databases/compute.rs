@@ -153,6 +153,36 @@ pub(super) async fn check_relation_writes(
     Ok(())
 }
 
+/// Mọi người trong ô Người phải là thành viên của không gian chứa bảng.
+pub(super) async fn check_person_writes(
+    db: &mut PgConnection,
+    table: i64,
+    columns: &[ColumnRow],
+    writes: &[(i64, Option<Json>)],
+) -> Result<(), DbError> {
+    for (id, value) in writes {
+        let Some(column) = columns.iter().find(|c| c.id == *id && c.kind == ColumnKind::Person) else {
+            continue;
+        };
+        let wanted: Vec<i64> = value.as_ref().and_then(Json::as_array).map(|ids| ids.iter().filter_map(Json::as_i64).collect()).unwrap_or_default();
+        if wanted.is_empty() {
+            continue;
+        }
+        let found: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM workspace_members
+              WHERE workspace_id = (SELECT workspace_id FROM pages WHERE id = $1) AND user_id = ANY($2)",
+        )
+        .bind(table)
+        .bind(&wanted)
+        .fetch_one(&mut *db)
+        .await?;
+        if found as usize != wanted.len() {
+            return Err(invalid("person_not_member", json!({"column_id": column.id})));
+        }
+    }
+    Ok(())
+}
+
 fn to_value(json: &Json) -> Value {
     match json {
         Json::Number(n) => n.as_f64().map_or(Value::Empty, Value::Num),
