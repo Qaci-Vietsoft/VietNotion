@@ -15,15 +15,35 @@ const config = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID as string | undefined,
 };
 
+/** Tên miền chính của bản web (Cloudflare Pages); đã đăng ký làm địa chỉ quay về trong OAuth của Google. */
+export const PAGES_HOST = "vietnotion-qaci.pages.dev";
+
 /**
- * Trong vỏ ứng dụng máy tính (Tauri) cửa sổ phụ bị chặn nên Google đăng nhập kiểu chuyển trang, mà
- * kết quả nằm ở bộ nhớ của `<project>.firebaseapp.com` — khác nguồn với trang nên WebView2 không
- * cho đọc, đăng nhập xong vẫn quay về màn đăng nhập. Cách Firebase khuyến nghị: dùng chính tên
- * miền của trang làm `authDomain` và chuyển `/__/auth/*` sang Firebase (xem `deploy/pages/functions`).
- * Chỉ áp dụng cho vỏ máy tính, để trình duyệt thường giữ nguyên cấu hình cũ.
+ * Đăng nhập Google chạy trên chính tên miền của trang thay vì `<project>.firebaseapp.com`.
+ *
+ * Kết quả đăng nhập kiểu chuyển trang nằm ở bộ nhớ của tên miền xử lý đăng nhập. Khi tên miền đó
+ * khác trang, các trình duyệt chia bộ nhớ theo trang (Safari, trình duyệt trong Messenger/Facebook/
+ * Zalo, WebView2 của vỏ máy tính) không cho đọc, nên báo "missing initial state" hoặc quay về màn
+ * đăng nhập. Cách Firebase khuyến nghị: dùng tên miền của trang làm `authDomain` và chuyển
+ * `/__/auth/*` sang Firebase (`deploy/pages/functions/__/auth`). Chỉ bật ở nơi có đường chuyển đó:
+ * vỏ máy tính (mở trang Pages) và chính tên miền Pages; chạy cục bộ thì giữ cấu hình cũ.
  */
+export function sameOriginAuthDomain(host: string, desktopShell: boolean): boolean {
+  return desktopShell || host === PAGES_HOST;
+}
+
 const inDesktopShell = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-if (inDesktopShell && config.authDomain) config.authDomain = window.location.host;
+if (typeof window !== "undefined" && config.authDomain && sameOriginAuthDomain(window.location.host, inDesktopShell)) {
+  config.authDomain = window.location.host;
+}
+
+/**
+ * Trình duyệt nhúng trong ứng dụng mạng xã hội (mở link từ Messenger, Facebook, Zalo, Instagram…):
+ * chặn cửa sổ bật lên và đôi khi chặn đăng nhập Google, nên màn đăng nhập gợi ý mở bằng trình duyệt.
+ */
+export function inAppBrowser(userAgent: string): boolean {
+  return /FBAN|FBAV|FB_IAB|Messenger|Instagram|Zalo|Line\/|TikTok/i.test(userAgent);
+}
 
 export const firebaseEnabled = Boolean(config.apiKey && config.authDomain && config.projectId);
 
@@ -158,6 +178,25 @@ export async function firebaseSignOut(): Promise<void> {
   if (!firebaseEnabled || authPromise === null) return;
   const { auth, mod } = await authPromise;
   await mod.signOut(auth);
+}
+
+/** Mã lỗi khi đăng nhập/tạo tài khoản bằng email mà tài khoản có thể đã tạo bằng Google. */
+const GOOGLE_ACCOUNT_CODES = new Set([
+  "auth/invalid-credential",
+  "auth/wrong-password",
+  "auth/user-not-found",
+  "auth/email-already-in-use",
+]);
+
+/**
+ * Gợi ý dùng nút Google khi người dùng gõ địa chỉ Gmail vào ô email. Tài khoản tạo bằng "Đăng nhập
+ * bằng Google" không có mật khẩu riêng ở VietNotion, nên đăng nhập bằng email luôn báo sai.
+ */
+export function googleAccountHint(reason: unknown, email: string): string | null {
+  const code = (reason as { code?: string } | null)?.code ?? "";
+  const domain = email.trim().toLowerCase().split("@")[1] ?? "";
+  if (!GOOGLE_ACCOUNT_CODES.has(code) || !["gmail.com", "googlemail.com"].includes(domain)) return null;
+  return "Đây là tài khoản Gmail: hãy bấm nút “Tiếp tục với Google” ở trên. Tài khoản Google không cần mật khẩu riêng cho VietNotion.";
 }
 
 /** Mã lỗi Firebase thành câu tiếng Việt người dùng hiểu được. */

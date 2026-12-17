@@ -360,6 +360,31 @@ textarea {
 
 .vn-auth-card form button[type="submit"]:disabled { opacity: 0.55; }
 
+/* Nút Google: nổi bật nhất trên thẻ đăng nhập (đa số người dùng có Gmail), nền trắng + logo G
+   theo hướng dẫn của Google, cùng một kiểu ở cả chế độ sáng và tối. */
+.vn-auth-card form .vn-google-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  background: #fff;
+  color: #1f1f1f;
+  border: 1px solid #747775;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.vn-auth-card form .vn-google-button:hover:not(:disabled) { background: #f2f2f2; }
+.vn-auth-card form .vn-google-button:disabled { opacity: 0.6; }
+
+.vn-signin-hint {
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--vn-muted);
+  text-align: center;
+}
+
 .vn-auth-legal {
   margin: 4px 0 0;
   color: var(--vn-muted);
