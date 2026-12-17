@@ -2,10 +2,10 @@
 
 - **Phase**: 1
 - **Ai làm**: Agent
-- **Trạng thái**: Chưa làm
+- **Trạng thái**: Xong
 - **Ước lượng**: 0,5 ngày
 - **Phụ thuộc**: không
-- **Người nhận / PR**: (điền khi bắt đầu)
+- **Người nhận / PR**: Agent (nhánh `ticket/t07-release-script`)
 
 ## Mục tiêu
 
@@ -13,9 +13,9 @@ Bản 1.3 từng quên deploy web lên Pages vì merge vào main không tự dep
 
 ## Xong khi
 
-- [ ] `deploy/release.sh <commit>`: dừng nếu cây làm việc bẩn hoặc commit không phải tag phát hành
-- [ ] In ảnh máy chủ đang chạy trước khi thay (đường lùi) và kiểm `/api/health` sau khi thay
-- [ ] Có `--dry-run`; tài liệu trong `deploy/README.md`
+- [x] `deploy/release.sh <commit>`: dừng nếu cây làm việc bẩn hoặc commit không phải tag phát hành
+- [x] In ảnh máy chủ đang chạy trước khi thay (đường lùi) và kiểm `/api/health` sau khi thay
+- [x] Có `--dry-run`; tài liệu trong `deploy/README.md`
 
 ## Tệp liên quan
 
