@@ -8,19 +8,19 @@ Mỗi việc còn lại là một tệp `Txx-*.md` trong thư mục này. Bảng
 - **Ai làm**: `Agent` = việc giao cho agent AI (code, test); `Người` = cần thành viên nhóm (thiết kế, thử trên thiết bị thật, quyết định nghiệp vụ); `Cả hai` = chia phần trong ticket.
 - Chỉ ghi `Xong` khi đã thử trên giao diện thật, không chỉ test xanh.
 
-Lập ngày 17/12/2026, sau bản 1.3 (bảng vẽ có viết tay, trang giới thiệu, trang đăng nhập riêng).
+Lập ngày 17/12/2026, sau bản 1.3. Phase 1 (phần agent) xong ở bản 1.4 (bảng vẽ có viết tay, trang giới thiệu, trang đăng nhập riêng).
 
 ## Phase 1: nền móng và việc nhỏ thấy ngay (bản 1.4)
 
 | Ticket | Việc | Ai làm | Ước lượng | Phụ thuộc | Trạng thái | Người nhận / PR |
 |---|---|---|---|---|---|---|
-| [T01](T01-sua-test-sua-chung-thoi-gian-thuc-bi-chap-chon.md) | Sửa test sửa chung thời gian thực bị chập chờn | Agent | 0,5 ngày | — | Chưa làm | |
-| [T02](T02-nang-thu-vien-rust-co-lo-hong-zip-lopdf-printpdf.md) | Nâng thư viện Rust có lỗ hổng (zip, lopdf/printpdf, quick-xml, jsonwebtoken) | Agent | 1 ngày | — | Chưa làm | |
-| [T03](T03-nang-thu-vien-web-co-lo-hong-vite-vitest-nanoid.md) | Nâng thư viện web có lỗ hổng (vite, vitest, nanoid, lodash-es) | Agent | 0,5 ngày | — | Chưa làm | |
-| [T04](T04-hien-thi-cong-thuc-toan-bang-katex.md) | Hiển thị công thức toán bằng KaTeX | Agent | 0,5 ngày | — | Chưa làm | |
-| [T05](T05-cot-nguoi-phu-trach-trong-bang-du-lieu-va-viec-c.md) | Cột Người phụ trách trong bảng dữ liệu và 'Việc của tôi' | Agent | 1–1,5 ngày | — | Chưa làm | |
+| [T01](T01-sua-test-sua-chung-thoi-gian-thuc-bi-chap-chon.md) | Sửa test sửa chung thời gian thực bị chập chờn | Agent | 0,5 ngày | — | Xong (1.4) | agent, PR #18 |
+| [T02](T02-nang-thu-vien-rust-co-lo-hong-zip-lopdf-printpdf.md) | Nâng thư viện Rust có lỗ hổng (zip, lopdf/printpdf, quick-xml, jsonwebtoken) | Agent | 1 ngày | — | Xong (1.4) | agent, PR #21 |
+| [T03](T03-nang-thu-vien-web-co-lo-hong-vite-vitest-nanoid.md) | Nâng thư viện web có lỗ hổng (vite, vitest, nanoid, lodash-es) | Agent | 0,5 ngày | — | Xong (1.4) | agent; sửa xung đột katex với T04 ở bản 1.4, PR #22 |
+| [T04](T04-hien-thi-cong-thuc-toan-bang-katex.md) | Hiển thị công thức toán bằng KaTeX | Agent | 0,5 ngày | — | Xong (1.4) | agent, PR #19 |
+| [T05](T05-cot-nguoi-phu-trach-trong-bang-du-lieu-va-viec-c.md) | Cột Người phụ trách trong bảng dữ liệu và 'Việc của tôi' | Agent | 1–1,5 ngày | — | Xong (1.4) | agent, PR #23 |
 | [T06](T06-thu-but-cam-ung-tren-ipad-may-co-but.md) | Thử bút cảm ứng trên iPad / máy có bút | Người | 0,5 ngày | — | Chưa làm | |
-| [T07](T07-mot-lenh-phat-hanh-dung-va-dua-web-may-chu-len-m.md) | Một lệnh phát hành: dựng và đưa web, máy chủ lên mạng | Agent | 0,5 ngày | — | Chưa làm | |
+| [T07](T07-mot-lenh-phat-hanh-dung-va-dua-web-may-chu-len-m.md) | Một lệnh phát hành: dựng và đưa web, máy chủ lên mạng | Agent | 0,5 ngày | — | Xong (1.4) | agent; chưa chạy thật lần nào, PR #20 |
 
 ## Phase 2: làm việc nhóm
 

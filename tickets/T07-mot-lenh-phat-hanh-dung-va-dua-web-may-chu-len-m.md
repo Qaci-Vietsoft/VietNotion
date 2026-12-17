@@ -2,10 +2,10 @@
 
 - **Phase**: 1
 - **Ai làm**: Agent
-- **Trạng thái**: Xong
+- **Trạng thái**: Xong (bản 1.4)
 - **Ước lượng**: 0,5 ngày
 - **Phụ thuộc**: không
-- **Người nhận / PR**: Agent (nhánh `ticket/t07-release-script`)
+- **Người nhận / PR**: agent; chưa chạy thật lần nào, PR #20 (đã merge)
 
 ## Mục tiêu
 

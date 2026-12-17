@@ -2,10 +2,10 @@
 
 - **Phase**: 1
 - **Ai làm**: Agent
-- **Trạng thái**: Xong (chờ merge)
+- **Trạng thái**: Xong (bản 1.4)
 - **Ước lượng**: 1 ngày
 - **Phụ thuộc**: không
-- **Người nhận / PR**: Agent (Claude) / PR ticket/t02-rust-deps
+- **Người nhận / PR**: agent, PR #21 (đã merge)
 
 ## Mục tiêu
 

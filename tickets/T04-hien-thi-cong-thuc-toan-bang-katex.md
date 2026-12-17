@@ -2,10 +2,10 @@
 
 - **Phase**: 1
 - **Ai làm**: Agent
-- **Trạng thái**: Xong
+- **Trạng thái**: Xong (bản 1.4)
 - **Ước lượng**: 0,5 ngày
 - **Phụ thuộc**: không
-- **Người nhận / PR**: Agent (Claude) / PR vào `main` từ nhánh `ticket/t04-katex`
+- **Người nhận / PR**: agent, PR #19 (đã merge)
 
 ## Mục tiêu
 

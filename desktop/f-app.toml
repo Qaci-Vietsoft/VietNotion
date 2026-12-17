@@ -1,6 +1,6 @@
 id = "vietnotion"
 name = "VietNotion"
-version = "1.3.0"
+version = "1.4.0"
 license = "MIT"
 privacy_policy = "https://github.com/Qaci-Vietsoft/VietNotion/blob/main/PRIVACY.md"
 summary = "Không gian làm việc tri thức tiếng Việt: ghi chú, cơ sở dữ liệu và hỏi đáp tài liệu"
@@ -18,7 +18,7 @@ terminal = false
 website = "https://vietnotion-qaci.pages.dev"
 features = [
   "Trang theo khối: tiêu đề, danh sách, bảng, công thức, khối mã, sơ đồ",
-  "Bảng dữ liệu với nhiều kiểu xem, lọc, sắp xếp, nhóm",
+  "Bảng dữ liệu với nhiều kiểu xem, lọc, sắp xếp, nhóm, giao việc cho người phụ trách",
   "Tìm kiếm tiếng Việt khớp cả khi gõ không dấu",
   "Không gian chung cho cả nhóm, mục riêng tư, khách chỉ thấy trang được mời",
   "Chia sẻ kiểu Notion: một ô mời, quyền chung, sao chép liên kết tới trang",
@@ -30,7 +30,7 @@ features = [
   "Giao diện VietSoft, có chế độ sáng và tối",
   "Bảng vẽ toàn màn hình: viết tay bằng bút cảm ứng, hình, mũi tên, chữ và ảnh",
 ]
-release_notes = "Bản 1.3: viết tay gộp vào bảng vẽ toàn màn hình (bút cảm ứng, hình, mũi tên, chữ, chèn ảnh; chế độ bút để ngón tay chỉ cuộn), khung viết tay cũ chuyển được sang bảng vẽ; trang giới thiệu mới cho người chưa đăng nhập và trang đăng nhập riêng."
+release_notes = "Bản 1.4: hiển thị công thức toán (KaTeX); bảng dữ liệu có cột Người phụ trách, lọc Việc của tôi và báo khi được giao; nâng các thư viện có lỗ hổng bảo mật ở máy chủ và giao diện."
 
 [[platforms]]
 os = "windows"
