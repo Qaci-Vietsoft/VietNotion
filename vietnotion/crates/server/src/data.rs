@@ -639,6 +639,8 @@ mod tests {
         //               token quyền ghi; CORS mở có chủ ý vì xác thực bằng tiêu đề, không phải cookie.
         //   mcp       — mọi công cụ đi qua `authorize` / `retrieve`; chữ trả ra đã qua lớp che PII.
         //   webhooks  — quản trị không gian; đường ra mạng duy nhất của nó được chốt bằng no_bypass.rs.
+        //   lớp `usage::layer` chỉ ĐẾM (ngày · người · tính năng) sau khi tuyến đã chạy, không đọc nội dung
+        //               và không đổi phản hồi (tests/usage_stats.rs).
         let source = include_str!("lib.rs");
         let app_builder = source
             .split_once("pub fn app(")
@@ -675,6 +677,7 @@ mod tests {
                     .merge(webhooks::router())
                     .fallback_service(ServeDir::new(STATIC_DIR))
                     .layer(axum::middleware::from_fn_with_state(state.clone(), audit::layer))
+                    .layer(axum::middleware::from_fn_with_state(state.clone(), usage::layer))
                     .layer(axum::middleware::from_fn_with_state(state.clone(), tokens::layer))
                     .layer(axum::middleware::from_fn(clip::cors_layer))
                     .with_state(state)"#
