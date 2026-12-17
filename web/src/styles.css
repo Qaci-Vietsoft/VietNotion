@@ -1067,8 +1067,32 @@ textarea {
   user-select: none;
 }
 
-.vn-math-body {
+.vn-math-main {
   flex: 1;
+  min-width: 0;
+}
+
+.vn-math-rendered {
+  cursor: text;
+  overflow-x: auto;
+}
+
+.vn-math-rendered .katex-display {
+  margin: 0.2em 0;
+}
+
+.vn-math-body[hidden] {
+  display: none;
+}
+
+.vn-math-error {
+  margin: 4px 0 0;
+  color: var(--vn-danger, #c0392b);
+  font-size: 0.85em;
+}
+
+.vn-math-body {
+  display: block;
   font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
   white-space: pre-wrap;
 }

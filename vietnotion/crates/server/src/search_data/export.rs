@@ -365,10 +365,15 @@ fn block_html(block: &Block, header: bool, included: &HashSet<i64>) -> (String, 
         }
         // Hàng gạch ngang chỉ có nghĩa trong Markdown; trong HTML nó không thành hàng nào.
         Block::TableSeparator(_) => whole(String::new()),
-        Block::Math(latex) => whole(format!(
-            "<div class=\"math\">$${}$$</div>\n",
-            escape_html(latex)
-        )),
+        // MathML: trình duyệt dựng công thức mà tệp xuất không cần script hay phông ngoài. LaTeX
+        // không dựng được thì giữ nguyên văn (đã thoát HTML) để không mất chữ.
+        Block::Math(latex) => whole(match crate::pages::math::to_mathml(latex) {
+            Ok(mathml) => format!("<div class=\"math\">{mathml}</div>\n"),
+            Err(_) => format!(
+                "<div class=\"math math-error\"><code>{}</code></div>\n",
+                escape_html(latex)
+            ),
+        }),
         Block::Callout { level, text } => whole(format!(
             "<aside class=\"callout callout-{}\"><p>{}</p></aside>\n",
             escape_html(level),
@@ -478,9 +483,11 @@ fn nodes_pdf(lines: &mut Vec<PdfLine>, nodes: &[Node], indent: usize, included: 
         };
         // Liên kết nội bộ trong PDF hiện ra dưới dạng chữ, vì tệp PDF không dùng neo
         // `#page-<id>` như Markdown và HTML.
-        let text = node
-            .block
-            .plain_text(number, &|text| rewrite_links(text, included));
+        let text = match &node.block {
+            // Công thức thành chữ Unicode đọc được (`x²`, `α`, `(a)/(b)`) thay vì LaTeX thô.
+            Block::Math(latex) => crate::pages::math::to_text(latex),
+            block => block.plain_text(number, &|text| rewrite_links(text, included)),
+        };
         // Khối mã và công thức nhiều dòng: mỗi dòng là một dòng chữ trong tệp PDF.
         lines.extend(text.split('\n').map(|line| PdfLine {
             text: line.to_string(),
@@ -973,6 +980,50 @@ mod tests {
             "{markdown}"
         );
         assert!(markdown.contains("```rust\nif a < b {}\n```"), "{markdown}");
+    }
+
+    fn math_export(latex: &str) -> Export {
+        Export {
+            pages: vec![ExportPage {
+                id: 1,
+                depth: 0,
+                title: "Toán".into(),
+                blocks: tree(&[stored(1, "math", latex, json!({}))]),
+            }],
+            excluded_pages: 0,
+        }
+    }
+
+    #[test]
+    fn html_export_renders_math_as_mathml_and_keeps_broken_latex_as_text() {
+        let included: HashSet<i64> = [1].into();
+        let html = to_html(&math_export(r"\frac{a}{b} < c"), &included);
+        assert!(html.contains("<math"), "{html}");
+        assert!(html.contains("<mfrac"), "{html}");
+        assert!(!html.contains("$$"), "{html}");
+        // LaTeX hỏng không làm vỡ tệp: giữ nguyên văn, đã thoát HTML.
+        let broken = to_html(&math_export(r"\frac{a}{b < c"), &included);
+        assert!(broken.contains("math-error"), "{broken}");
+        assert!(broken.contains("&lt; c"), "{broken}");
+    }
+
+    #[test]
+    fn pdf_font_has_the_math_glyphs_the_converter_emits() {
+        let face = ttf_parser::Face::parse(VIETNAMESE_FONT, 0).unwrap();
+        let sample = "αβγπΩ∑∏∫∞∂≤≥≠≈√×·±→⇒∈∪∩⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ₀₁₂₃₄₅₆₇₈₉₊₋ₓ";
+        let missing: Vec<char> = sample
+            .chars()
+            .filter(|c| face.glyph_index(*c).is_none())
+            .collect();
+        assert!(missing.is_empty(), "phông thiếu: {missing:?}");
+    }
+
+    #[test]
+    fn pdf_lines_show_math_as_readable_unicode() {
+        let included: HashSet<i64> = [1].into();
+        let lines = pdf_lines(&math_export(r"E = mc^2 + \frac{\alpha}{2}"), &included);
+        let texts: Vec<&str> = lines.iter().map(|line| line.text.as_str()).collect();
+        assert!(texts.contains(&"E = mc² + (α)/(2)"), "{texts:?}");
     }
 
     #[test]
