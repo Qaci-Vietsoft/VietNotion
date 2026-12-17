@@ -160,6 +160,25 @@ export async function firebaseSignOut(): Promise<void> {
   await mod.signOut(auth);
 }
 
+/** Mã lỗi khi đăng nhập/tạo tài khoản bằng email mà tài khoản có thể đã tạo bằng Google. */
+const GOOGLE_ACCOUNT_CODES = new Set([
+  "auth/invalid-credential",
+  "auth/wrong-password",
+  "auth/user-not-found",
+  "auth/email-already-in-use",
+]);
+
+/**
+ * Gợi ý dùng nút Google khi người dùng gõ địa chỉ Gmail vào ô email. Tài khoản tạo bằng "Đăng nhập
+ * bằng Google" không có mật khẩu riêng ở VietNotion, nên đăng nhập bằng email luôn báo sai.
+ */
+export function googleAccountHint(reason: unknown, email: string): string | null {
+  const code = (reason as { code?: string } | null)?.code ?? "";
+  const domain = email.trim().toLowerCase().split("@")[1] ?? "";
+  if (!GOOGLE_ACCOUNT_CODES.has(code) || !["gmail.com", "googlemail.com"].includes(domain)) return null;
+  return "Đây là tài khoản Gmail: hãy bấm nút “Tiếp tục với Google” ở trên. Tài khoản Google không cần mật khẩu riêng cho VietNotion.";
+}
+
 /** Mã lỗi Firebase thành câu tiếng Việt người dùng hiểu được. */
 export function firebaseMessage(reason: unknown): string {
   const code = (reason as { code?: string } | null)?.code ?? "";
