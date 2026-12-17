@@ -389,6 +389,31 @@ textarea {
 
 .vn-landing a { color: inherit; text-decoration: none; }
 
+/* Nền động (NetworkBackground): canvas bằng khung nhìn, các điểm rải trên cả trang và cuộn theo trang. */
+.vn-network {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Canvas nằm TRÊN nền các dải (kể cả dải tối, chân trang) nhưng DƯỚI nội dung: nền dải không định
+   vị nên vẽ trước canvas, còn nội dung từng dải được nâng lên z-index 1. */
+.vn-landing {
+  position: relative;
+  isolation: isolate;
+}
+
+.vn-hero,
+.vn-band-inner,
+.vn-strengths > *,
+.vn-final > *,
+.vn-foot-cols,
+.vn-foot-bar {
+  position: relative;
+  z-index: 1;
+}
+
 /* Nút: gọn, bo 10px, cao 40px; nút chính màu chàm, nút phụ có viền. */
 .vn-btn {
   display: inline-flex;
@@ -526,7 +551,7 @@ textarea {
 
 /* Dải tính năng, xen kẽ tối / sáng. */
 .vn-band { padding: clamp(56px, 8vw, 112px) clamp(16px, 4vw, 32px); }
-.vn-band-light { background: var(--vn-bg); color: var(--vn-text); }
+.vn-band-light { background: transparent; color: var(--vn-text); }
 .vn-band-dark { background: var(--vn-band-dark); color: #f5f5f7; }
 
 .vn-band-inner {
