@@ -126,6 +126,7 @@ async fn serve(session: Session) {
         "type": "sync",
         "user_id": user,
         "role": role.as_str(),
+        "epoch": document.epoch(),
         "update": BASE64.encode(document.state()),
     });
     if send(&mut sink, &hello).await.is_err() {
@@ -202,8 +203,16 @@ async fn serve(session: Session) {
                             }
                             Incoming::Cursor { anchor, head } => {
                                 let content = document.content();
-                                let anchor = anchor.min(content.len());
-                                let head = head.unwrap_or(anchor).min(content.len());
+                                // Vị trí rơi giữa một ký tự (máy khách tính sai) thì lùi về đầu ký tự.
+                                let on_char = |at: usize| {
+                                    let mut at = at.min(content.len());
+                                    while !content.is_char_boundary(at) {
+                                        at -= 1;
+                                    }
+                                    at
+                                };
+                                let anchor = on_char(anchor);
+                                let head = on_char(head.unwrap_or(anchor));
                                 let roster = document.set_presence(connection, Presence {
                                     user_id: user,
                                     name: name.clone(),

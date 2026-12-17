@@ -9,13 +9,13 @@ import type { DraftBlock, ServerBlock } from "./editor/serialize";
  * Nhờ vậy liên kết tới khối, bình luận và lịch sử không bị đứt sau mỗi lần lưu.
  */
 
-interface Flat {
+export interface Flat {
   draft: DraftBlock;
   /** Chỉ số khối cha trong chính mảng này, `null` nếu là khối ngoài cùng. */
   parent: number | null;
 }
 
-function flatten(drafts: DraftBlock[], parent: number | null, out: Flat[]): Flat[] {
+export function flatten(drafts: DraftBlock[], parent: number | null, out: Flat[]): Flat[] {
   for (const draft of drafts) {
     const index = out.length;
     out.push({ draft, parent });
@@ -37,7 +37,7 @@ export function orderSaved(blocks: ServerBlock[]): ServerBlock[] {
   return ordered;
 }
 
-function sameProps(left: unknown, right: unknown): boolean {
+export function sameProps(left: unknown, right: unknown): boolean {
   return JSON.stringify(left ?? {}) === JSON.stringify(right ?? {});
 }
 
@@ -51,7 +51,7 @@ function sameProps(left: unknown, right: unknown): boolean {
 export type IdMap = Map<string, number>;
 
 /** Khối máy chủ mà một khối nháp vốn là, nếu có. */
-function identityOf(draft: DraftBlock, known: IdMap): number | undefined {
+export function identityOf(draft: DraftBlock, known: IdMap): number | undefined {
   if (!draft.local_id) return undefined;
   if (/^\d+$/.test(draft.local_id)) return Number(draft.local_id);
   return known.get(draft.local_id);

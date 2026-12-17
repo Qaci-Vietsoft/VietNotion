@@ -13,7 +13,9 @@ import { AssistantPanel } from "./AssistantPanel";
 import { CommentsPanel, type Anchor } from "./CommentsPanel";
 import { dropEdit, isOffline, pendingEdit, type PendingEdit } from "../offline";
 import { resolveConflict, stash, syncPage } from "../offlineSync";
-import { usePresence } from "../presence";
+import { bodyText } from "../collab/text";
+import { holdPage, releasePage } from "../collab/hold";
+import { useCollab } from "../collab/useCollab";
 import { DatabaseView } from "./DatabaseView";
 import { EditorSurface } from "./EditorSurface";
 import { HistoryPanel } from "./HistoryPanel";
@@ -28,6 +30,8 @@ type SaveState = "idle" | "saving" | "saved" | "error" | "local";
 
 /** Khoảng chờ trước khi tự lưu, tính từ lần sửa cuối. */
 const AUTOSAVE_DELAY_MS = 900;
+/** Khi đang sửa chung, phần cấu trúc lưu sớm hơn để khối mới sớm có chữ chung với người khác. */
+const SHARED_SAVE_DELAY_MS = 250;
 
 export function PageEditor({
   page,
@@ -105,7 +109,6 @@ export function PageEditor({
   const [openComments, setOpenComments] = useState<PageComment[]>([]);
   // Người khác vừa lưu trang này: kéo bản mới về khi người dùng rảnh tay (xem `pullRemote`).
   const pullRef = useRef<() => void>(() => undefined);
-  const viewers = usePresence(page, () => pullRef.current());
   const [flash, setFlash] = useState<number | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [draftTitle, setDraftTitle] = useState(title);
@@ -152,6 +155,28 @@ export function PageEditor({
   const options = useMemo(() => editorOptions({ upload }), [upload]);
   const editor = useCreateBlockNote(options, [options]);
 
+  // Bật khi trang đã nạp xong và `saved` khớp khung soạn thảo; sửa chung chỉ đối chiếu từ lúc đó.
+  const ready = useRef(false);
+  // Đã làm một thao tác cấu trúc (thêm/xoá/chuyển khối…) lúc mất kết nối sửa chung: bản trên máy
+  // phải đi đường đồng bộ cũ (có kiểm xung đột), không thể để CRDT gộp.
+  const structuralOffline = useRef(false);
+  const resumedRef = useRef<() => void>(() => undefined);
+  const {
+    viewers,
+    status: collabStatus,
+    collab,
+    reconcile,
+  } = useCollab({
+    page,
+    editor,
+    saved,
+    known: knownIds,
+    applying,
+    ready,
+    pull: () => pullRef.current(),
+    onResumed: () => resumedRef.current(),
+  });
+
   /** Nạp lại khối từ máy chủ: dùng sau khôi phục phiên bản và sau khi AI chèn hoặc hoàn tác. */
   const reloadBlocks = useCallback(async () => {
     const blocks = await api.blocks(page);
@@ -162,7 +187,10 @@ export function PageEditor({
     } finally {
       applying.current = false;
     }
-  }, [editor, page]);
+    // Khôi phục/AI chèn xong thì máy chủ phát lại chữ qua CRDT: đợi nó tới rồi mới đối chiếu.
+    collab.current?.bridge.expect(bodyText(blocks));
+    ready.current = true;
+  }, [editor, page, collab]);
 
   // Trạng thái để biết lúc nào "rảnh tay": không có chữ chờ lưu, không đang lưu.
   const pendingSave = useRef(false);
@@ -191,8 +219,27 @@ export function PageEditor({
       setError(null);
     };
     try {
+      const shared = collab.current;
+      if (shared && shared.session.canSend) {
+        // Chữ ở các khối đã lưu đi thẳng qua CRDT; đối chiếu lần cuối trước khi quyết định lưu gì.
+        shared.bridge.reconcile();
+        if (shared.bridge.inSync()) {
+          // Chỉ sửa chữ (hoặc không đổi gì): chữ đã nằm trong CRDT, máy chủ tự lưu khi nhận.
+          if (shared.session.live) {
+            setState("saved");
+            setError(null);
+            return;
+          }
+          // Mất kết nối sửa chung: giữ trên máy, nối lại thì CRDT gộp (xem `collab/hold.ts`).
+          holdPage(page);
+          return await keepOnDevice();
+        }
+        if (!shared.session.live) structuralOffline.current = true;
+      }
       if (isOffline()) return await keepOnDevice();
       saved.current = await savePage(page, saved.current, docToBlocks(editor.document), knownIds.current);
+      // Máy chủ phát lại chữ mới qua CRDT sau lần lưu này; đợi nó tới để khỏi tưởng người khác sửa ngược.
+      shared?.bridge.expect(bodyText(saved.current));
       setState("saved");
       setError(null);
     } catch (reason) {
@@ -224,6 +271,7 @@ export function PageEditor({
     let cancelled = false;
     setLoading(true);
     setRole(null);
+    ready.current = false;
     syncPage(page)
       .catch(() => "offline")
       .then(() => Promise.all([api.page(page), api.blocks(page), pendingEdit(page)]))
@@ -250,6 +298,9 @@ export function PageEditor({
         }
         setState(local && !local.conflict ? "local" : "idle");
         setError(null);
+        // Bản sửa chờ đồng bộ (`local`) hiển thị khác bản máy chủ: chưa cho CRDT đối chiếu với nó.
+        ready.current = !local;
+        if (!local) reconcile();
         if (focusBlock !== null) {
           // Đợi trình soạn thảo vẽ xong khối rồi mới cuộn và nháy nền đoạn được tìm thấy.
           // Nháy bằng quy tắc CSS theo id khối, không gắn class vào DOM: ProseMirror xoá ngay mọi
@@ -304,15 +355,18 @@ export function PageEditor({
       if (applying.current || !canEditRef.current) return;
       editCount.current += 1;
       pendingSave.current = true;
+      // Chữ gõ đi ngay qua CRDT (người khác thấy tức thì); phần cấu trúc còn lại mới chờ lưu.
+      reconcile();
       if (editor.prosemirrorView?.composing) return;
       window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => void flush(), AUTOSAVE_DELAY_MS);
+      const live = collab.current?.session.live;
+      timer.current = window.setTimeout(() => void flush(), live ? SHARED_SAVE_DELAY_MS : AUTOSAVE_DELAY_MS);
     });
     return () => {
       unsubscribe?.();
       window.clearTimeout(timer.current);
     };
-  }, [editor, flush]);
+  }, [editor, flush, reconcile, collab]);
 
   /**
    * Kéo thay đổi người khác vừa lưu về màn hình này — chỉ khi rảnh tay (không có chữ chờ lưu, không
@@ -359,6 +413,21 @@ export function PageEditor({
     }
   }, [editor, page, loading]);
   pullRef.current = () => void pullRemote();
+  // Nối lại kênh sửa chung: CRDT đã gộp chữ gõ lúc mất kết nối; bản chờ trên máy hết việc (trừ khi
+  // có thao tác cấu trúc, lúc đó để đường đồng bộ cũ kiểm xung đột).
+  resumedRef.current = () => {
+    releasePage(page);
+    if (structuralOffline.current) {
+      structuralOffline.current = false;
+      return;
+    }
+    void dropEdit(page)
+      .then(() => {
+        setWaiting(null);
+        setState((current) => (current === "local" ? "saved" : current));
+      })
+      .catch(() => undefined);
+  };
 
   useEffect(() => {
     setDraftTitle(title);
@@ -497,8 +566,10 @@ export function PageEditor({
             Bị trả lại
           </span>
         ) : null}
-        <span className="vn-save-state" data-state={state}>
-          {state === "saving"
+        <span className="vn-save-state" data-state={collabStatus === "offline" && canWrite ? "local" : state}>
+          {collabStatus === "offline" && canWrite
+            ? "Mất kết nối sửa chung, chữ giữ trên máy"
+            : state === "saving"
             ? "Đang lưu…"
             : state === "local"
               ? "Đã lưu trên máy, chờ đồng bộ"

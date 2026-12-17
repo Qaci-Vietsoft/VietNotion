@@ -14,8 +14,8 @@ use tokio::sync::broadcast;
 use yrs::updates::decoder::Decode;
 use yrs::updates::encoder::Encode;
 use yrs::{
-    Assoc, Doc, GetString, IndexedSequence, ReadTxn, StateVector, StickyIndex, Text, TextRef,
-    Transact, Update,
+    Any, Assoc, Doc, GetString, IndexedSequence, Map, Out, ReadTxn, StateVector, StickyIndex, Text,
+    TextRef, Transact, Update,
 };
 
 use crate::ApiError;
@@ -23,8 +23,14 @@ use crate::ApiError;
 /// Tên kiểu gốc chứa nội dung trang.
 pub const BODY: &str = "body";
 
+/// Kiểu `Map` phụ của tài liệu, giữ dấu nhận biết "đời" của tài liệu.
+const META: &str = "meta";
+const EPOCH: &str = "epoch";
+
 /// Số thông điệp giữ lại cho một người nối chậm trước khi coi là mất đồng bộ.
 const CHANNEL_CAPACITY: usize = 256;
+
+static EPOCHS: AtomicU64 = AtomicU64::new(0);
 
 /// Tạo tài liệu rỗng theo đúng cấu hình máy chủ dùng. Máy khách (kể cả bài kiểm) phải
 /// dựng tài liệu bằng hàm này để chỉ số ký tự của hai bên trùng nhau.
@@ -35,6 +41,31 @@ pub fn new_doc() -> Doc {
 /// Lấy kiểu gốc chứa nội dung của một tài liệu.
 pub fn body_of(doc: &Doc) -> TextRef {
     doc.get_or_insert_text(BODY)
+}
+
+/// Phần giữa khác nhau của hai chuỗi: `(byte bắt đầu, số byte bị xoá, chữ chèn)`. Ranh giới luôn
+/// nằm ở đầu một ký tự.
+fn middle_change<'a>(from: &str, to: &'a str) -> (usize, usize, &'a str) {
+    let mut start = from
+        .bytes()
+        .zip(to.bytes())
+        .take_while(|(a, b)| a == b)
+        .count();
+    while !(from.is_char_boundary(start) && to.is_char_boundary(start)) {
+        start -= 1;
+    }
+    let room = from.len().min(to.len()) - start;
+    let mut end = from
+        .bytes()
+        .rev()
+        .zip(to.bytes().rev())
+        .take(room)
+        .take_while(|(a, b)| a == b)
+        .count();
+    while !(from.is_char_boundary(from.len() - end) && to.is_char_boundary(to.len() - end)) {
+        end -= 1;
+    }
+    (start, from.len() - start - end, &to[start..to.len() - end])
 }
 
 /// Cắt nội dung thành từng đoạn. Trang rỗng không có đoạn nào.
@@ -116,6 +147,8 @@ pub struct PageDoc {
     text: TextRef,
     events: broadcast::Sender<Event>,
     presence: Mutex<HashMap<u64, Presence>>,
+    /// Tài liệu nạp từ bản lưu cũ chưa có dấu đời nên vừa được gắn thêm.
+    epoch_added: bool,
 }
 
 impl PageDoc {
@@ -128,12 +161,44 @@ impl PageDoc {
                 .apply_update(update)
                 .map_err(|_| ApiError::InvalidInput)?;
         }
-        Ok(Self {
+        let mut document = Self {
             doc,
             text,
             events: broadcast::channel(CHANNEL_CAPACITY).0,
             presence: Mutex::new(HashMap::new()),
-        })
+            epoch_added: false,
+        };
+        document.epoch_added = document.ensure_epoch() && !state.is_empty();
+        Ok(document)
+    }
+
+    /// "Đời" của tài liệu. Tài liệu dựng lại từ `page_blocks` (không còn bản lưu) là một đời mới
+    /// dù chữ có thể giống hệt; máy khách còn giữ đời cũ mà gộp vào sẽ nhân đôi chữ, nên nó phải
+    /// so dấu này lúc nối lại và bỏ bản cũ nếu khác.
+    pub fn epoch(&self) -> String {
+        let txn = self.doc.transact();
+        txn.get_map(META)
+            .and_then(|map| map.get(&txn, EPOCH))
+            .and_then(|value| match value {
+                Out::Any(Any::String(text)) => Some(text.to_string()),
+                _ => None,
+            })
+            .unwrap_or_default()
+    }
+
+    /// Gắn dấu đời nếu chưa có. Trả về `true` khi vừa gắn (tài liệu lưu từ trước chưa có dấu).
+    fn ensure_epoch(&self) -> bool {
+        if !self.epoch().is_empty() {
+            return false;
+        }
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|elapsed| elapsed.as_nanos())
+            .unwrap_or_default();
+        let counter = EPOCHS.fetch_add(1, Ordering::Relaxed);
+        let meta = self.doc.get_or_insert_map(META);
+        meta.insert(&mut self.doc.transact_mut(), EPOCH, format!("{nanos:x}-{counter:x}"));
+        true
     }
 
     pub fn subscribe(&self) -> broadcast::Receiver<Event> {
@@ -170,17 +235,23 @@ impl PageDoc {
         Ok(self.doc.transact().state_vector() != before)
     }
 
-    /// Thay toàn bộ nội dung, dùng khi khôi phục phiên bản cũ. Trả về update để phát đi.
+    /// Đưa nội dung về đúng `content`, dùng khi khôi phục phiên bản cũ và khi trình soạn thảo lưu.
+    /// Trả về update để phát đi.
+    ///
+    /// Chỉ phần giữa hai chuỗi khác nhau bị thay (phần đầu và phần cuối giống nhau giữ nguyên).
+    /// Xoá cả trang rồi chèn lại thì chữ một người khác đang gõ giữa chừng bị đẩy vào vùng đã xoá và
+    /// trôi mất; thay đúng chỗ đổi thì chữ ở chỗ khác không bị đụng tới.
     pub fn replace_content(&self, content: &str) -> Vec<u8> {
         let before = self.doc.transact().state_vector();
         {
             let mut txn = self.doc.transact_mut();
-            let length = self.text.len(&txn);
-            if length > 0 {
-                self.text.remove_range(&mut txn, 0, length);
+            let current = self.text.get_string(&txn);
+            let (start, remove, insert) = middle_change(&current, content);
+            if remove > 0 {
+                self.text.remove_range(&mut txn, start as u32, remove as u32);
             }
-            if !content.is_empty() {
-                self.text.insert(&mut txn, 0, content);
+            if !insert.is_empty() {
+                self.text.insert(&mut txn, start as u32, insert);
             }
         }
         self.doc.transact().encode_diff_v1(&before)
@@ -273,7 +344,14 @@ impl Registry {
                 .fetch_optional(pool)
                 .await?;
         let doc = match stored {
-            Some(state) => PageDoc::from_state(&state)?,
+            Some(state) => {
+                let doc = PageDoc::from_state(&state)?;
+                // Bản lưu từ trước khi có dấu đời: lưu lại để các lần mở sau thấy cùng một dấu.
+                if doc.epoch_added {
+                    persist(pool, page, &doc.state()).await?;
+                }
+                doc
+            }
             None => {
                 let blocks: Vec<String> = sqlx::query_scalar(
                     "SELECT content FROM page_blocks WHERE page_id = $1 ORDER BY position, id",
@@ -318,6 +396,51 @@ mod tests {
         assert_eq!(paragraph_bounds(text, 1), Some((6, 9)));
         assert_eq!(paragraph_bounds(text, 2), Some((10, 12)));
         assert_eq!(paragraph_bounds(text, 3), None);
+    }
+
+    #[test]
+    fn middle_change_keeps_the_common_ends_on_char_boundaries() {
+        assert_eq!(middle_change("abc", "abc"), (3, 0, ""));
+        // "một hai" → "một ba hai": chèn "ba " sau "một " (byte 5, vì `ộ` và `ọ`... đếm theo byte).
+        let (start, remove, insert) = middle_change("một hai", "một ba hai");
+        assert_eq!((remove, insert), (0, "ba "));
+        assert!("một hai".is_char_boundary(start));
+    }
+
+    #[test]
+    fn replacing_content_keeps_a_concurrent_edit_elsewhere() {
+        // Máy chủ thay nội dung (như lúc trình soạn thảo lưu một thay đổi cấu trúc) trong khi
+        // một máy khách vừa gõ ở đầu trang: chữ vừa gõ không được trôi mất.
+        let server = PageDoc::from_state(&[]).unwrap();
+        server.replace_content("Đoạn một\nĐoạn hai");
+        let client = new_doc();
+        let text = body_of(&client);
+        client
+            .transact_mut()
+            .apply_update(Update::decode_v1(&server.state()).unwrap())
+            .unwrap();
+        let before = client.transact().state_vector();
+        text.insert(&mut client.transact_mut(), 0, "XY ");
+        let typed = client.transact().encode_diff_v1(&before);
+
+        let replaced = server.replace_content("Đoạn một\nĐoạn hai\nĐoạn ba");
+        server.apply(&typed).unwrap();
+        client
+            .transact_mut()
+            .apply_update(Update::decode_v1(&replaced).unwrap())
+            .unwrap();
+        assert_eq!(server.content(), "XY Đoạn một\nĐoạn hai\nĐoạn ba");
+        assert_eq!(text.get_string(&client.transact()), server.content());
+    }
+
+    #[test]
+    fn every_document_carries_a_stable_epoch() {
+        let fresh = PageDoc::from_state(&[]).unwrap();
+        let epoch = fresh.epoch();
+        assert!(!epoch.is_empty());
+        let reloaded = PageDoc::from_state(&fresh.state()).unwrap();
+        assert_eq!(reloaded.epoch(), epoch, "nạp lại từ bản lưu thì giữ nguyên đời");
+        assert_ne!(PageDoc::from_state(&[]).unwrap().epoch(), epoch, "dựng mới thì đời mới");
     }
 
     #[test]
