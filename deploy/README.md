@@ -78,6 +78,34 @@ Bản chạy ở máy không đặt biến này nên vẫn dùng đăng nhập g
 - Sửa máy chủ: dựng và đẩy ảnh với tag commit mới, rồi `az containerapp update -n vietnotion-server -g vietnotion-rg --image ghcr.io/tuananhpham-ad/vietnotion-server:<commit>` (di trú chạy tự động khi máy khởi động).
 - Sửa giao diện: `cd deploy/pages && ../build-pages.sh && wrangler pages deploy dist --project-name <tên-pages> --branch main`.
 
+## Phát hành bằng một lệnh
+
+Bản 1.3 từng quên đưa giao diện lên Pages vì merge vào `main` không tự deploy. `deploy/release.sh`
+gom đủ các bước vào một lệnh có kiểm tra:
+
+```sh
+git checkout VietNotion-v1.4                 # script dựng từ cây làm việc nên phải đứng đúng tag
+deploy/release.sh --dry-run VietNotion-v1.4  # xem trước: chỉ kiểm tra và in lệnh, không dựng/đẩy gì
+deploy/release.sh VietNotion-v1.4            # chạy thật (hỏi xác nhận; thêm --yes để bỏ hỏi)
+```
+
+Thứ tự: kiểm tra an toàn → in ảnh máy chủ đang chạy → dựng + `wrangler pages deploy` →
+`docker buildx` (linux/amd64) + `docker push` GHCR → `az containerapp update` → kiểm `/api/health`.
+
+Script **dừng ngay** khi: `<commit>` không phải HEAD; cây làm việc bẩn (kể cả tệp lạ); commit không có
+tag `VietNotion-vX.Y` (hoặc tag trên origin trỏ commit khác; tag chưa đẩy lên origin chỉ được bỏ qua ở
+`--dry-run`); thiếu Docker/node, `.env.production`, hoặc chưa `az login`.
+
+**Đường lùi**: trước khi thay, script in ảnh Azure đang chạy và sẵn câu lệnh lùi
+(`az containerapp update ... --image <ảnh cũ>`). Nếu `/api/health` (qua địa chỉ Pages, tức đi hết
+cả Function proxy tới Azure; thử 12 lần cách 10 giây vì máy ngủ) không đáp ứng, script thoát mã 1 và
+in lại câu lệnh lùi đó. Giao diện lùi bằng cách rollback bản triển khai trong bảng điều khiển Pages.
+
+Tuỳ chọn: `--skip-web`, `--skip-server`. Biến môi trường đổi mặc định: `PAGES_PROJECT`, `PAGES_URL`,
+`IMAGE_REPO`, `AZ_RESOURCE_GROUP`, `AZ_APP`, `HEALTH_TRIES`, `WRANGLER`. Cần sẵn: `docker login ghcr.io`
+(token `write:packages`), `az login` (lưu ở `~/.azure`), `wrangler login` hoặc `CLOUDFLARE_API_TOKEN`.
+Bí mật không bao giờ nằm trong script hay tham số dòng lệnh.
+
 ## Chưa có trên bản mạng
 
 - Trợ lý AI chạy bằng mô hình giả định trước (`VIETNOTION_FAKE_AI=true`): chưa nối mô hình thật.
