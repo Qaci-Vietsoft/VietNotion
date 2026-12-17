@@ -22,7 +22,9 @@ use axum::{
     Json, Router,
 };
 use base64::Engine;
-use printpdf::{Mm, PdfDocument};
+use printpdf::{
+    Mm, Op, ParsedFont, PdfDocument, PdfFontHandle, PdfPage, PdfSaveOptions, Point, Pt, TextItem,
+};
 use serde_json::{json, Value};
 use sqlx::PgConnection;
 
@@ -492,8 +494,6 @@ fn nodes_pdf(lines: &mut Vec<PdfLine>, nodes: &[Node], indent: usize, included: 
 }
 
 /// Dựng tệp PDF có nhúng phông tiếng Việt.
-///
-/// Hàm đồng bộ: `printpdf` dùng `Rc` nên không được giữ giá trị của nó qua một `await` nào.
 fn render_pdf(title: &str, lines: &[PdfLine]) -> Result<Vec<u8>, ApiError> {
     const WIDTH: f32 = 210.0;
     const HEIGHT: f32 = 297.0;
@@ -502,28 +502,49 @@ fn render_pdf(title: &str, lines: &[PdfLine]) -> Result<Vec<u8>, ApiError> {
     /// Một điểm chữ tính ra milimét, để khoảng dòng giãn theo cỡ chữ.
     const PT_TO_MM: f32 = 0.3528;
 
-    let (document, page, layer) =
-        PdfDocument::new(title, Mm(WIDTH), Mm(HEIGHT), "Nội dung".to_string());
-    let font = document
-        .add_external_font(VIETNAMESE_FONT)
-        .map_err(|_| ApiError::InvalidInput)?;
-    let mut current = document.get_page(page).get_layer(layer);
+    let font = ParsedFont::from_bytes(VIETNAMESE_FONT, 0, &mut Vec::new())
+        .ok_or(ApiError::InvalidInput)?;
+    let mut document = PdfDocument::new(title);
+    let font_id = document.add_font(&font);
+
+    let mut pages: Vec<PdfPage> = Vec::new();
+    let mut ops: Vec<Op> = Vec::new();
     let mut cursor = HEIGHT - MARGIN;
     for line in lines {
         let height = line.size * PT_TO_MM * 1.5;
         if cursor - height < MARGIN {
-            let (next_page, next_layer) =
-                document.add_page(Mm(WIDTH), Mm(HEIGHT), "Nội dung".to_string());
-            current = document.get_page(next_page).get_layer(next_layer);
+            pages.push(PdfPage::new(Mm(WIDTH), Mm(HEIGHT), std::mem::take(&mut ops)));
             cursor = HEIGHT - MARGIN;
         }
         cursor -= height;
         if !line.text.is_empty() {
             let x = MARGIN + INDENT * line.indent as f32;
-            current.use_text(&line.text, line.size, Mm(x), Mm(cursor), &font);
+            // Mỗi dòng một đoạn văn bản riêng: `SetTextCursor` là dịch tương đối trong đoạn,
+            // còn ngay sau `StartTextSection` thì là vị trí tuyệt đối trên trang.
+            ops.push(Op::StartTextSection);
+            ops.push(Op::SetFont {
+                font: PdfFontHandle::External(font_id.clone()),
+                size: Pt(line.size),
+            });
+            ops.push(Op::SetTextCursor {
+                pos: Point::new(Mm(x), Mm(cursor)),
+            });
+            ops.push(Op::ShowText {
+                items: vec![TextItem::Text(line.text.clone())],
+            });
+            ops.push(Op::EndTextSection);
         }
     }
-    document.save_to_bytes().map_err(|_| ApiError::InvalidInput)
+    pages.push(PdfPage::new(Mm(WIDTH), Mm(HEIGHT), ops));
+    // Không nén và không tối ưu: giữ nguyên hành vi của bản printpdf cũ (phông nhúng đủ, dãy mã
+    // hình đọc thẳng được trong tệp) để bản xuất kiểm lại được từng chữ có dấu.
+    let options = PdfSaveOptions {
+        optimize: false,
+        ..PdfSaveOptions::default()
+    };
+    Ok(document
+        .with_pages(pages)
+        .save(&options, &mut Vec::new()))
 }
 
 async fn export(

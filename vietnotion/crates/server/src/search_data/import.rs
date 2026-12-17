@@ -375,52 +375,65 @@ pub fn parse_word(bytes: &[u8], source_name: &str) -> Result<Parsed, ArchiveErro
         match reader.read_event_into(&mut buffer) {
             Ok(Event::Eof) | Err(_) => break,
             Ok(Event::Start(element)) => match element.local_name().as_ref() {
-                b"tbl" => {
+                "tbl" => {
                     in_table = true;
                     first_row_of_table = true;
                 }
-                b"tc" => text.clear(),
-                b"p" => {
+                "tc" => text.clear(),
+                "p" => {
                     if !in_table {
                         text.clear();
                         style = None;
                         in_list = false;
                     }
                 }
-                b"numPr" => in_list = true,
-                b"drawing" | b"object" => skipped.push(Skipped {
+                "numPr" => in_list = true,
+                "drawing" | "object" => skipped.push(Skipped {
                     location: format!(
                         "{source_name}:w:{}",
-                        String::from_utf8_lossy(element.local_name().as_ref())
+                        element.local_name().as_ref()
                     ),
                     reason: "Hình vẽ và đối tượng nhúng chưa hỗ trợ".to_string(),
                 }),
                 _ => {}
             },
             Ok(Event::Empty(element)) => {
-                if element.local_name().as_ref() == b"pStyle" {
+                if element.local_name().as_ref() == "pStyle" {
                     style = element
                         .try_get_attribute("w:val")
                         .ok()
                         .flatten()
-                        .map(|value| String::from_utf8_lossy(&value.value).to_string());
+                        .map(|value| value
+                                .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                                .map(|v| v.into_owned())
+                                .unwrap_or_default());
                 }
-                if matches!(element.local_name().as_ref(), b"drawing" | b"object") {
+                if matches!(element.local_name().as_ref(), "drawing" | "object") {
                     skipped.push(Skipped {
                         location: format!(
                             "{source_name}:w:{}",
-                            String::from_utf8_lossy(element.local_name().as_ref())
+                            element.local_name().as_ref()
                         ),
                         reason: "Hình vẽ và đối tượng nhúng chưa hỗ trợ".to_string(),
                     });
                 }
             }
             Ok(Event::Text(content)) => {
-                text.push_str(&content.unescape().unwrap_or_default());
+                text.push_str(&content.xml10_content());
             }
+            // quick-xml mới tách thực thể (&amp;, &#233;...) thành sự kiện riêng.
+            Ok(Event::GeneralRef(reference)) => match reference.resolve_char_ref() {
+                Ok(Some(character)) => text.push(character),
+                _ => {
+                    if let Some(resolved) = quick_xml::escape::resolve_predefined_entity(&reference)
+                    {
+                        text.push_str(resolved);
+                    }
+                }
+            },
             Ok(Event::End(element)) => match element.local_name().as_ref() {
-                b"tc" => row.push(text.trim().to_string()),
-                b"tr" => {
+                "tc" => row.push(text.trim().to_string()),
+                "tr" => {
                     blocks.push(format!("| {} |", row.join(" | ")));
                     if first_row_of_table {
                         blocks.push(format!("| {} |", vec!["---"; row.len().max(1)].join(" | ")));
@@ -428,8 +441,8 @@ pub fn parse_word(bytes: &[u8], source_name: &str) -> Result<Parsed, ArchiveErro
                     }
                     row.clear();
                 }
-                b"tbl" => in_table = false,
-                b"p" if !in_table => {
+                "tbl" => in_table = false,
+                "p" if !in_table => {
                     let line = text.trim();
                     if !line.is_empty() {
                         blocks.push(match heading_level(style.as_deref()) {

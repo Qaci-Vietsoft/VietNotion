@@ -19,11 +19,11 @@ base64 = "0.22"
 dotenvy = "0.15"
 futures-util = "0.3"
 hmac = "0.12"
-jsonwebtoken = "9"
+jsonwebtoken = { version = "10", features = ["aws_lc_rs"] }
 llm-gateway = { path = "../llm-gateway" }
 pii-shield = { path = "../pii-shield" }
-printpdf = "0.7"
-quick-xml = "0.37"
+printpdf = { version = "0.13", default-features = false }
+quick-xml = "0.42"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 search = { version = "0.1.0", path = "../search" }
 vn-text = { path = "../vn-text" }
@@ -35,14 +35,15 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal
 tower-http = { version = "0.5", features = ["fs"] }
 url = "2.5.9"
 yrs = "0.28"
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 rand = "0.8"
-rsa = { version = "0.9", features = ["pem"] }
+rsa = "0.10"
+getrandom = { version = "0.4", features = ["sys_rng"] }
 base64 = "0.22"
 http-body-util = "0.1"
 tokio-tungstenite = "0.24"
 tower = { version = "0.4", features = ["util"] }
 ttf-parser = "0.25"
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
