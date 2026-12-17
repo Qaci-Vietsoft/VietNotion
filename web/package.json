@@ -31,6 +31,7 @@
     "@tiptap/starter-kit": "2.27.3",
     "@tiptap/suggestion": "2.27.3",
     "firebase": "^11.10.0",
+    "katex": "^0.16.22",
     "lucide-react": "^1.91.0",
     "mermaid": "^12.4.1",
     "react": "18.3.1",

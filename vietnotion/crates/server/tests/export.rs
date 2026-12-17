@@ -352,6 +352,8 @@ async fn typed_blocks_written_through_the_api_export_with_real_structure() {
             "<aside class=\"callout callout-warning\">",
             "<pre><code class=\"language-rust\">fn main() {\n    let a = 1 &lt; 2;\n}</code></pre>",
             "<hr>",
+            // Công thức xuất thành MathML, không còn là `$$…$$` thô.
+            "<div class=\"math\"><math",
             "<table>\n<tr><th>A</th><th>B</th></tr>\n<tr><td>1</td><td>2</td></tr>\n</table>",
             "<details><summary>Bấm để mở</summary>\n<p>Bên trong khối gấp</p>\n</details>",
         ] {

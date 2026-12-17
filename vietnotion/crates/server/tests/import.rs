@@ -318,6 +318,29 @@ async fn search_data_import__nhap_word_co_tieu_de_va_bang() {
 }
 
 #[tokio::test]
+async fn search_data_import__nhap_word_giu_nguyen_thuc_the_xml() {
+    support::with_database(|db| async move {
+        let fixture = Fixture::open(db.clone()).await;
+        // `&amp;`, `&lt;` và ký tự số (&#233; = é) phải thành đúng chữ, không rơi mất.
+        let document = "<w:p><w:r><w:t>Thu &amp; chi &lt;Q4&gt; caf&#233; &#x1EA1;</w:t></w:r></w:p>";
+        let (status, started) = fixture
+            .start("word", "thuc-the.docx", docx_of(document))
+            .await;
+        assert_eq!(status, StatusCode::ACCEPTED, "{started}");
+        fixture.wait(started["id"].as_i64().unwrap()).await;
+
+        let blocks: Vec<String> = sqlx::query_scalar(
+            "SELECT content FROM page_blocks WHERE page_id = 2 ORDER BY id",
+        )
+        .fetch_all(&db)
+        .await
+        .unwrap();
+        assert_eq!(blocks, ["Thu & chi <Q4> café ạ"]);
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn search_data_import__cot_bi_doan_sai_kieu() {
     support::with_database(|db| async move {
         let fixture = Fixture::open(db.clone()).await;

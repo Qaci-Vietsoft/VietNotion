@@ -22,7 +22,9 @@ use axum::{
     Json, Router,
 };
 use base64::Engine;
-use printpdf::{Mm, PdfDocument};
+use printpdf::{
+    Mm, Op, ParsedFont, PdfDocument, PdfFontHandle, PdfPage, PdfSaveOptions, Point, Pt, TextItem,
+};
 use serde_json::{json, Value};
 use sqlx::PgConnection;
 
@@ -365,10 +367,15 @@ fn block_html(block: &Block, header: bool, included: &HashSet<i64>) -> (String, 
         }
         // Hàng gạch ngang chỉ có nghĩa trong Markdown; trong HTML nó không thành hàng nào.
         Block::TableSeparator(_) => whole(String::new()),
-        Block::Math(latex) => whole(format!(
-            "<div class=\"math\">$${}$$</div>\n",
-            escape_html(latex)
-        )),
+        // MathML: trình duyệt dựng công thức mà tệp xuất không cần script hay phông ngoài. LaTeX
+        // không dựng được thì giữ nguyên văn (đã thoát HTML) để không mất chữ.
+        Block::Math(latex) => whole(match crate::pages::math::to_mathml(latex) {
+            Ok(mathml) => format!("<div class=\"math\">{mathml}</div>\n"),
+            Err(_) => format!(
+                "<div class=\"math math-error\"><code>{}</code></div>\n",
+                escape_html(latex)
+            ),
+        }),
         Block::Callout { level, text } => whole(format!(
             "<aside class=\"callout callout-{}\"><p>{}</p></aside>\n",
             escape_html(level),
@@ -478,9 +485,11 @@ fn nodes_pdf(lines: &mut Vec<PdfLine>, nodes: &[Node], indent: usize, included: 
         };
         // Liên kết nội bộ trong PDF hiện ra dưới dạng chữ, vì tệp PDF không dùng neo
         // `#page-<id>` như Markdown và HTML.
-        let text = node
-            .block
-            .plain_text(number, &|text| rewrite_links(text, included));
+        let text = match &node.block {
+            // Công thức thành chữ Unicode đọc được (`x²`, `α`, `(a)/(b)`) thay vì LaTeX thô.
+            Block::Math(latex) => crate::pages::math::to_text(latex),
+            block => block.plain_text(number, &|text| rewrite_links(text, included)),
+        };
         // Khối mã và công thức nhiều dòng: mỗi dòng là một dòng chữ trong tệp PDF.
         lines.extend(text.split('\n').map(|line| PdfLine {
             text: line.to_string(),
@@ -492,8 +501,6 @@ fn nodes_pdf(lines: &mut Vec<PdfLine>, nodes: &[Node], indent: usize, included: 
 }
 
 /// Dựng tệp PDF có nhúng phông tiếng Việt.
-///
-/// Hàm đồng bộ: `printpdf` dùng `Rc` nên không được giữ giá trị của nó qua một `await` nào.
 fn render_pdf(title: &str, lines: &[PdfLine]) -> Result<Vec<u8>, ApiError> {
     const WIDTH: f32 = 210.0;
     const HEIGHT: f32 = 297.0;
@@ -502,28 +509,49 @@ fn render_pdf(title: &str, lines: &[PdfLine]) -> Result<Vec<u8>, ApiError> {
     /// Một điểm chữ tính ra milimét, để khoảng dòng giãn theo cỡ chữ.
     const PT_TO_MM: f32 = 0.3528;
 
-    let (document, page, layer) =
-        PdfDocument::new(title, Mm(WIDTH), Mm(HEIGHT), "Nội dung".to_string());
-    let font = document
-        .add_external_font(VIETNAMESE_FONT)
-        .map_err(|_| ApiError::InvalidInput)?;
-    let mut current = document.get_page(page).get_layer(layer);
+    let font = ParsedFont::from_bytes(VIETNAMESE_FONT, 0, &mut Vec::new())
+        .ok_or(ApiError::InvalidInput)?;
+    let mut document = PdfDocument::new(title);
+    let font_id = document.add_font(&font);
+
+    let mut pages: Vec<PdfPage> = Vec::new();
+    let mut ops: Vec<Op> = Vec::new();
     let mut cursor = HEIGHT - MARGIN;
     for line in lines {
         let height = line.size * PT_TO_MM * 1.5;
         if cursor - height < MARGIN {
-            let (next_page, next_layer) =
-                document.add_page(Mm(WIDTH), Mm(HEIGHT), "Nội dung".to_string());
-            current = document.get_page(next_page).get_layer(next_layer);
+            pages.push(PdfPage::new(Mm(WIDTH), Mm(HEIGHT), std::mem::take(&mut ops)));
             cursor = HEIGHT - MARGIN;
         }
         cursor -= height;
         if !line.text.is_empty() {
             let x = MARGIN + INDENT * line.indent as f32;
-            current.use_text(&line.text, line.size, Mm(x), Mm(cursor), &font);
+            // Mỗi dòng một đoạn văn bản riêng: `SetTextCursor` là dịch tương đối trong đoạn,
+            // còn ngay sau `StartTextSection` thì là vị trí tuyệt đối trên trang.
+            ops.push(Op::StartTextSection);
+            ops.push(Op::SetFont {
+                font: PdfFontHandle::External(font_id.clone()),
+                size: Pt(line.size),
+            });
+            ops.push(Op::SetTextCursor {
+                pos: Point::new(Mm(x), Mm(cursor)),
+            });
+            ops.push(Op::ShowText {
+                items: vec![TextItem::Text(line.text.clone())],
+            });
+            ops.push(Op::EndTextSection);
         }
     }
-    document.save_to_bytes().map_err(|_| ApiError::InvalidInput)
+    pages.push(PdfPage::new(Mm(WIDTH), Mm(HEIGHT), ops));
+    // Không nén và không tối ưu: giữ nguyên hành vi của bản printpdf cũ (phông nhúng đủ, dãy mã
+    // hình đọc thẳng được trong tệp) để bản xuất kiểm lại được từng chữ có dấu.
+    let options = PdfSaveOptions {
+        optimize: false,
+        ..PdfSaveOptions::default()
+    };
+    Ok(document
+        .with_pages(pages)
+        .save(&options, &mut Vec::new()))
 }
 
 async fn export(
@@ -973,6 +1001,66 @@ mod tests {
             "{markdown}"
         );
         assert!(markdown.contains("```rust\nif a < b {}\n```"), "{markdown}");
+    }
+
+    fn math_export(latex: &str) -> Export {
+        Export {
+            pages: vec![ExportPage {
+                id: 1,
+                depth: 0,
+                title: "Toán".into(),
+                blocks: tree(&[stored(1, "math", latex, json!({}))]),
+            }],
+            excluded_pages: 0,
+        }
+    }
+
+    #[test]
+    fn html_export_renders_math_as_mathml_and_keeps_broken_latex_as_text() {
+        let included: HashSet<i64> = [1].into();
+        let html = to_html(&math_export(r"\frac{a}{b} < c"), &included);
+        assert!(html.contains("<math"), "{html}");
+        assert!(html.contains("<mfrac"), "{html}");
+        assert!(!html.contains("$$"), "{html}");
+        // LaTeX hỏng không làm vỡ tệp: giữ nguyên văn, đã thoát HTML.
+        let broken = to_html(&math_export(r"\frac{a}{b < c"), &included);
+        assert!(broken.contains("math-error"), "{broken}");
+        assert!(broken.contains("&lt; c"), "{broken}");
+    }
+
+    #[test]
+    fn pdf_font_has_the_math_glyphs_the_converter_emits() {
+        let face = ttf_parser::Face::parse(VIETNAMESE_FONT, 0).unwrap();
+        let sample = "αβγπΩ∑∏∫∞∂≤≥≠≈√×·±→⇒∈∪∩⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ₀₁₂₃₄₅₆₇₈₉₊₋ₓ";
+        let missing: Vec<char> = sample
+            .chars()
+            .filter(|c| face.glyph_index(*c).is_none())
+            .collect();
+        assert!(missing.is_empty(), "phông thiếu: {missing:?}");
+    }
+
+    #[test]
+    fn pdf_lines_show_math_as_readable_unicode() {
+        let included: HashSet<i64> = [1].into();
+        let lines = pdf_lines(&math_export(r"E = mc^2 + \frac{\alpha}{2}"), &included);
+        let texts: Vec<&str> = lines.iter().map(|line| line.text.as_str()).collect();
+        assert!(texts.contains(&"E = mc² + (α)/(2)"), "{texts:?}");
+    }
+
+    #[test]
+    fn pdf_file_carries_the_math_glyphs_through_printpdf() {
+        let included: HashSet<i64> = [1].into();
+        let lines = pdf_lines(&math_export(r"E = mc^2 + \frac{\alpha}{2}"), &included);
+        let bytes = render_pdf("Toán", &lines).unwrap();
+        assert!(bytes.starts_with(b"%PDF"));
+        // Dãy mã hình của công thức đã đổi sang chữ Unicode có nguyên trong tệp PDF.
+        let face = ttf_parser::Face::parse(VIETNAMESE_FONT, 0).unwrap();
+        let expected: String = "mc² + (α)/(2)"
+            .chars()
+            .map(|c| format!("{:04X}", face.glyph_index(c).unwrap().0))
+            .collect();
+        let haystack = String::from_utf8_lossy(&bytes).to_uppercase();
+        assert!(haystack.contains(&expected), "thiếu dãy mã hình {expected}");
     }
 
     #[test]
