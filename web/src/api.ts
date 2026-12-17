@@ -375,6 +375,17 @@ export interface Publication {
   url?: string;
   published_at?: string;
   pii_acknowledged?: boolean;
+  /** Trang công khai hỏi mật khẩu (máy chủ chỉ giữ chuỗi băm, không bao giờ trả mật khẩu). */
+  has_password?: boolean;
+  /** Ngày hết hạn `YYYY-MM-DD` (hết ngày đó theo giờ Việt Nam), nếu có. */
+  expires_on?: string | null;
+  expired?: boolean;
+}
+
+/** Trường vắng = giữ nguyên; `null` = bỏ; có giá trị = đặt. */
+export interface PublicationAccess {
+  password?: string | null;
+  expires_on?: string | null;
 }
 
 export interface PiiFinding {
@@ -705,14 +716,14 @@ export const api = {
    * Xuất bản. Máy chủ kiểm tra PII trước: có định danh thì trả 409 kèm danh sách, nên không đi qua
    * `request` (nó bỏ mất phần thân JSON của lỗi).
    */
-  publish: async (page: number, allowPii = false): Promise<PublishResult> => {
+  publish: async (page: number, allowPii = false, access: PublicationAccess = {}): Promise<PublishResult> => {
     const token = storedToken();
     let response: Response;
     try {
       response = await fetch(`/api/pages/${page}/publication`, {
         method: "POST",
         headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ allow_pii: allowPii }),
+        body: JSON.stringify({ allow_pii: allowPii, ...access }),
       });
     } catch {
       throw new NetworkError();
@@ -724,6 +735,9 @@ export const api = {
     return { ok: true, publication: await read<Publication>(response) };
   },
   unpublish: (page: number) => request<Publication>("DELETE", `/api/pages/${page}/publication`),
+  /** Đặt/bỏ mật khẩu và ngày hết hạn của bản đã xuất bản (chỉ chủ trang). */
+  setPublicationAccess: (page: number, access: PublicationAccess) =>
+    request<Publication>("PATCH", `/api/pages/${page}/publication`, access),
   /** Trạng thái duyệt tài liệu của trang: yêu cầu đang chờ, lịch sử, và mã băm nội dung hiện tại. */
   approval: (page: number) => request<ApprovalState>("GET", `/api/pages/${page}/approval`),
   submitApproval: (page: number, reviewer: number) =>

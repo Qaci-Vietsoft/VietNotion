@@ -2,10 +2,10 @@
 
 - **Phase**: 2
 - **Ai làm**: Agent
-- **Trạng thái**: Chưa làm
+- **Trạng thái**: Xong
 - **Ước lượng**: 1 ngày
 - **Phụ thuộc**: không
-- **Người nhận / PR**: (điền khi bắt đầu)
+- **Người nhận / PR**: Agent (Claude) — PR ticket/t10-publish-password
 
 ## Mục tiêu
 
@@ -13,10 +13,10 @@ Xuất bản ra web hiện là liên kết công khai không hạn. Thêm tuỳ 
 
 ## Xong khi
 
-- [ ] Đặt/bỏ mật khẩu, đặt ngày hết hạn trong hộp thoại Chia sẻ
-- [ ] Trang xuất bản hỏi mật khẩu; quá hạn thì báo hết hạn
-- [ ] Mật khẩu lưu dạng băm; chống thử mật khẩu liên tục
-- [ ] Test máy chủ
+- [x] Đặt/bỏ mật khẩu, đặt ngày hết hạn trong hộp thoại Chia sẻ
+- [x] Trang xuất bản hỏi mật khẩu; quá hạn thì báo hết hạn
+- [x] Mật khẩu lưu dạng băm; chống thử mật khẩu liên tục
+- [x] Test máy chủ
 
 ## Tệp liên quan
 
