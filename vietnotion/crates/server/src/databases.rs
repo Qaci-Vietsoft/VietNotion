@@ -634,9 +634,9 @@ async fn update_column(
         .cloned()
         .ok_or(ApiError::NotFound)?;
     let special = |kind: ColumnKind| kind.computed() || kind == ColumnKind::Relation;
-    // Quan hệ và cột tính có dữ liệu / ý nghĩa riêng: không đổi sang hoặc từ kiểu khác.
+    // Quan hệ, người và cột tính có dữ liệu / ý nghĩa riêng: không đổi sang hoặc từ kiểu khác.
     if let Some(kind) = change.kind.filter(|kind| *kind != current.kind) {
-        if special(kind) || special(current.kind) {
+        if kind.fixed() || current.kind.fixed() {
             return Err(DbError::invalid(json!({
                 "error": "kind_change_unsupported",
                 "from": current.kind.as_str(),
@@ -934,7 +934,12 @@ async fn group_write(
         .group_by
         .ok_or_else(|| DbError::invalid(json!({"error": "view_has_no_group_field"})))?;
     let mut cells = Map::new();
-    cells.insert(column.to_string(), group.clone());
+    // Nhóm kanban theo người mang mã một người: ghi vào ô thành mảng một phần tử.
+    let wanted = match (columns.iter().find(|c| c.id == column), group) {
+        (Some(c), Value::Number(_)) if c.kind == ColumnKind::Person => json!([group]),
+        _ => group.clone(),
+    };
+    cells.insert(column.to_string(), wanted);
     checked_writes(columns, &cells)
 }
 
@@ -949,6 +954,7 @@ async fn create_row(
     let mut writes = checked_writes(&columns, &input.cells)?;
     writes.extend(group_write(&mut *db, table, &columns, input.view, input.group.as_ref()).await?);
     compute::check_relation_writes(&mut *db, user, &columns, &writes).await?;
+    compute::check_person_writes(&mut *db, table, &columns, &writes).await?;
     let position = row_position(&mut *db, table, None, input.before, input.after).await?;
     let title = input.title.unwrap_or_default();
     if title.chars().count() > 512 {
@@ -982,7 +988,52 @@ async fn create_row(
     let after = cells_of(&mut *db, row).await?;
     let follow = automation::run(&mut *db, table, row, user, &columns, true, &Map::new(), &after).await?;
     apply_writes(&mut *db, row, &follow).await?;
+    notify_assignments(&mut *db, row, user, &columns, &Map::new()).await?;
     read_row(db, table, row, user).await
+}
+
+/// Báo cho từng người vừa được thêm vào một ô Người (so với `before`), trừ người tự giao cho mình.
+/// Việc xếp vào hộp thư đi nằm trong giao dịch ghi hàng: hàng ghi được thì thông báo chắc chắn có.
+async fn notify_assignments(
+    db: &mut PgConnection,
+    row: i64,
+    actor: i64,
+    columns: &[ColumnRow],
+    before: &Map<String, Value>,
+) -> Result<(), DbError> {
+    let people: Vec<&ColumnRow> = columns.iter().filter(|c| c.kind == ColumnKind::Person).collect();
+    if people.is_empty() {
+        return Ok(());
+    }
+    let after = cells_of(&mut *db, row).await?;
+    let ids = |cells: &Map<String, Value>, column: i64| -> Vec<i64> {
+        cells
+            .get(&column.to_string())
+            .and_then(Value::as_array)
+            .map(|list| list.iter().filter_map(Value::as_i64).collect())
+            .unwrap_or_default()
+    };
+    for column in people {
+        let old = ids(before, column.id);
+        for user in ids(&after, column.id).into_iter().filter(|u| *u != actor && !old.contains(u)) {
+            sqlx::query(
+                "INSERT INTO notification_outbox (event_key, recipient_id, page_id, comment_id, actor_id, message)
+                 SELECT 'assign:' || $1 || ':' || $2 || ':' || $3 || ':'
+                            || floor(extract(epoch from clock_timestamp()) * 1000000)::text,
+                        $3, $1, NULL, $4,
+                        'Bạn được giao việc “' || COALESCE(NULLIF(p.title, ''), 'Không tên') || '” (' || $5 || ')'
+                   FROM pages p WHERE p.id = $1",
+            )
+            .bind(row)
+            .bind(column.id)
+            .bind(user)
+            .bind(actor)
+            .bind(&column.name)
+            .execute(&mut *db)
+            .await?;
+        }
+    }
+    Ok(())
 }
 
 /// Các ô của một hàng (khoá là mã cột dạng chuỗi) — để so trước / sau cho luật tự động.
@@ -1028,6 +1079,7 @@ async fn update_row(
     let mut writes = checked_writes(&columns, &input.cells)?;
     writes.extend(group_write(&mut *db, table, &columns, input.view, input.group.as_ref()).await?);
     compute::check_relation_writes(&mut *db, user, &columns, &writes).await?;
+    compute::check_person_writes(&mut *db, table, &columns, &writes).await?;
     let before = cells_of(&mut *db, row).await?;
     if let Some(title) = &input.title {
         sqlx::query("UPDATE pages SET title = $2, updated_at = now() WHERE id = $1")
@@ -1040,6 +1092,7 @@ async fn update_row(
     let after = cells_of(&mut *db, row).await?;
     let follow = automation::run(&mut *db, table, row, user, &columns, false, &before, &after).await?;
     apply_writes(&mut *db, row, &follow).await?;
+    notify_assignments(&mut *db, row, user, &columns, &before).await?;
     if let Some(position) =
         row_position(&mut *db, table, Some(row), input.before, input.after).await?
     {
@@ -1289,7 +1342,7 @@ fn check_view(
         }
     }
     for sort in sorts {
-        if columns.iter().any(|c| c.id == sort.column && !c.kind.filterable()) {
+        if columns.iter().any(|c| c.id == sort.column && !c.kind.sortable()) {
             return Err(DbError::invalid(
                 json!({"error": "column_not_sortable", "column_id": sort.column}),
             ));

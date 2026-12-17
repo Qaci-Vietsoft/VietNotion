@@ -95,7 +95,7 @@ impl<'a> RowQuery<'a> {
                 let column = self.columns.get(&sort.column).copied().ok_or_else(|| {
                     DbError::invalid(json!({"error": "unknown_column", "column_id": sort.column}))
                 })?;
-                if !column.kind.filterable() {
+                if !column.kind.sortable() {
                     return Err(DbError::invalid(json!({
                         "error": "column_not_sortable",
                         "column_id": column.id,
@@ -128,7 +128,7 @@ impl<'a> RowQuery<'a> {
             format!("effective_role(r.page_id, {user}) IS NOT NULL"),
         ];
         if let Some(filter) = self.filter {
-            clauses.push(filter.to_sql(builder, self.columns, 0)?);
+            clauses.push(filter.to_sql(builder, self.columns, self.user, 0)?);
         }
         Ok((from, clauses.join(" AND ")))
     }
@@ -269,6 +269,23 @@ impl<'a> RowQuery<'a> {
         let mut builder = Builder::new();
         let (from, where_clause) = self.scope(&mut builder, false)?;
         let column = builder.int(group_by.id);
+        if group_by.kind == ColumnKind::Person {
+            // Một hàng có nhiều người thì xuất hiện ở nhóm của từng người; không ai thì vào nhóm trống.
+            builder.push(&format!(
+                "SELECT jsonb_build_object('value', g, 'count', n) FROM (
+                     SELECT u.k AS g, count(*) AS n FROM (
+                         SELECT (SELECT dc.value FROM db_cells dc
+                                 WHERE dc.row_id = r.page_id AND dc.column_id = {column}) AS v
+                         FROM {from} WHERE {where_clause}
+                     ) keys
+                     LEFT JOIN LATERAL jsonb_array_elements(
+                         CASE WHEN jsonb_typeof(keys.v) = 'array' THEN keys.v ELSE '[]'::jsonb END
+                     ) AS u(k) ON true
+                     GROUP BY 1
+                 ) grouped ORDER BY (g IS NULL) ASC, g ASC"
+            ));
+            return Ok(builder.scalar::<Value>().fetch_all(db).await?);
+        }
         builder.push(&format!(
             "SELECT jsonb_build_object('value', to_jsonb(g), 'count', n) FROM (
                  SELECT (k COLLATE vn_vietnamese) AS g, count(*) AS n FROM (

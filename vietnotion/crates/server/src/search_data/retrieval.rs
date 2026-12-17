@@ -141,7 +141,7 @@ pub(crate) const ROW_CELLS_SQL: &str = "(SELECT string_agg(
                 ELSE v.value #>> '{}' END,
         ' · ' ORDER BY c.position, c.id)
      FROM db_cells v JOIN db_columns c ON c.id = v.column_id
-     WHERE v.row_id = p.id AND c.kind::text <> 'relation')";
+     WHERE v.row_id = p.id AND c.kind::text NOT IN ('relation', 'person'))";
 
 /// Mọi trang chưa bị bỏ vào thùng rác của một không gian, kèm chữ đưa vào chỉ mục.
 ///

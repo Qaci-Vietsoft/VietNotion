@@ -404,7 +404,7 @@ export interface WorkspaceMember {
 }
 
 /** Kiểu cột của bảng dữ liệu (khác `ColumnKind` của màn nhập CSV, chỉ có ba kiểu). */
-export type DbColumnKind = "text" | "number" | "checkbox" | "date" | "select" | "relation" | "rollup" | "formula";
+export type DbColumnKind = "text" | "number" | "checkbox" | "date" | "select" | "relation" | "person" | "rollup" | "formula";
 
 /** Đặt một hàng hay cột ngay trước (`before`) hoặc ngay sau (`after`) hàng/cột khác. */
 export type DbPlace = { before?: number; after?: number };

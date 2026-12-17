@@ -62,6 +62,9 @@ impl Op {
     }
 }
 
+/// Giá trị đặc biệt của bộ lọc cột Người: người đang xem.
+pub const ME: &str = "me";
+
 /// Giới hạn độ sâu để một biểu thức lồng quá sâu không dựng ra câu lệnh khổng lồ.
 const MAX_DEPTH: usize = 16;
 
@@ -71,19 +74,20 @@ impl Filter {
         &self,
         builder: &mut Builder,
         columns: &Columns,
+        user: i64,
         depth: usize,
     ) -> Result<String, DbError> {
         if depth > MAX_DEPTH {
             return Err(DbError::invalid(json!({"error": "filter_too_deep"})));
         }
         match self {
-            Self::All { all } => Ok(join(builder, columns, all, "AND", "true", depth)?),
-            Self::Any { any } => Ok(join(builder, columns, any, "OR", "false", depth)?),
+            Self::All { all } => Ok(join(builder, columns, user, all, "AND", "true", depth)?),
+            Self::Any { any } => Ok(join(builder, columns, user, any, "OR", "false", depth)?),
             Self::Not { not } => {
-                let inner = not.to_sql(builder, columns, depth + 1)?;
+                let inner = not.to_sql(builder, columns, user, depth + 1)?;
                 Ok(format!("(NOT {inner})"))
             }
-            Self::Leaf(condition) => condition.to_sql(builder, columns),
+            Self::Leaf(condition) => condition.to_sql(builder, columns, user),
         }
     }
 }
@@ -91,6 +95,7 @@ impl Filter {
 fn join(
     builder: &mut Builder,
     columns: &Columns,
+    user: i64,
     parts: &[Filter],
     operator: &str,
     empty: &str,
@@ -101,7 +106,7 @@ fn join(
     }
     let mut pieces = Vec::with_capacity(parts.len());
     for part in parts {
-        pieces.push(part.to_sql(builder, columns, depth + 1)?);
+        pieces.push(part.to_sql(builder, columns, user, depth + 1)?);
     }
     Ok(format!("({})", pieces.join(&format!(" {operator} "))))
 }
@@ -119,7 +124,7 @@ impl Filter {
 }
 
 impl Condition {
-    fn to_sql(&self, builder: &mut Builder, columns: &Columns) -> Result<String, DbError> {
+    fn to_sql(&self, builder: &mut Builder, columns: &Columns, user: i64) -> Result<String, DbError> {
         let column = columns.get(&self.column).copied().ok_or_else(|| {
             DbError::invalid(json!({"error": "unknown_column", "column_id": self.column}))
         })?;
@@ -142,7 +147,7 @@ impl Condition {
             Op::IsNotEmpty => return Ok(exists("")),
             _ => {}
         }
-        let predicate = self.predicate(builder, column)?;
+        let predicate = self.predicate(builder, column, user)?;
         // `ne` đúng cả với ô trống: không có giá trị thì không bằng giá trị nào.
         if self.op == Op::Ne {
             return Ok(format!("(NOT {})", exists(&format!(" AND {predicate}"))));
@@ -151,7 +156,7 @@ impl Condition {
     }
 
     /// Mệnh đề so sánh trên `dc.value` của một ô đang có giá trị.
-    fn predicate(&self, builder: &mut Builder, column: Column) -> Result<String, DbError> {
+    fn predicate(&self, builder: &mut Builder, column: Column, user: i64) -> Result<String, DbError> {
         let unsupported = || {
             DbError::invalid(json!({
                 "error": "unsupported_operator",
@@ -222,6 +227,18 @@ impl Condition {
                 let placeholder = builder.bind(Bind::Json(Value::Bool(flag)));
                 Ok(format!("dc.value = {placeholder}"))
             }
+            ColumnKind::Person => {
+                if !matches!(self.op, Op::Eq | Op::Ne | Op::Contains) {
+                    return Err(unsupported());
+                }
+                // `"me"` là người đang xem: bộ lọc lưu chung cho cả nhóm nên không thể ghi sẵn mã người.
+                let who = match &self.value {
+                    Value::String(text) if text == ME => user,
+                    other => other.as_i64().filter(|id| *id > 0).ok_or_else(wrong_type)?,
+                };
+                let placeholder = builder.bind(Bind::Json(json!([who])));
+                Ok(format!("jsonb_typeof(dc.value) = 'array' AND dc.value @> {placeholder}"))
+            }
             ColumnKind::Text | ColumnKind::Select => unreachable!("đã xử lý ở nhánh textual"),
             // Đã chặn ở đầu hàm bằng `filterable()`.
             ColumnKind::Relation | ColumnKind::Rollup | ColumnKind::Formula => unreachable!("không lọc được"),
@@ -267,7 +284,7 @@ mod tests {
         }))
         .unwrap();
         let mut builder = Builder::new();
-        let clause = filter.to_sql(&mut builder, &columns(), 0).unwrap();
+        let clause = filter.to_sql(&mut builder, &columns(), 1, 0).unwrap();
         assert!(clause.starts_with('('));
         assert!(clause.contains(" AND ("));
         assert!(clause.contains(" OR "));
@@ -279,6 +296,6 @@ mod tests {
         let filter: Filter =
             serde_json::from_value(json!({"column": 99, "op": "eq", "value": "x"})).unwrap();
         let mut builder = Builder::new();
-        assert!(filter.to_sql(&mut builder, &columns(), 0).is_err());
+        assert!(filter.to_sql(&mut builder, &columns(), 1, 0).is_err());
     }
 }
