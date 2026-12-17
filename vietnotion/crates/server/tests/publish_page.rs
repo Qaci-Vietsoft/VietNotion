@@ -127,3 +127,189 @@ async fn publish__go_xuat_ban_thung_rac_va_ten_trang_doc_hai() {
     })
     .await;
 }
+
+async fn publish_url(api: &Harness) -> String {
+    publish(api, OWNER, json!({})).await.1["url"].as_str().unwrap().to_string()
+}
+
+#[tokio::test]
+async fn publish__mat_khau_luu_dang_bam_va_trang_hoi_mat_khau() {
+    support::with_database(|pool| async move {
+        let api = Harness::new(pool).await;
+        page_with(&api, "Nội dung mật").await;
+        let url = publish_url(&api).await;
+        let (code, body) = api.patch("/api/pages/1/publication", OWNER, json!({"password": "bi-mat-123"})).await;
+        assert_eq!(code, StatusCode::OK, "{body}");
+        assert_eq!(body["has_password"], true);
+        assert!(!body.to_string().contains("bi-mat-123"));
+
+        // Cột lưu chuỗi băm argon2id, không có mật khẩu nguyên văn.
+        let stored: String = sqlx::query_scalar("SELECT password_hash FROM page_publications WHERE page_id = 1")
+            .fetch_one(&api.pool)
+            .await
+            .unwrap();
+        assert!(stored.starts_with("$argon2id$") && !stored.contains("bi-mat-123"), "{stored}");
+
+        // Chưa nhập mật khẩu: chỉ thấy biểu mẫu, không lộ nội dung.
+        let (code, headers, html) = api.get_anon(&url).await;
+        assert_eq!(code, StatusCode::OK);
+        assert!(html.contains("type=\"password\"") && !html.contains("Nội dung mật"));
+        assert!(headers["content-security-policy"].to_str().unwrap().contains("form-action 'self'"));
+        assert_eq!(headers["cache-control"], "no-store");
+
+        // Sai thì 401, đúng thì thấy nội dung.
+        let (code, _, html) = api.post_form_anon(&url, "password=sai-roi").await;
+        assert_eq!(code, StatusCode::UNAUTHORIZED);
+        assert!(!html.contains("Nội dung mật"));
+        let (code, headers, html) = api.post_form_anon(&url, "password=bi-mat-123").await;
+        assert_eq!(code, StatusCode::OK);
+        assert!(html.contains("Nội dung mật"));
+        assert!(headers["content-security-policy"].to_str().unwrap().contains("form-action 'none'"));
+
+        // Bỏ mật khẩu thì mở thẳng.
+        let (_, body) = api.patch("/api/pages/1/publication", OWNER, json!({"password": null})).await;
+        assert_eq!(body["has_password"], false);
+        assert!(api.get_anon(&url).await.2.contains("Nội dung mật"));
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn publish__dat_mat_khau_ngay_khi_xuat_ban_va_xuat_ban_lai_giu_nguyen_mat_khau() {
+    support::with_database(|pool| async move {
+        let api = Harness::new(pool).await;
+        page_with(&api, "Bản đầu").await;
+        let (code, body) = publish(&api, OWNER, json!({"password": "mat-khau-1", "expires_on": "2999-12-31"})).await;
+        assert_eq!(code, StatusCode::OK, "{body}");
+        assert_eq!(body["has_password"], true);
+        assert_eq!(body["expires_on"], "2999-12-31");
+        let url = body["url"].as_str().unwrap().to_string();
+        // Cập nhật bản xuất bản mà không nhắc tới mật khẩu / hạn: giữ nguyên cả hai.
+        let (_, again) = publish(&api, OWNER, json!({})).await;
+        assert_eq!(again["has_password"], true);
+        assert_eq!(again["expires_on"], "2999-12-31");
+        assert_eq!(api.post_form_anon(&url, "password=mat-khau-1").await.0, StatusCode::OK);
+        assert_eq!(api.get("/api/pages/1/publication", OWNER).await.1["has_password"], true);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn publish__het_han_thi_bao_het_han_ke_ca_khi_co_mat_khau() {
+    support::with_database(|pool| async move {
+        let api = Harness::new(pool).await;
+        page_with(&api, "Nội dung hạn dùng").await;
+        let url = publish_url(&api).await;
+        let (code, body) = api.patch("/api/pages/1/publication", OWNER, json!({"expires_on": "2999-01-01"})).await;
+        assert_eq!(code, StatusCode::OK, "{body}");
+        assert_eq!(body["expired"], false);
+        assert_eq!(api.get_anon(&url).await.0, StatusCode::OK);
+
+        api.patch("/api/pages/1/publication", OWNER, json!({"password": "mat-khau-1"})).await;
+        sqlx::query("UPDATE page_publications SET expires_at = now() - interval '1 minute'")
+            .execute(&api.pool)
+            .await
+            .unwrap();
+        let (code, _, html) = api.get_anon(&url).await;
+        assert_eq!(code, StatusCode::GONE);
+        assert!(html.contains("hết hạn") && !html.contains("Nội dung hạn dùng"));
+        assert_eq!(api.post_form_anon(&url, "password=mat-khau-1").await.0, StatusCode::GONE);
+        assert_eq!(api.get("/api/pages/1/publication", OWNER).await.1["expired"], true);
+
+        // Chủ trang gia hạn (hoặc bỏ hạn) thì mở lại được.
+        api.patch("/api/pages/1/publication", OWNER, json!({"expires_on": null, "password": null})).await;
+        assert_eq!(api.get_anon(&url).await.0, StatusCode::OK);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn publish__ngay_het_han_sai_hoac_da_qua_bi_tu_choi() {
+    support::with_database(|pool| async move {
+        let api = Harness::new(pool).await;
+        page_with(&api, "Nội dung").await;
+        publish_url(&api).await;
+        for bad in ["hôm qua", "2026-02-31", "2000-01-01", "2026-1-5"] {
+            let (code, _) = api.patch("/api/pages/1/publication", OWNER, json!({"expires_on": bad})).await;
+            assert_eq!(code, StatusCode::UNPROCESSABLE_ENTITY, "{bad}");
+        }
+        let (code, _) = api.patch("/api/pages/1/publication", OWNER, json!({"password": "ngan"})).await;
+        assert_eq!(code, StatusCode::UNPROCESSABLE_ENTITY, "mật khẩu quá ngắn");
+        assert_eq!(api.get("/api/pages/1/publication", OWNER).await.1["has_password"], false);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn publish__chi_chu_trang_doi_mat_khau_va_chua_xuat_ban_thi_khong_doi_duoc() {
+    support::with_database(|pool| async move {
+        let api = Harness::new(pool).await;
+        page_with(&api, "Nội dung").await;
+        assert_eq!(
+            api.patch("/api/pages/1/publication", OWNER, json!({"password": "mat-khau-1"})).await.0,
+            StatusCode::NOT_FOUND
+        );
+        publish_url(&api).await;
+        assert_eq!(
+            api.patch("/api/pages/1/publication", VIEWER, json!({"password": "mat-khau-1"})).await.0,
+            StatusCode::FORBIDDEN
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn publish__thu_mat_khau_lien_tuc_bi_khoa_ke_ca_khi_sau_do_nhap_dung() {
+    support::with_database(|pool| async move {
+        let api = Harness::new(pool).await;
+        page_with(&api, "Nội dung kín").await;
+        let url = publish_url(&api).await;
+        api.patch("/api/pages/1/publication", OWNER, json!({"password": "mat-khau-1"})).await;
+        for _ in 0..5 {
+            assert_eq!(api.post_form_anon(&url, "password=doan-bay").await.0, StatusCode::UNAUTHORIZED);
+        }
+        // Lần thứ sáu: bị khoá, mật khẩu đúng cũng không vào được.
+        let (code, headers, html) = api.post_form_anon(&url, "password=mat-khau-1").await;
+        assert_eq!(code, StatusCode::TOO_MANY_REQUESTS);
+        assert!(headers.contains_key("retry-after"));
+        assert!(!html.contains("Nội dung kín"));
+
+        // Hết khoá thì thử lại được; nhập đúng xoá bộ đếm.
+        sqlx::query("UPDATE page_publications SET locked_until = now() - interval '1 second'")
+            .execute(&api.pool)
+            .await
+            .unwrap();
+        assert_eq!(api.post_form_anon(&url, "password=doan-bay").await.0, StatusCode::UNAUTHORIZED);
+        assert_eq!(api.post_form_anon(&url, "password=mat-khau-1").await.0, StatusCode::OK);
+        let (count, locked): (i32, bool) =
+            sqlx::query_as("SELECT failed_attempts, locked_until IS NOT NULL FROM page_publications")
+                .fetch_one(&api.pool)
+                .await
+                .unwrap();
+        assert_eq!((count, locked), (0, false));
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn publish__gui_dong_thoi_nhieu_lan_doan_van_khong_vuot_han_muc() {
+    support::with_database(|pool| async move {
+        let api = std::sync::Arc::new(Harness::new(pool).await);
+        page_with(&api, "Nội dung").await;
+        let url = publish_url(&api).await;
+        api.patch("/api/pages/1/publication", OWNER, json!({"password": "mat-khau-1"})).await;
+        let mut jobs = Vec::new();
+        for _ in 0..12 {
+            let (api, url) = (api.clone(), url.clone());
+            jobs.push(tokio::spawn(async move { api.post_form_anon(&url, "password=sai-het").await.0 }));
+        }
+        let mut codes = Vec::new();
+        for job in jobs {
+            codes.push(job.await.unwrap());
+        }
+        let tried = codes.iter().filter(|c| **c == StatusCode::UNAUTHORIZED).count();
+        assert_eq!(tried, 5, "{codes:?}");
+        assert!(codes.iter().filter(|c| **c == StatusCode::TOO_MANY_REQUESTS).count() >= 1, "{codes:?}");
+    })
+    .await;
+}
