@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { loadGuestNote } from "../guestNote";
 import { api, storeToken } from "../api";
 import {
   finishRedirectSignIn,
@@ -27,6 +28,8 @@ import {
  * trang trí nên ẩn khỏi trình đọc màn hình). Có đường về trang giới thiệu.
  */
 function SignInLayout({ children, signup = false }: { children: React.ReactNode; signup?: boolean }) {
+  // Đến từ màn viết thử: quay lại đó (không phải trang chủ) và nói rõ ghi chú sẽ được lưu.
+  const draft = loadGuestNote();
   return (
     <main className="vn-auth">
       <div className="vn-auth-backdrop" aria-hidden="true">
@@ -48,14 +51,19 @@ function SignInLayout({ children, signup = false }: { children: React.ReactNode;
         </div>
       </div>
       <div className="vn-auth-card">
-        <a className="vn-auth-back" href="#/">
-          ← Trang chủ
+        <a className="vn-auth-back" href={draft ? "#/viet-thu" : "#/"}>
+          {draft ? "← Quay lại ghi chú nháp" : "← Trang chủ"}
         </a>
         <span className="vn-auth-logo" aria-hidden="true">
           V
         </span>
         <h1>VietNotion: không gian làm việc của công ty.</h1>
         <p className="vn-auth-sub">{signup ? "Tạo tài khoản để bắt đầu" : "Đăng nhập để tiếp tục"}</p>
+        {draft ? (
+          <p className="vn-auth-draft" role="note">
+            Ghi chú nháp “{draft.title || "Không tên"}” sẽ được lưu vào tài khoản ngay sau khi bạn đăng nhập.
+          </p>
+        ) : null}
         {children}
       </div>
     </main>
