@@ -106,6 +106,17 @@ Tuỳ chọn: `--skip-web`, `--skip-server`. Biến môi trường đổi mặc 
 (token `write:packages`), `az login` (lưu ở `~/.azure`), `wrangler login` hoặc `CLOUDFLARE_API_TOKEN`.
 Bí mật không bao giờ nằm trong script hay tham số dòng lệnh.
 
+## AI bằng tài khoản đã đăng nhập trên máy (không cần API key)
+
+Khi máy chủ chạy trên máy đã cài và đăng nhập Claude Code, Codex hoặc Gemini CLI (tự cài, chạy cục
+bộ), đặt `VIETNOTION_LLM_CLI=claude` (hoặc `codex`, `gemini`). Copilot, viết tiếp, tóm tắt và dịch sẽ
+dùng tài khoản đó; vẫn che định danh trước khi gửi, công cụ của AI bị tắt, chạy trong thư mục tạm rỗng.
+`VIETNOTION_LLM_MODEL` (không bắt buộc) chọn mô hình. Biến này được ưu tiên hơn `VIETNOTION_LLM_URL`.
+Máy chủ không tự cài hay đăng nhập: chạy `claude auth login`, `codex login` hoặc `gemini` trên máy đó
+trước. Không dùng được cho bản trên Azure vì ở đó không có tài khoản nào đăng nhập. Thử thật:
+`VIETNOTION_TEST_CLI=claude cargo test -p llm-gateway --test cli_live -- --ignored --nocapture`.
+Theo hướng dẫn https://github.com/LongTG-VN/AI-connect-guide.
+
 ## Chưa có trên bản mạng
 
 - Trợ lý AI chạy bằng mô hình giả định trước (`VIETNOTION_FAKE_AI=true`): chưa nối mô hình thật.

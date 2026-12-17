@@ -9,7 +9,7 @@ publish = false
 async-trait = "0.1"
 pii-shield = { path = "../pii-shield" }
 vn-text = { path = "../vn-text" }
-tokio = { version = "1", features = ["time"] }
+tokio = { version = "1", features = ["time", "process", "io-util", "macros"] }
 # Đường ra duy nhất tới mô hình thật (Ollama nội bộ), chỉ dùng trong `ollama.rs`; no_bypass.rs canh.
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 serde_json = "1"

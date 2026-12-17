@@ -18,7 +18,9 @@ export function useModelStatus(): AiStatus | null {
         .then((next) => {
           if (stopped) return;
           setStatus(next);
-          if (next.kind === "model" && !next.ready && tries++ < 60) timer = setTimeout(poll, 4000);
+          // Công cụ dòng lệnh chưa đăng nhập: hỏi lại thưa hơn, chờ người vận hành đăng nhập.
+          const wait = next.cli ? 15000 : 4000;
+          if (next.kind === "model" && !next.ready && tries++ < 60) timer = setTimeout(poll, wait);
         })
         .catch(() => undefined);
     };
@@ -47,6 +49,18 @@ export function ModelBadge({ status }: { status: AiStatus | null }) {
   if (status.kind === "fake") {
     return <span className="vn-model-badge" data-state="fake">Mô hình chạy thử</span>;
   }
+  if (status.cli) {
+    return (
+      <span
+        className="vn-model-badge"
+        data-state={status.ready ? "ready" : "signed-out"}
+        role="status"
+        title={status.ready ? "Dùng tài khoản đã đăng nhập trên máy chủ, không cần API key" : `Trên máy chủ, chạy: ${status.login ?? ""}`}
+      >
+        {modelName(status.model)} · {status.ready ? "tài khoản trên máy" : "chưa đăng nhập trên máy chủ"}
+      </span>
+    );
+  }
   return (
     <span className="vn-model-badge" data-state={status.ready ? "ready" : "warming"} role="status">
       {modelName(status.model)} · {status.ready ? "sẵn sàng" : "đang khởi động…"}
@@ -57,6 +71,7 @@ export function ModelBadge({ status }: { status: AiStatus | null }) {
 /** Lời nhắn khi đang chờ mô hình: chạy trên CPU nên có thể lâu. */
 export function waitingText(status: AiStatus | null, action: string): string {
   if (status?.kind !== "model") return `${action}…`;
+  if (status.cli) return `${modelName(status.model)} ${action.toLowerCase()}…`;
   return status.ready
     ? `${modelName(status.model)} ${action.toLowerCase()}… (chạy trên CPU, có thể mất tới một phút)`
     : `${modelName(status.model)} đang khởi động rồi ${action.toLowerCase()} (lần đầu mất khoảng 1–2 phút)…`;
