@@ -12,6 +12,7 @@ import {
   signInWithEmail,
   signInWithGoogle,
   googleAccountHint,
+  inAppBrowser,
   signUpWithEmail,
   type FirebaseOutcome,
 } from "../firebase";
@@ -244,6 +245,12 @@ function FirebaseSignIn({ onSignedIn, signup: startSignup }: { onSignedIn: (toke
           <GoogleMark />
           Tiếp tục với Google
         </button>
+        {typeof navigator !== "undefined" && inAppBrowser(navigator.userAgent) ? (
+          <p className="vn-signin-hint" role="note">
+            Bạn đang mở trong ứng dụng (Messenger, Zalo…). Nếu đăng nhập Google không được, bấm ⋯ rồi chọn
+            “Mở bằng trình duyệt” (Chrome hoặc Safari).
+          </p>
+        ) : null}
         <p className="vn-signin-or">hoặc dùng email</p>
         <label htmlFor="email">Email</label>
         <input
