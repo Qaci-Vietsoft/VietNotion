@@ -244,6 +244,8 @@ pub struct Client {
     pub closed: bool,
     /// Lý do máy chủ đưa ra khi ngắt kết nối.
     pub close_reason: Option<String>,
+    /// Dấu đời tài liệu máy chủ gửi trong `sync` đầu tiên.
+    pub epoch: String,
 }
 
 impl Client {
@@ -260,6 +262,7 @@ impl Client {
             text,
             closed: false,
             close_reason: None,
+            epoch: String::new(),
         };
         // Thông điệp đầu tiên luôn là toàn bộ trạng thái tài liệu.
         let hello = client
@@ -267,6 +270,7 @@ impl Client {
             .await
             .expect("máy chủ phải gửi trạng thái đầu");
         assert_eq!(hello["type"], "sync", "{hello}");
+        client.epoch = hello["epoch"].as_str().unwrap_or_default().to_string();
         Ok(client)
     }
 

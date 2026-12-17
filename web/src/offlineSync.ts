@@ -1,6 +1,7 @@
 import { api, NetworkError } from "./api";
 import { docToBlocks, type EditorBlock, type ServerBlock } from "./editor/serialize";
 import { dropEdit, pendingEdit, pendingEdits, stashEdit, type PendingEdit } from "./offline";
+import { isHeld } from "./collab/hold";
 import { savePage } from "./pageSync";
 
 /**
@@ -40,6 +41,8 @@ export async function syncPage(page: number): Promise<SyncOutcome> {
   const edit = await pendingEdit(page);
   if (!edit) return "none";
   if (edit.conflict) return "conflict";
+  // Chữ đang chờ CRDT gộp lúc nối lại: ghi thêm bằng REST sẽ nhân đôi chữ.
+  if (isHeld(page)) return "none";
   try {
     const server = await api.blocks(page);
     if (signature(server) !== edit.base) {

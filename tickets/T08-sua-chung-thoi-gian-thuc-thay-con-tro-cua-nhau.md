@@ -2,10 +2,10 @@
 
 - **Phase**: 2
 - **Ai làm**: Agent
-- **Trạng thái**: Chưa làm
+- **Trạng thái**: Xong (chờ duyệt PR; giao diện con trỏ chờ T09)
 - **Ước lượng**: 2–3 ngày
 - **Phụ thuộc**: T01
-- **Người nhận / PR**: (điền khi bắt đầu)
+- **Người nhận / PR**: Agent / PR `ticket/t08-sua-chung` (xem GitHub)
 
 ## Mục tiêu
 
@@ -13,10 +13,10 @@ Hiện chỉ thấy ai đang mở trang, thay đổi của người khác hiện
 
 ## Xong khi
 
-- [ ] Hai người gõ cùng một đoạn không mất chữ (CRDT, ví dụ Yjs qua kênh WebSocket sẵn có)
-- [ ] Thấy con trỏ và tên người khác, màu riêng từng người
-- [ ] Mất mạng rồi nối lại vẫn gộp đúng; quyền chỉ xem thì không gửi được thay đổi
-- [ ] Test máy chủ và test hai trình duyệt
+- [x] Hai người gõ cùng một đoạn không mất chữ (CRDT, ví dụ Yjs qua kênh WebSocket sẵn có)
+- [x] Thấy con trỏ và tên người khác, màu riêng từng người (kiểu mặc định, chờ T09)
+- [x] Mất mạng rồi nối lại vẫn gộp đúng; quyền chỉ xem thì không gửi được thay đổi
+- [ ] Test máy chủ và test hai trình duyệt (test máy chủ + test máy khách Yjs đã có; hai trình duyệt mới thử tay qua trình duyệt Orca, chưa có test tự động)
 
 ## Tệp liên quan
 
