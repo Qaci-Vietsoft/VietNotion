@@ -26,10 +26,10 @@ Lập ngày 17/12/2026, sau bản 1.3. Phase 1 (phần agent) xong ở bản 1.4
 
 | Ticket | Việc | Ai làm | Ước lượng | Phụ thuộc | Trạng thái | Người nhận / PR |
 |---|---|---|---|---|---|---|
-| [T08](T08-sua-chung-thoi-gian-thuc-thay-con-tro-cua-nhau.md) | Sửa chung thời gian thực, thấy con trỏ của nhau | Agent | 2–3 ngày | T01 | Chưa làm | |
+| [T08](T08-sua-chung-thoi-gian-thuc-thay-con-tro-cua-nhau.md) | Sửa chung thời gian thực, thấy con trỏ của nhau | Agent | 2–3 ngày | T01 | Merge, chưa lên mạng | agent, PR #31; giao diện con trỏ tạm, chờ T09 |
 | [T09](T09-quyet-dinh-giao-dien-con-tro-va-ten-nguoi-dang-s.md) | Quyết định giao diện con trỏ và tên người đang sửa | Người | 0,5 ngày | — | Chưa làm | |
-| [T10](T10-xuat-ban-web-co-mat-khau-va-han-dung.md) | Xuất bản web có mật khẩu và hạn dùng | Agent | 1 ngày | — | Chưa làm | |
-| [T11](T11-cai-vietnotion-nhu-app-tu-trinh-duyet-pwa.md) | Cài VietNotion như app từ trình duyệt (PWA) | Agent | 0,5 ngày | — | Chưa làm | |
+| [T10](T10-xuat-ban-web-co-mat-khau-va-han-dung.md) | Xuất bản web có mật khẩu và hạn dùng | Agent | 1 ngày | — | Merge, chưa lên mạng | agent, PR #30 |
+| [T11](T11-cai-vietnotion-nhu-app-tu-trinh-duyet-pwa.md) | Cài VietNotion như app từ trình duyệt (PWA) | Agent | 0,5 ngày | — | Merge, chưa lên mạng | agent, PR #29; chưa thử Safari iOS thật |
 
 ## Phase 3: tìm kiếm và AI (dòng anhpt140 phụ trách)
 
