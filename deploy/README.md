@@ -106,6 +106,15 @@ Tuỳ chọn: `--skip-web`, `--skip-server`. Biến môi trường đổi mặc 
 (token `write:packages`), `az login` (lưu ở `~/.azure`), `wrangler login` hoặc `CLOUDFLARE_API_TOKEN`.
 Bí mật không bao giờ nằm trong script hay tham số dòng lệnh.
 
+## Thống kê sử dụng
+
+Máy chủ ghi bảng `usage_daily` (ngày giờ Việt Nam · mã người dùng · tính năng · số lần), cộng trong bộ
+nhớ rồi đổ xuống mỗi phút. Xem số liệu: `deploy/stats.sh` (số người dùng ngày/7 ngày/30 ngày, người mới,
+theo ngày, theo tính năng, tỉ lệ quay lại sau 7 ngày); xuất CSV: `deploy/stats.sh csv > usage.csv`.
+Lệnh lấy địa chỉ từ `STATS_DATABASE_URL` hoặc `NEON_TECH_URL` trong `.env`, chỉ đọc. Tính năng:
+`mo_app` (mọi yêu cầu đã đăng nhập, dùng để đếm người), `doc_trang`, `soan_trang`, `bang_du_lieu`,
+`tim_kiem`, `copilot`, `viet_ai`, `binh_luan`, `chia_se`, `mau`, `nhap_xuat`, `tep_dinh_kem`.
+
 ## AI bằng tài khoản đã đăng nhập trên máy (không cần API key)
 
 Khi máy chủ chạy trên máy đã cài và đăng nhập Claude Code, Codex hoặc Gemini CLI (tự cài, chạy cục

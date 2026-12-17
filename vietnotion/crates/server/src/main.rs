@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use vietnotion_server::{app, collab, AppState};
+use vietnotion_server::{app, collab, usage, AppState};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -9,7 +9,9 @@ async fn main() -> anyhow::Result<()> {
     let state = AppState::from_env();
     if let Ok(pool) = state.pool_for_workers() {
         // Tiến trình nền gửi thông báo trong hộp thư đi.
-        collab::spawn_worker(pool, Duration::from_secs(1));
+        collab::spawn_worker(pool.clone(), Duration::from_secs(1));
+        // Đổ số đếm thống kê sử dụng xuống cơ sở dữ liệu theo lô.
+        usage::spawn_flusher(state.usage(), pool, usage::FLUSH_EVERY);
     }
     let router = app(state);
 
