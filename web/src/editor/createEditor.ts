@@ -1,5 +1,6 @@
 import { vi } from "@blocknote/core/locales";
 
+import { RemoteCursors } from "../collab/cursors";
 import { isComposing, VietnameseIme } from "./ime";
 import { looksLikeMarkdown, splitMathFences } from "./markdown";
 import { schema, type VietNotionEditor, type VietNotionPartialBlock } from "./schema";
@@ -71,7 +72,7 @@ export function editorOptions(setup: EditorSetup = {}) {
     // thoại; nhãn danh sách lệnh thì `slashCommands.tsx` tự liệt kê.
     dictionary: vi,
     // Lá chắn bộ gõ tiếng Việt — ràng buộc xuyên suốt của dự án. Xem `ime.ts`.
-    extensions: [VietnameseIme],
+    extensions: [VietnameseIme, RemoteCursors],
     initialContent: setup.initialContent ?? [{ type: "paragraph" as const }],
     uploadFile: setup.upload,
     pasteHandler: ({

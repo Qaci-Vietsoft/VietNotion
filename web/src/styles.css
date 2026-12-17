@@ -4855,3 +4855,66 @@ body {
   --border-radius-lg: var(--vn-radius, 12px);
   --font-family: inherit;
 }
+
+/*
+ * Con trỏ người khác (sửa chung thời gian thực, T08).
+ *
+ * MỘT chỗ duy nhất quyết định hình dạng con trỏ, nhãn tên và màu — T09 chốt giao diện thì chỉ cần
+ * sửa khối này. Phương án mặc định, chờ T09 duyệt: con trỏ dọc mảnh, nhãn tên nhỏ bo góc cùng màu,
+ * màu cố định theo mã người dùng (`id % 8`, xem `collab/cursors.ts`). Chữ trên nhãn trắng, mọi màu
+ * đều đạt tương phản 4,5:1 trên nền nhãn.
+ */
+:root {
+  --vn-cursor-1: #be123c;
+  --vn-cursor-2: #0e7490;
+  --vn-cursor-3: #6d28d9;
+  --vn-cursor-4: #b45309;
+  --vn-cursor-5: #15803d;
+  --vn-cursor-6: #be185d;
+  --vn-cursor-7: #1d4ed8;
+  --vn-cursor-8: #c2410c;
+  --vn-cursor-label-fg: #ffffff;
+  --vn-cursor-width: 2px;
+}
+
+.vn-remote-cursor,
+.vn-remote-selection {
+  --vn-rc: var(--vn-cursor-1);
+}
+.vn-remote-cursor[data-slot="2"], .vn-remote-selection[data-slot="2"] { --vn-rc: var(--vn-cursor-2); }
+.vn-remote-cursor[data-slot="3"], .vn-remote-selection[data-slot="3"] { --vn-rc: var(--vn-cursor-3); }
+.vn-remote-cursor[data-slot="4"], .vn-remote-selection[data-slot="4"] { --vn-rc: var(--vn-cursor-4); }
+.vn-remote-cursor[data-slot="5"], .vn-remote-selection[data-slot="5"] { --vn-rc: var(--vn-cursor-5); }
+.vn-remote-cursor[data-slot="6"], .vn-remote-selection[data-slot="6"] { --vn-rc: var(--vn-cursor-6); }
+.vn-remote-cursor[data-slot="7"], .vn-remote-selection[data-slot="7"] { --vn-rc: var(--vn-cursor-7); }
+.vn-remote-cursor[data-slot="8"], .vn-remote-selection[data-slot="8"] { --vn-rc: var(--vn-cursor-8); }
+
+.vn-remote-cursor {
+  position: relative;
+  display: inline;
+  margin: 0 -1px;
+  border-left: var(--vn-cursor-width) solid var(--vn-rc);
+  pointer-events: none;
+  user-select: none;
+}
+.vn-remote-label {
+  position: absolute;
+  bottom: 100%;
+  left: calc(-1 * var(--vn-cursor-width));
+  padding: 0 5px;
+  border-radius: 4px 4px 4px 0;
+  background: var(--vn-rc);
+  color: var(--vn-cursor-label-fg);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+}
+.vn-remote-selection {
+  background: color-mix(in srgb, var(--vn-rc) 22%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vn-remote-cursor { transition: opacity 0.15s; }
+}
