@@ -77,6 +77,10 @@ where
     result.unwrap();
 }
 
+/// Chốt chặn cho mọi lần chờ sự kiện. Chờ xong ngay khi sự kiện tới; con số này chỉ quyết
+/// định sau bao lâu thì coi là hỏng, nên đặt rộng để máy CI chậm không làm bài kiểm đỏ oan.
+pub const WAIT_LIMIT: Duration = Duration::from_secs(20);
+
 /// Người dùng số 1: chủ trang.
 pub const OWNER: usize = 1;
 /// Người dùng số 2: có quyền sửa.
@@ -402,6 +406,49 @@ impl Client {
             }
         }
         panic!("không nhận được thông điệp {kind}");
+    }
+
+    /// Chờ tới khi nhận được một thông điệp thỏa `matches`, rồi trả về nó.
+    ///
+    /// Đây là chờ theo sự kiện: trả về ngay khi thông điệp tới. `WAIT_LIMIT` chỉ là chốt
+    /// chặn để bài kiểm hỏng thì báo lỗi thay vì treo, không phải thời gian "đủ để máy chủ kịp".
+    pub async fn wait_message(&mut self, what: &str, matches: impl Fn(&Value) -> bool) -> Value {
+        let deadline = tokio::time::Instant::now() + WAIT_LIMIT;
+        while tokio::time::Instant::now() < deadline && !self.closed {
+            if let Some(message) = self.recv().await {
+                if matches(&message) {
+                    return message;
+                }
+            }
+        }
+        panic!(
+            "không nhận được: {what} (nội dung hiện có: {:?})",
+            self.content()
+        );
+    }
+
+    /// Chờ tới khi điều kiện trên máy khách đúng (kiểm ngay trước, rồi sau mỗi thông điệp tới).
+    pub async fn wait_until(&mut self, what: &str, done: impl Fn(&Client) -> bool) {
+        let deadline = tokio::time::Instant::now() + WAIT_LIMIT;
+        while !done(self) {
+            if tokio::time::Instant::now() >= deadline || self.closed {
+                panic!(
+                    "không đạt được: {what} (nội dung hiện có: {:?})",
+                    self.content()
+                );
+            }
+            self.recv().await;
+        }
+    }
+
+    /// Chờ tới khi nội dung chứa đủ các đoạn chữ cho trước.
+    pub async fn wait_content_has(&mut self, parts: &[&str]) {
+        let what = format!("nội dung chứa {parts:?}");
+        self.wait_until(&what, |client| {
+            let content = client.content();
+            parts.iter().all(|part| content.contains(part))
+        })
+        .await;
     }
 
     pub async fn close(mut self) {
