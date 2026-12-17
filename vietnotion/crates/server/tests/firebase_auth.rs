@@ -9,7 +9,7 @@ use jsonwebtoken::{encode, Algorithm, DecodingKey, EncodingKey, Header};
 use rsa::{
     pkcs1::{EncodeRsaPrivateKey, EncodeRsaPublicKey},
     pkcs8::LineEnding,
-    RsaPrivateKey,
+    PrivateKey,
 };
 use serde_json::{json, Value};
 use vietnotion_server::{
@@ -41,7 +41,7 @@ struct Signer {
 }
 
 fn new_signer() -> Signer {
-    let private = RsaPrivateKey::new(&mut rand::thread_rng(), 2048).unwrap();
+    let private = PrivateKey::new(&mut getrandom::SysRng, 2048).unwrap();
     let private_pem = private.to_pkcs1_pem(LineEnding::LF).unwrap();
     let public_pem = private
         .to_public_key()
