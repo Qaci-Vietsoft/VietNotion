@@ -52,7 +52,8 @@ export interface CanvasStudioProps {
   /** Bản đồ `fileId → /api/attachments/<id>` của các ảnh đã tải lên. */
   files: FileMap;
   /** Tải một ảnh lên kho tệp của trang, trả tham chiếu. */
-  upload: (file: File) => Promise<string>;
+  /** Tải ảnh lên kho tệp của trang. Không có (viết thử khi chưa đăng nhập) thì tắt công cụ chèn ảnh. */
+  upload?: (file: File) => Promise<string>;
   /** Gọi (đã gom) mỗi khi nội dung đổi: phần tử còn sống, bản xem trước SVG (hoặc rỗng) và bản đồ ảnh. */
   onSave: (elements: Element[], preview: string, files: FileMap) => void;
   onClose: () => void;
@@ -218,12 +219,12 @@ export default function CanvasStudio({ initial, editable, caption, files, upload
           theme={effective}
           renderTopRightUI={() => null}
           validateEmbeddable={() => false}
-          UIOptions={{ tools: { image: true }, canvasActions: { loadScene: false, saveToActiveFile: false, toggleTheme: false } }}
+          UIOptions={{ tools: { image: Boolean(upload) }, canvasActions: { loadScene: false, saveToActiveFile: false, toggleTheme: false } }}
           onChange={(elements, appState, binary) => {
             const live = (elements as unknown as Element[]).filter((e) => !e.isDeleted);
             latest.current = live;
             // Ảnh mới chèn: tải lên kho tệp của trang, chỉ lưu tham chiếu.
-            if (editable) {
+            if (editable && upload) {
               for (const id of imageIds(live)) {
                 const file = (binary as Record<string, { dataURL: string; mimeType: string }>)[id];
                 if (!file || refs.current[id] || pending.current.has(id)) continue;
