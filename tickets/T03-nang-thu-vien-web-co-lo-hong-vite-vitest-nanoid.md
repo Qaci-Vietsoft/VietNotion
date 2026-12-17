@@ -2,10 +2,10 @@
 
 - **Phase**: 1
 - **Ai làm**: Agent
-- **Trạng thái**: Chưa làm
+- **Trạng thái**: Xong
 - **Ước lượng**: 0,5 ngày
 - **Phụ thuộc**: không
-- **Người nhận / PR**: (điền khi bắt đầu)
+- **Người nhận / PR**: Agent T03 / PR `ticket/t03-web-deps` (xem PR trên GitHub)
 
 ## Mục tiêu
 
@@ -13,9 +13,9 @@ Cùng lần quét: `vite` 6.0.11/5.4.21, `vitest` 2.1.8 + `tinypool`, `nanoid` 3
 
 ## Xong khi
 
-- [ ] `npm audit` không còn mức high trở lên, hoặc ghi rõ cái còn lại vì sao
-- [ ] `tsc --noEmit`, `vitest run`, `npm run build` sạch
-- [ ] Mở app thử: soạn thảo, bảng vẽ, sơ đồ Mermaid vẫn chạy
+- [x] `npm audit` không còn mức high trở lên, hoặc ghi rõ cái còn lại vì sao — `npm audit`: 0 lỗ hổng (từ 22)
+- [x] `tsc --noEmit`, `vitest run`, `npm run build` sạch — tsc sạch, 246/246 test qua, build thành công
+- [x] Mở app thử: soạn thảo, bảng vẽ, sơ đồ Mermaid vẫn chạy — soạn thảo gõ/lưu được, Mermaid dựng SVG khi gõ và sau khi tải lại, bảng vẽ nạp và công cụ phản hồi (chưa vẽ được hình bằng tay trên trình duyệt tự động)
 
 ## Tệp liên quan
 
