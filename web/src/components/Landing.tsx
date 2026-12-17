@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { NetworkBackground } from "./NetworkBackground";
 import { SignIn } from "./SignIn";
 
 /**
@@ -332,6 +333,7 @@ export function Landing() {
 
   return (
     <div className="vn-landing" ref={root} data-paused={paused || undefined}>
+      <NetworkBackground paused={paused} />
       <header className="vn-landing-nav">
         <div className="vn-landing-nav-inner">
           <a className="vn-landing-logo" href="#/">
