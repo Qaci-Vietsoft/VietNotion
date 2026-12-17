@@ -19,15 +19,32 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="VietNotion" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <style>
+      /* Màn chờ khi tải lần đầu (trước khi CSS của ứng dụng kịp nạp). */
+      body { margin: 0; }
+      .vn-splash { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 14px; margin: 0;
+        font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; background: #f5f5f7; color: #1d1d1f; }
+      .vn-splash h1 { margin: 0; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; }
+      .vn-splash-logo { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 14px;
+        background: #4338ca; color: #fff; font-size: 1.6rem; font-weight: 800; animation: vn-splash-pulse 1.4s ease-in-out infinite; }
+      .vn-splash-noscript { max-width: 32rem; margin: 0 auto; padding: 0 16px 32px; text-align: center;
+        font-family: system-ui, sans-serif; color: #6e6e73; }
+      @keyframes vn-splash-pulse { 50% { transform: scale(0.92); opacity: 0.75; } }
+      @media (prefers-reduced-motion: reduce) { .vn-splash-logo { animation: none; } }
+      @media (prefers-color-scheme: dark) { .vn-splash { background: #1c1c1e; color: #f5f5f7; } }
+    </style>
   </head>
   <body>
     <div id="root">
-      <!-- Trạng thái trước khi React gắn vào: người dùng không bật JavaScript, trình đọc
-           màn hình và bộ kiểm a11y tĩnh đều thấy được tiêu đề thay vì một trang rỗng. -->
-      <main>
+      <!-- Màn chờ trước khi React gắn vào: chỉ logo, không chữ kỹ thuật. Trình đọc màn hình vẫn
+           thấy tiêu đề; lời nhắc bật JavaScript chỉ hiện khi JavaScript thật sự tắt. -->
+      <main class="vn-splash" aria-busy="true">
+        <span class="vn-splash-logo" aria-hidden="true">V</span>
         <h1>VietNotion</h1>
-        <p>Đang tải ứng dụng. Nếu mãi không xong, hãy bật JavaScript rồi tải lại trang.</p>
       </main>
+      <noscript>
+        <p class="vn-splash-noscript">VietNotion cần JavaScript để chạy. Hãy bật JavaScript trong trình duyệt rồi tải lại trang.</p>
+      </noscript>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
