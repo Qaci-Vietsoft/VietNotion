@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, storedToken, storeToken, type AppNotification, type Invitation, type PageNode, type PendingApproval, type Workspace } from "./api";
 import { ChatPanel } from "./components/ChatPanel";
 import { linkedPage } from "./links";
-import { nextTheme, setTheme, THEME_LABEL, useTheme } from "./theme";
+import { ThemeButton } from "./components/ThemeButton";
+import { importGuestNote, loadGuestNote } from "./guestNote";
 import { Home, homePages } from "./components/Home";
 import { AuditPanel } from "./components/AuditPanel";
 import { BackupPanel } from "./components/BackupPanel";
@@ -20,7 +21,7 @@ import { firebaseSignOut } from "./firebase";
 import { forgetAll } from "./offline";
 import { startBackgroundSync } from "./offlineSync";
 import { loadDiagramSettings } from "./editor/diagramRuntime";
-import { Archive, Bell, House, Icon, LayoutTemplate, Menu, MonitorSmartphone, Moon, PenLine, Plug, ScrollText, Sparkles, Stamp, Sun, Users, Zap } from "./components/icons";
+import { Archive, Bell, House, Icon, LayoutTemplate, Menu, PenLine, Plug, ScrollText, Sparkles, Stamp, Users, Zap } from "./components/icons";
 
 /**
  * Vỏ ứng dụng: đăng nhập, chọn không gian làm việc, cây trang, trình soạn thảo và tìm kiếm.
@@ -256,6 +257,33 @@ export function App() {
     loadInvitations();
   }, [token, loadWorkspaces, loadInvitations]);
 
+  // Ghi chú viết thử trước khi đăng nhập (màn "Viết thử ngay"): đăng nhập xong — tài khoản mới hay cũ —
+  // chuyển nó thành một trang riêng tư rồi mở ra. Lỗi thì ghi chú vẫn nằm trong tab để thử lại.
+  const [guestMove, setGuestMove] = useState<"idle" | "moving" | "failed">("idle");
+  /** Tải lại cây trang (gán sau khi `reload` được khai báo bên dưới). */
+  const reloadTree = useRef<() => Promise<void>>(async () => {});
+  const moveGuestNote = useCallback(() => {
+    if (workspaces === null || loadGuestNote() === null) return;
+    setGuestMove("moving");
+    importGuestNote(api, workspaces, workspace)
+      .then((result) => {
+        setGuestMove("idle");
+        if (!result) return;
+        void loadWorkspaces(result.workspace.id).then(() => {
+          // Vẫn không gian cũ thì cây trang không tự tải lại: tải lại để trang mới hiện ở thanh bên.
+          void reloadTree.current();
+          setSelected(result.page.id);
+          setNotice(`Đã lưu ghi chú nháp “${result.page.title}” vào tài khoản (trang riêng tư của bạn).`);
+        });
+      })
+      .catch(() => setGuestMove("failed"));
+  }, [workspaces, workspace, loadWorkspaces]);
+  useEffect(() => {
+    if (token && workspaces !== null && guestMove === "idle" && loadGuestNote() !== null) moveGuestNote();
+    // Chỉ chạy khi vừa đăng nhập / vừa tải xong danh sách không gian.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, workspaces]);
+
   /** Vừa chấp nhận lời mời: chuyển sang không gian đó, mở luôn trang được chia sẻ nếu có. */
   const joined = useCallback(
     (target: number, page: number | null, message: string) => {
@@ -295,6 +323,7 @@ export function App() {
       setError(reason instanceof Error ? reason.message : "Không đọc được cây trang");
     }
   }, [workspace]);
+  reloadTree.current = reload;
 
   // Tên hiển thị ở chân thanh bên: máy chủ chỉ trả id của phiên, tên lấy từ danh sách thành viên.
   useEffect(() => {
@@ -360,6 +389,14 @@ export function App() {
   }
 
   if (!token) return <SignedOut onSignedIn={setToken} />;
+
+  if (workspaces !== null && workspaces.length === 0 && (guestMove === "moving" || (guestMove === "idle" && loadGuestNote() !== null))) {
+    return (
+      <main className="vn-signin">
+        <p role="status">Đang lưu ghi chú nháp vào tài khoản…</p>
+      </main>
+    );
+  }
 
   if (workspaces !== null && workspaces.length === 0) {
     return (
@@ -675,6 +712,19 @@ export function App() {
           </p>
         ) : null}
         <InvitationsBanner invitations={invitations} onChanged={loadInvitations} onAccepted={joined} />
+        {guestMove === "moving" ? (
+          <p className="vn-banner vn-notice" role="status">
+            <span>Đang lưu ghi chú nháp vào tài khoản…</span>
+          </p>
+        ) : null}
+        {guestMove === "failed" ? (
+          <p className="vn-banner vn-error-bar" role="alert">
+            <span>Chưa lưu được ghi chú nháp vào tài khoản. Ghi chú vẫn còn trong tab này, đừng đóng tab.</span>
+            <button type="button" onClick={moveGuestNote}>
+              Thử lại
+            </button>
+          </p>
+        ) : null}
         {notice ? (
           <p className="vn-banner vn-notice" role="status">
             <span>{notice}</span>
@@ -766,20 +816,3 @@ export function App() {
   );
 }
 
-/** Nút Giao diện ở chân thanh bên: bấm để đổi Sáng → Tối → Theo máy. */
-function ThemeButton() {
-  const { choice } = useTheme();
-  const next = nextTheme(choice);
-  const glyph = choice === "light" ? Sun : choice === "dark" ? Moon : MonitorSmartphone;
-  return (
-    <button
-      type="button"
-      className="vn-icon-button vn-theme-button"
-      aria-label={`Giao diện: ${THEME_LABEL[choice]}. Bấm để chuyển sang ${THEME_LABEL[next]}`}
-      title={`Giao diện: ${THEME_LABEL[choice]}`}
-      onClick={() => setTheme(next)}
-    >
-      <Icon as={glyph} />
-    </button>
-  );
-}

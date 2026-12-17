@@ -22,8 +22,11 @@ export function EditorSurface({
   editable = true,
   mentions,
   onOpenPage,
+  commands,
 }: {
   editor: VietNotionEditor;
+  /** Danh sách lệnh gạch chéo thay cho danh sách đầy đủ (viết thử khi chưa đăng nhập dùng bản rút gọn). */
+  commands?: (editor: VietNotionEditor) => SlashCommand[];
   className?: string;
   /** Nguồn gợi ý khi gõ `@` (nhắc tên, liên kết trang). Không có thì `@` là chữ thường. */
   mentions?: MentionSource;
@@ -64,7 +67,7 @@ export function EditorSurface({
     >
       <SuggestionMenuController<(query: string) => Promise<SlashCommand[]>>
         triggerCharacter="/"
-        getItems={async (query) => filterCommands(query, slashCommands(editor))}
+        getItems={async (query) => filterCommands(query, (commands ?? slashCommands)(editor))}
         suggestionMenuComponent={SlashMenu}
       />
       {mentions ? (

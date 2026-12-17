@@ -80,7 +80,8 @@ export const CanvasBlock = createReactBlockSpec(
                 caption={caption}
                 onCaption={(next) => editor.updateBlock(block, { props: { caption: next } })}
                 files={parseFiles(block.props.files)}
-                upload={(file) => editor.uploadFile!(file) as Promise<string>}
+                // Không có kho tệp (viết thử khi chưa đăng nhập) thì bảng vẽ không cho chèn ảnh.
+                upload={editor.uploadFile ? (file) => editor.uploadFile!(file) as Promise<string> : undefined}
                 onSave={(elements, nextPreview, nextFiles) =>
                   editor.updateBlock(block, { props: { scene: JSON.stringify(elements), preview: nextPreview, files: JSON.stringify(nextFiles) } })
                 }

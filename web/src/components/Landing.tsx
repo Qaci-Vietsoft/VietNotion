@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
+import { loadGuestNote } from "../guestNote";
+import { GuestNote } from "./GuestNote";
 import { NetworkBackground } from "./NetworkBackground";
 import { SignIn } from "./SignIn";
 
@@ -8,11 +10,12 @@ import { SignIn } from "./SignIn";
  *
  * Chọn theo địa chỉ: `#/dang-nhap` và `#/dang-ky` là trang đăng nhập / đăng ký. Một liên kết tới trang
  * (`#/p/<id>`) cũng mở thẳng trang đăng nhập và **giữ nguyên địa chỉ**, để đăng nhập xong ứng dụng mở
- * đúng trang đó. Mọi địa chỉ khác là trang giới thiệu.
+ * đúng trang đó. `#/viet-thu` là màn viết thử không cần tài khoản. Mọi địa chỉ khác là trang giới thiệu.
  */
-type Screen = "home" | "signin" | "signup";
+type Screen = "home" | "signin" | "signup" | "guest";
 
 function screenOf(hash: string): Screen {
+  if (hash.startsWith("#/viet-thu")) return "guest";
   if (hash.startsWith("#/dang-ky")) return "signup";
   if (hash.startsWith("#/dang-nhap") || hash.startsWith("#/p/")) return "signin";
   return "home";
@@ -33,6 +36,7 @@ export function SignedOut({ onSignedIn }: { onSignedIn: (token: string) => void 
   }, []);
 
   if (screen === "home") return <Landing />;
+  if (screen === "guest") return <GuestNote />;
   return (
     <SignIn
       signup={screen === "signup"}
@@ -314,11 +318,13 @@ function FeatureBand({ band, index, paused }: { band: Band; index: number; pause
   );
 }
 
+/** Nút chính mở màn viết thử, không cần tài khoản; đang có ghi chú nháp trong tab thì mời viết tiếp. */
 function Cta({ className = "" }: { className?: string }) {
+  const draft = loadGuestNote() !== null;
   return (
     <div className={`vn-landing-cta ${className}`}>
-      <a className="vn-btn vn-btn-primary" href="#/dang-ky">
-        Dùng miễn phí
+      <a className="vn-btn vn-btn-primary" href="#/viet-thu">
+        {draft ? "Tiếp tục ghi chú nháp" : "Viết thử ngay"}
       </a>
       <a className="vn-btn vn-btn-outline" href="#/dang-nhap">
         Đăng nhập
@@ -363,7 +369,7 @@ export function Landing() {
               của bạn, có dẫn nguồn.
             </p>
             <Cta />
-            <p className="vn-hero-note">Miễn phí trong giai đoạn thử nghiệm.</p>
+            <p className="vn-hero-note">Viết thử không cần tài khoản · Miễn phí trong giai đoạn thử nghiệm.</p>
           </div>
           <div className="vn-hero-visual" aria-hidden="true">
             <div className="vn-laptop">
@@ -422,7 +428,7 @@ export function Landing() {
         <section className="vn-final vn-reveal">
           <h2>Bắt đầu cùng đội của bạn.</h2>
           <Cta className="is-center" />
-          <p className="vn-hero-note">Miễn phí trong giai đoạn thử nghiệm.</p>
+          <p className="vn-hero-note">Viết thử không cần tài khoản · Miễn phí trong giai đoạn thử nghiệm.</p>
         </section>
       </main>
 
