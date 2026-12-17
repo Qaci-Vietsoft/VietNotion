@@ -273,6 +273,30 @@ export function slashCommands(editor: VietNotionEditor): SlashCommand[] {
  * danh sách phẳng theo điểm (đầu mục nhóm không còn nghĩa khi thứ tự đã đổi). Không lệnh nào
  * khớp thì trả mảng rỗng — danh sách tự đóng.
  */
+/** Lệnh cần máy chủ: viết thử khi chưa đăng nhập không dùng được. */
+const NEEDS_ACCOUNT = new Set(["image", "diagram-plantuml"]);
+
+/**
+ * Lệnh gạch chéo cho màn viết thử khi chưa đăng nhập: bỏ các lệnh cần máy chủ (ảnh vào kho tệp,
+ * PlantUML dựng ở máy chủ), thay bằng một mục "cần đăng nhập" để người dùng biết tính năng có, chỉ
+ * cần đăng nhập. Bấm mục đó thì gọi `onLocked`.
+ */
+export function guestSlashCommands(editor: VietNotionEditor, onLocked: (feature: string) => void): SlashCommand[] {
+  return [
+    ...slashCommands(editor).filter((command) => !NEEDS_ACCOUNT.has(command.id)),
+    {
+      id: "image-locked",
+      title: "Hình ảnh",
+      subtext: "Cần đăng nhập để chèn ảnh",
+      en: ["image", "picture", "photo", "img", "upload image"],
+      aliases: ["hinh anh", "anh", "hinh", "tai anh"],
+      group: "Chèn",
+      icon: icon("🔒"),
+      onItemClick: () => onLocked("Chèn ảnh"),
+    },
+  ];
+}
+
 export function filterCommands(query: string, commands: SlashCommand[]): SlashCommand[] {
   const needle = foldForMatch(query);
   if (needle === "") return commands;
