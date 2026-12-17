@@ -2,10 +2,10 @@
 
 - **Phase**: 1
 - **Ai làm**: Agent
-- **Trạng thái**: Xong (chờ duyệt PR)
+- **Trạng thái**: Xong (bản 1.4)
 - **Ước lượng**: 1–1,5 ngày
 - **Phụ thuộc**: không
-- **Người nhận / PR**: Agent (worktree t05-person-column) / PR: nhánh `ticket/t05-person-column`
+- **Người nhận / PR**: agent, PR #23 (đã merge)
 
 ## Mục tiêu
 

@@ -2,10 +2,10 @@
 
 - **Phase**: 1
 - **Ai làm**: Agent
-- **Trạng thái**: Xong
+- **Trạng thái**: Xong (bản 1.4)
 - **Ước lượng**: 0,5 ngày
 - **Phụ thuộc**: không
-- **Người nhận / PR**: Agent T03 / PR `ticket/t03-web-deps` (xem PR trên GitHub)
+- **Người nhận / PR**: agent; sửa xung đột katex với T04 ở bản 1.4, PR #22 (đã merge)
 
 ## Mục tiêu
 
