@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 
 import { App } from "./App";
-import { applyTheme, storedTheme } from "./theme";
+import { applyAccent, applyTheme, storedAccent, storedTheme } from "./theme";
 // Dáng vẻ sẵn có của BlockNote phải vào trước `styles.css`, để phần tùy biến của VietNotion
 // (bảng màu, hai kiểu khối riêng, danh sách lệnh) đè lên được.
 import "@blocknote/mantine/style.css";
@@ -16,6 +16,7 @@ import "./styles.css";
 
 // Đặt giao diện sáng/tối trước khi vẽ lần đầu, để không nháy màu.
 applyTheme(storedTheme());
+applyAccent(storedAccent());
 
 const container = document.getElementById("root");
 if (!container) throw new Error("Thiếu phần tử #root");
