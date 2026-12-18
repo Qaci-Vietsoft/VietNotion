@@ -167,10 +167,10 @@ const BANDS: Band[] = [
     id: "hoi-dap",
     tone: "dark",
     eyebrow: "Hỏi VietNotion",
-    title: "Hỏi tài liệu của công ty, nhận câu trả lời có dẫn nguồn.",
+    title: "Hỏi chính ghi chú của bạn, nhận câu trả lời có dẫn nguồn.",
     body: "Mỗi câu trả lời kèm số [1], [2] dẫn về đúng trang đã đọc; không tìm thấy thì nói là không tìm thấy. Ngay trong trang, AI giúp viết tiếp, tóm tắt và dịch.",
     chips: ["Có dẫn nguồn", "Che CCCD, SĐT trước khi gửi AI", "Viết · Tóm tắt · Dịch"],
-    image: { src: "/landing/ai.jpg", alt: "Hỏi VietNotion trả lời câu hỏi về nhân viên mới, có dẫn nguồn" },
+    image: { src: "/landing/ai.jpg", alt: "Hỏi VietNotion trả lời câu hỏi từ một trang tài liệu, có dẫn nguồn" },
     demo: "chat",
   },
   {
@@ -206,7 +206,7 @@ const BANDS: Band[] = [
     tone: "dark",
     eyebrow: "Mẫu & nhập dữ liệu",
     title: "45 mẫu tiếng Việt, mang dữ liệu cũ sang dễ dàng.",
-    body: "Biên bản họp, kế hoạch tuần, onboarding… chia theo 9 nhóm. Nhập từ Notion, Word, Markdown hay CSV; xuất ra Markdown, HTML, PDF hoặc cả không gian thành tệp ZIP.",
+    body: "Kế hoạch tuần, theo dõi thói quen, biên bản họp… chia theo 9 nhóm. Nhập từ Notion, Word, Markdown hay CSV; xuất ra Markdown, HTML, PDF hoặc cả không gian thành tệp ZIP.",
     chips: ["Notion", "Word", "Markdown · CSV"],
     image: { src: "/landing/templates.jpg", alt: "Thư viện mẫu tiếng Việt" },
   },
@@ -363,10 +363,10 @@ export function Landing() {
         <section className="vn-hero">
           <div className="vn-hero-copy">
             <p className="vn-hero-brand">VietNotion</p>
-            <h1>Sổ tay chung của cả công ty</h1>
+            <h1>Sổ tay cho bạn và cả nhóm</h1>
             <p className="vn-hero-lead">
-              Tài liệu, quy trình, bảng dữ liệu và bảng vẽ ở cùng một nơi. Hỏi VietNotion trả lời ngay từ chính tài liệu
-              của bạn, có dẫn nguồn.
+              Ghi chú, tài liệu, bảng dữ liệu và bảng vẽ ở cùng một nơi, dùng một mình hay cùng cả nhóm. Hỏi VietNotion
+              trả lời ngay từ chính ghi chú của bạn, có dẫn nguồn.
             </p>
             <Cta />
             <p className="vn-hero-note">Viết thử không cần tài khoản · Miễn phí trong giai đoạn thử nghiệm.</p>
@@ -426,7 +426,7 @@ export function Landing() {
         </section>
 
         <section className="vn-final vn-reveal">
-          <h2>Bắt đầu cùng đội của bạn.</h2>
+          <h2>Bắt đầu ghi chú ngay hôm nay.</h2>
           <Cta className="is-center" />
           <p className="vn-hero-note">Viết thử không cần tài khoản · Miễn phí trong giai đoạn thử nghiệm.</p>
         </section>
