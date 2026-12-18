@@ -1,0 +1,75 @@
+cau_hoi	trang_dung	loai
+quy trình nghỉ phép	Quy trình nghỉ phép	dung-tu
+quy trinh nghi phep	Quy trình nghỉ phép	khong-dau
+nghỉ ốm đột xuất thì phải làm gì	Quy trình nghỉ phép	cau-hoi
+muốn nghỉ mấy hôm thì phải báo trước bao lâu	Quy trình nghỉ phép	dien-dat-khac
+xin cấp laptop mới	Quy trình xin thiết bị	dien-dat-khac
+phieu de nghi thiet bi	Quy trình xin thiết bị	khong-dau
+một năm được nghỉ phép bao nhiêu ngày	Chế độ và phúc lợi	cau-hoi
+bảo hiểm sức khoẻ	Chế độ và phúc lợi	dung-tu
+công ty có hỗ trợ tiền đi học không	Chế độ và phúc lợi	dien-dat-khac
+lương kỹ sư	Thang lương (hạn chế)	dung-tu
+thu nhập của kỹ sư bậc hai khoảng bao nhiêu	Thang lương (hạn chế)	dien-dat-khac
+ngày đầu đi làm cần làm gì	Ngày đầu đi làm | 👋 Onboarding nhân viên mới	cau-hoi
+nhan may va tai khoan	Ngày đầu đi làm | 👋 Onboarding nhân viên mới	khong-dau
+hướng dẫn cho người mới vào công ty	👋 Onboarding nhân viên mới | Ngày đầu đi làm	dien-dat-khac
+sổ tay nhân viên	Sổ tay nhân viên	dung-tu
+tìm kiếm không dấu	Bắt đầu ở đây	dung-tu
+che số căn cước trước khi gửi cho AI	Bắt đầu ở đây	cau-hoi
+bảo mật thông tin cá nhân khi dùng trợ lý ảo	Bắt đầu ở đây	dien-dat-khac
+VietNotion là gì	Bắt đầu ở đây	cau-hoi
+nhập dữ liệu từ Notion	Bắt đầu ở đây	dung-tu
+biên bản họp	📋 Biên bản họp	dung-tu
+bien ban hop	📋 Biên bản họp	khong-dau
+ghi lại cuộc họp đã chốt những gì	📋 Biên bản họp	cau-hoi
+mẫu lên lịch cho từng giờ trong ngày	🗓️ Kế hoạch ngày	dien-dat-khac
+ke hoach tuan	📆 Kế hoạch tuần	khong-dau
+theo dõi thói quen đọc sách tập thể dục	✅ Theo dõi thói quen	dung-tu
+rèn luyện nếp sinh hoạt tốt mỗi ngày	✅ Theo dõi thói quen	dien-dat-khac
+phạm vi và mốc thời gian của dự án	🚀 Kế hoạch dự án	dung-tu
+báo cáo tuần	📊 Báo cáo tuần	dung-tu
+tổng kết việc đã làm xong trong tuần để gửi sếp	📊 Báo cáo tuần	dien-dat-khac
+màu sắc và cỡ chữ dùng chung cho giao diện	🎨 Hệ thống thiết kế	cau-hoi
+design system	🎨 Hệ thống thiết kế	dien-dat-khac
+công cụ figma	🧰 Thư viện tài nguyên UX/UI	dung-tu
+ghi chép môn học	📝 Ghi chép môn học | 📖 Ghi chép Cornell	dung-tu
+phương pháp ghi chép Cornell	📖 Ghi chép Cornell	dung-tu
+chia việc cho các thành viên làm đồ án	🎓 Đồ án nhóm	cau-hoi
+OKR	🎯 Mục tiêu quý (OKR)	dung-tu
+đặt mục tiêu và kết quả then chốt cho quý	🎯 Mục tiêu quý (OKR)	dung-tu
+sop	📑 Quy trình chuẩn (SOP)	khong-dau
+viết hướng dẫn từng bước làm một việc cho chuẩn	📑 Quy trình chuẩn (SOP)	dien-dat-khac
+họp 1-1 với quản lý	🤝 Họp 1-1	dung-tu
+buổi nói chuyện riêng giữa sếp và nhân viên	🤝 Họp 1-1	dien-dat-khac
+RACI ai chịu trách nhiệm	👥 Ma trận RACI	dung-tu
+phân rã công việc	🧱 Cấu trúc phân rã công việc (WBS)	dung-tu
+sprint backlog retro	🏃 Backlog và Sprint	dung-tu
+quan ly rui ro	🧯 Quản lý rủi ro	khong-dau
+đặc tả yêu cầu sản phẩm PRD	📘 Đặc tả sản phẩm (PRD)	dung-tu
+kiến trúc hệ thống và các phương án đã cân nhắc	🏗️ Tài liệu thiết kế kỹ thuật	dung-tu
+hệ thống bị sập thì tìm nguyên nhân gốc thế nào	🐞 Báo cáo sự cố (postmortem)	cau-hoi
+postmortem	🐞 Báo cáo sự cố (postmortem)	dung-tu
+changelog cho phiên bản mới	🚢 Ghi chú phát hành	dien-dat-khac
+ca kiểm thử	🧪 Kế hoạch kiểm thử	dung-tu
+test case	🧪 Kế hoạch kiểm thử	dien-dat-khac
+lên lịch đăng bài Facebook TikTok	📅 Lịch nội dung	dung-tu
+ngân sách cho chiến dịch quảng cáo	📢 Kế hoạch chiến dịch	cau-hoi
+khách hàng tiềm năng	🧲 Theo dõi khách hàng tiềm năng	dung-tu
+theo dõi lead bán hàng	🧲 Theo dõi khách hàng tiềm năng	dien-dat-khac
+mô tả vị trí tuyển dụng	🧑‍💼 Mô tả vị trí tuyển dụng	dung-tu
+chấm điểm ứng viên sau buổi phỏng vấn	📝 Phiếu phỏng vấn	cau-hoi
+lộ trình thăng tiến và kỹ năng cần học thêm	🌱 Kế hoạch phát triển cá nhân	dien-dat-khac
+on thi cuoi ky	🗓️ Kế hoạch ôn thi	khong-dau
+xin học bổng cần chuẩn bị những gì	🏆 Hồ sơ học bổng	cau-hoi
+soạn giáo án	🧑‍🏫 Giáo án một buổi	dung-tu
+theo dõi các công ty đã gửi CV	💼 Theo dõi ứng tuyển việc làm	dien-dat-khac
+quản lý chi tiêu cá nhân hàng tháng	💰 Ngân sách tháng	dien-dat-khac
+quy tac 50/30/20	💰 Ngân sách tháng	khong-dau
+đi du lịch cần chuẩn bị giấy tờ gì	✈️ Lịch trình du lịch	cau-hoi
+danh sách đi chợ	🍲 Thực đơn tuần	dung-tu
+nấu ăn cho cả tuần	🍲 Thực đơn tuần	dien-dat-khac
+sách muốn đọc	📚 Sách đã đọc và muốn đọc	dung-tu
+nhật ký chạy bộ và tập gym	🏃 Nhật ký tập luyện	dien-dat-khac
+hóa đơn thanh toán	🧾 Hoá đơn	dung-tu
+gửi báo giá dịch vụ cho khách	📄 Đề xuất dịch vụ	cau-hoi
+ghi lại số giờ làm cho từng khách	⏱️ Theo dõi giờ làm	cau-hoi
