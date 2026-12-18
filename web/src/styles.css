@@ -635,7 +635,7 @@ textarea {
   color: #fff;
 }
 
-.vn-landing-nav nav { display: flex; align-items: center; gap: clamp(12px, 2.5vw, 28px); font-size: 0.95rem; }
+.vn-landing-nav nav { display: flex; align-items: center; gap: clamp(12px, 2.5vw, 28px); font-size: 0.9rem; }
 .vn-landing-nav nav a:not(.vn-btn):hover { color: var(--vn-primary); }
 
 /* Hero chia đôi. */
@@ -650,16 +650,16 @@ textarea {
 }
 
 .vn-hero-copy { animation: vn-rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.vn-hero-brand { margin: 0 0 10px; color: var(--vn-primary); font-weight: 700; font-size: 1.05rem; }
+.vn-hero-brand { margin: 0 0 10px; color: var(--vn-primary); font-weight: 700; font-size: 0.95rem; }
 
 .vn-hero h1 {
   margin: 0;
-  font-size: clamp(2.3rem, 5vw, 3.9rem);
-  line-height: 1.06;
+  font-size: clamp(2.1rem, 3.6vw, 3.1rem);
+  line-height: 1.1;
   letter-spacing: -0.035em;
 }
 
-.vn-hero-lead { margin: 18px 0 0; max-width: 520px; color: var(--vn-body); font-size: clamp(1rem, 1.5vw, 1.15rem); line-height: 1.55; }
+.vn-hero-lead { margin: 18px 0 0; max-width: 520px; color: var(--vn-body); font-size: clamp(1rem, 1.2vw, 1.0625rem); line-height: 1.6; }
 .vn-landing-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-block-start: 26px; }
 .vn-landing-cta.is-center { justify-content: center; }
 .vn-hero-note { margin: 12px 0 0; color: var(--vn-muted); font-size: 0.85rem; }
@@ -751,24 +751,24 @@ textarea {
 .vn-chip-1 { inset-block-end: 12%; inset-inline-end: -14px; animation-delay: -2s !important; }
 .vn-chip-2 { inset-block-end: -18px; inset-inline-start: 30%; animation-delay: -4s !important; }
 
-.vn-eyebrow { margin: 0 0 12px; color: #a5b4fc; font-weight: 700; font-size: 0.9rem; letter-spacing: 0.02em; }
+.vn-eyebrow { margin: 0 0 12px; color: #a5b4fc; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.02em; }
 .vn-band-light .vn-eyebrow { color: var(--vn-primary); }
 
 .vn-band-copy h2 {
   margin: 0;
-  font-size: clamp(1.7rem, 3.2vw, 2.6rem);
-  line-height: 1.12;
+  font-size: clamp(1.5rem, 2.4vw, 2.1rem);
+  line-height: 1.18;
   letter-spacing: -0.025em;
 }
 
-.vn-band-copy > p:not(.vn-eyebrow) { margin: 18px 0 0; line-height: 1.6; font-size: 1.05rem; opacity: 0.82; }
+.vn-band-copy > p:not(.vn-eyebrow) { margin: 16px 0 0; line-height: 1.6; font-size: 1rem; opacity: 0.82; }
 
 .vn-band-points { display: grid; gap: 10px; margin: 22px 0 0; padding: 0; list-style: none; }
 
 .vn-band-points li { display: flex; align-items: baseline; gap: 10px; font-weight: 600; }
 .vn-band-points li::before { content: "✓"; color: #34d399; font-weight: 700; }
 .vn-band-light .vn-band-points li::before { color: #16a34a; }
-.vn-band-points-lg li { font-size: 1.08rem; font-weight: 500; }
+.vn-band-points-lg li { font-size: 1rem; font-weight: 500; }
 
 /* Khung chat tự gõ (dải Hỏi VietNotion). */
 .vn-landing-chat {
@@ -869,7 +869,7 @@ textarea {
   padding: 0 16px;
   border: 2px solid var(--vn-primary);
   border-radius: 12px;
-  font-size: 1.1rem;
+  font-size: 1rem;
 }
 
 .vn-landing-search-icon { color: var(--vn-muted); font-size: 1.3rem; }
@@ -901,7 +901,7 @@ textarea {
 }
 
 .vn-strengths h2,
-.vn-final h2 { margin: 0 0 32px; font-size: clamp(1.7rem, 3.4vw, 2.6rem); letter-spacing: -0.025em; }
+.vn-final h2 { margin: 0 0 28px; font-size: clamp(1.5rem, 2.4vw, 2.1rem); letter-spacing: -0.025em; }
 
 .vn-strengths-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
 
@@ -912,7 +912,7 @@ textarea {
   background: var(--vn-surface);
 }
 
-.vn-strengths-grid h3 { margin: 0 0 8px; font-size: 1.05rem; }
+.vn-strengths-grid h3 { margin: 0 0 8px; font-size: 1rem; }
 .vn-strengths-grid p { margin: 0; color: var(--vn-muted); line-height: 1.55; }
 
 .vn-final { text-align: center; padding-block-end: clamp(64px, 8vw, 104px); }
