@@ -47,6 +47,56 @@ export const THEME_LABEL: Record<ThemeChoice, string> = {
   system: "Theo máy",
 };
 
+/** Màu nhấn: logo, nút chính, link, mục đang chọn, vòng focus. Lưu riêng từng máy như sáng/tối. */
+export type AccentChoice = "indigo" | "blue" | "teal" | "green" | "orange" | "rose";
+
+const ACCENT_KEY = "vietnotion.accent";
+
+/** Thứ tự hiện trong bảng chọn; `swatch` là màu nút chính ở giao diện sáng. */
+export const ACCENTS: { id: AccentChoice; label: string; swatch: string }[] = [
+  { id: "indigo", label: "Tím", swatch: "#4338ca" },
+  { id: "blue", label: "Xanh dương", swatch: "#1d4ed8" },
+  { id: "teal", label: "Xanh ngọc", swatch: "#0f766e" },
+  { id: "green", label: "Xanh lá", swatch: "#15803d" },
+  { id: "orange", label: "Cam", swatch: "#c2410c" },
+  { id: "rose", label: "Hồng", swatch: "#be123c" },
+];
+
+function isAccent(value: unknown): value is AccentChoice {
+  return ACCENTS.some((accent) => accent.id === value);
+}
+
+export function storedAccent(): AccentChoice {
+  try {
+    const value = window.localStorage.getItem(ACCENT_KEY);
+    return isAccent(value) ? value : "indigo";
+  } catch {
+    return "indigo";
+  }
+}
+
+/** Tím là mặc định nên không đặt thuộc tính; màu khác đặt `data-accent` trên <html>. */
+export function applyAccent(choice: AccentChoice): void {
+  const root = document.documentElement;
+  if (choice === "indigo") root.removeAttribute("data-accent");
+  else root.setAttribute("data-accent", choice);
+  // Thanh trạng thái của trình duyệt và app đã cài cũng đổi theo.
+  const meta = document.querySelector('meta[name="theme-color"]');
+  const swatch = ACCENTS.find((accent) => accent.id === choice)?.swatch;
+  if (meta && swatch) meta.setAttribute("content", swatch);
+}
+
+export function setAccent(choice: AccentChoice): void {
+  try {
+    if (choice === "indigo") window.localStorage.removeItem(ACCENT_KEY);
+    else window.localStorage.setItem(ACCENT_KEY, choice);
+  } catch {
+    // Không lưu được (chế độ riêng tư): vẫn đổi cho phiên này.
+  }
+  applyAccent(choice);
+  window.dispatchEvent(new Event(CHANGE));
+}
+
 function systemDark(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
@@ -64,12 +114,12 @@ function subscribe(notify: () => void): () => void {
 function snapshot(): string {
   const choice = storedTheme();
   const effective = choice === "system" ? (systemDark() ? "dark" : "light") : choice;
-  return `${choice}:${effective}`;
+  return `${choice}:${effective}:${storedAccent()}`;
 }
 
-/** Lựa chọn hiện tại và giao diện thực đang hiện (đã quy "theo máy" về sáng hoặc tối). */
-export function useTheme(): { choice: ThemeChoice; effective: "light" | "dark" } {
-  const value = useSyncExternalStore(subscribe, snapshot, () => "system:light");
-  const [choice, effective] = value.split(":") as [ThemeChoice, "light" | "dark"];
-  return { choice, effective };
+/** Lựa chọn hiện tại, giao diện thực đang hiện (đã quy "theo máy" về sáng hoặc tối) và màu nhấn. */
+export function useTheme(): { choice: ThemeChoice; effective: "light" | "dark"; accent: AccentChoice } {
+  const value = useSyncExternalStore(subscribe, snapshot, () => "system:light:indigo");
+  const [choice, effective, accent] = value.split(":") as [ThemeChoice, "light" | "dark", AccentChoice];
+  return { choice, effective, accent };
 }

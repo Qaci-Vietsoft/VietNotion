@@ -128,7 +128,7 @@ export function GuestNote() {
         </a>
         <span className="vn-guest-badge">Viết thử</span>
         <span className="vn-guest-spacer" />
-        <ThemeButton />
+        <ThemeButton placement="down" />
         <a className="vn-btn vn-btn-primary vn-btn-sm" href="#/dang-nhap" onClick={(event) => (event.preventDefault(), signIn())}>
           Đăng nhập để lưu
         </a>

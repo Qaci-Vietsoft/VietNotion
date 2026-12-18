@@ -458,7 +458,7 @@ textarea {
 .vn-guest-notice {
   margin: 0;
   padding: 8px 20px;
-  background: var(--vn-tint-purple);
+  background: var(--vn-accent-tint);
   font-size: 0.86rem;
   line-height: 1.45;
   text-align: center;
@@ -4686,8 +4686,8 @@ body {
   width: 28px;
   height: 28px;
   border-radius: var(--vn-radius-sm);
-  background: var(--vn-tint-blue);
-  color: var(--vn-info-fg);
+  background: var(--vn-accent-tint);
+  color: var(--vn-accent-fg);
   font-size: 0.8125rem;
 }
 
@@ -4753,8 +4753,8 @@ body {
 }
 
 .vn-avatar {
-  background: var(--vn-tint-blue);
-  color: var(--vn-info-fg);
+  background: var(--vn-accent-tint);
+  color: var(--vn-accent-fg);
   font-weight: 700;
 }
 
@@ -5100,4 +5100,291 @@ body {
 }
 @media (prefers-reduced-motion: no-preference) {
   .vn-remote-cursor { transition: opacity 0.15s; }
+}
+
+
+/* =====================================================================================
+ * Màu nhấn (nút Giao diện → Màu nhấn): `data-accent` trên <html>, không có thì là tím.
+ * Mỗi màu có bộ sáng và tối riêng: nút chính chữ trắng đạt 4,5:1; ở nền tối, link và mục chọn
+ * dùng tông sáng với chữ sẫm, như cách tím mặc định đang làm. `--vn-accent-tint/fg` cho logo và
+ * ô chữ cái người dùng.
+ * ===================================================================================== */
+:root {
+  --vn-accent-tint: #ececfb;
+  --vn-accent-fg: #3730a3;
+}
+
+:root[data-theme="dark"] {
+  --vn-accent-tint: #25244a;
+  --vn-accent-fg: #d6d5fb;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --vn-accent-tint: #25244a;
+    --vn-accent-fg: #d6d5fb;
+  }
+}
+
+:root[data-accent="blue"] {
+  --vn-primary: #1d4ed8;
+  --vn-accent: #1d4ed8;
+  --vn-on-accent: #ffffff;
+  --vn-accent-tint: #e6eefc;
+  --vn-accent-fg: #1e40af;
+}
+
+:root[data-accent="blue"][data-theme="dark"] {
+  --vn-primary: #2563eb;
+  --vn-accent: #93c5fd;
+  --vn-on-accent: #1c1c1e;
+  --vn-accent-tint: #172554;
+  --vn-accent-fg: #bfdbfe;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-accent="blue"]:not([data-theme="light"]) {
+    --vn-primary: #2563eb;
+    --vn-accent: #93c5fd;
+    --vn-on-accent: #1c1c1e;
+    --vn-accent-tint: #172554;
+    --vn-accent-fg: #bfdbfe;
+  }
+}
+
+:root[data-accent="teal"] {
+  --vn-primary: #0f766e;
+  --vn-accent: #0f766e;
+  --vn-on-accent: #ffffff;
+  --vn-accent-tint: #e0f2f1;
+  --vn-accent-fg: #115e59;
+}
+
+:root[data-accent="teal"][data-theme="dark"] {
+  --vn-primary: #0f766e;
+  --vn-accent: #5eead4;
+  --vn-on-accent: #1c1c1e;
+  --vn-accent-tint: #0f2e2c;
+  --vn-accent-fg: #99f6e4;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-accent="teal"]:not([data-theme="light"]) {
+    --vn-primary: #0f766e;
+    --vn-accent: #5eead4;
+    --vn-on-accent: #1c1c1e;
+    --vn-accent-tint: #0f2e2c;
+    --vn-accent-fg: #99f6e4;
+  }
+}
+
+:root[data-accent="green"] {
+  --vn-primary: #15803d;
+  --vn-accent: #15803d;
+  --vn-on-accent: #ffffff;
+  --vn-accent-tint: #e6f4ea;
+  --vn-accent-fg: #166534;
+}
+
+:root[data-accent="green"][data-theme="dark"] {
+  --vn-primary: #15803d;
+  --vn-accent: #86efac;
+  --vn-on-accent: #1c1c1e;
+  --vn-accent-tint: #14301e;
+  --vn-accent-fg: #bbf7d0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-accent="green"]:not([data-theme="light"]) {
+    --vn-primary: #15803d;
+    --vn-accent: #86efac;
+    --vn-on-accent: #1c1c1e;
+    --vn-accent-tint: #14301e;
+    --vn-accent-fg: #bbf7d0;
+  }
+}
+
+:root[data-accent="orange"] {
+  --vn-primary: #c2410c;
+  --vn-accent: #c2410c;
+  --vn-on-accent: #ffffff;
+  --vn-accent-tint: #fdeee4;
+  --vn-accent-fg: #9a3412;
+}
+
+:root[data-accent="orange"][data-theme="dark"] {
+  --vn-primary: #c2410c;
+  --vn-accent: #fdba74;
+  --vn-on-accent: #1c1c1e;
+  --vn-accent-tint: #3a1f10;
+  --vn-accent-fg: #fed7aa;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-accent="orange"]:not([data-theme="light"]) {
+    --vn-primary: #c2410c;
+    --vn-accent: #fdba74;
+    --vn-on-accent: #1c1c1e;
+    --vn-accent-tint: #3a1f10;
+    --vn-accent-fg: #fed7aa;
+  }
+}
+
+:root[data-accent="rose"] {
+  --vn-primary: #be123c;
+  --vn-accent: #be123c;
+  --vn-on-accent: #ffffff;
+  --vn-accent-tint: #fde8ec;
+  --vn-accent-fg: #9f1239;
+}
+
+:root[data-accent="rose"][data-theme="dark"] {
+  --vn-primary: #be123c;
+  --vn-accent: #fda4af;
+  --vn-on-accent: #1c1c1e;
+  --vn-accent-tint: #3b1220;
+  --vn-accent-fg: #fecdd3;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-accent="rose"]:not([data-theme="light"]) {
+    --vn-primary: #be123c;
+    --vn-accent: #fda4af;
+    --vn-on-accent: #1c1c1e;
+    --vn-accent-tint: #3b1220;
+    --vn-accent-fg: #fecdd3;
+  }
+}
+
+/* Bảng chọn giao diện và màu nhấn. */
+.vn-theme {
+  position: relative;
+  display: inline-flex;
+}
+
+.vn-theme-menu {
+  position: absolute;
+  inset-inline-end: 0;
+  z-index: var(--vn-z-drawer);
+  width: 248px;
+  padding: 12px;
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius);
+  background: var(--vn-panel);
+  color: var(--vn-text);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
+}
+
+.vn-theme-menu.is-up { inset-block-end: calc(100% + 8px); }
+.vn-theme-menu.is-down { inset-block-start: calc(100% + 8px); }
+
+.vn-theme-heading {
+  margin: 0 0 8px;
+  color: var(--vn-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.vn-theme-heading + div { margin-block-end: 14px; }
+.vn-theme-accents { margin-block-end: 0 !important; }
+
+.vn-theme-modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--vn-radius-sm);
+  background: var(--vn-hover);
+}
+
+.vn-theme-menu .vn-theme-mode {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 4px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--vn-muted);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.vn-theme-menu .vn-theme-mode[aria-checked="true"] {
+  background: var(--vn-panel);
+  color: var(--vn-text);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+}
+
+.vn-theme-accents {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+
+.vn-theme-menu .vn-theme-swatch {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  width: 100%;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  color: #fff;
+  cursor: pointer;
+}
+
+.vn-theme-menu .vn-theme-swatch[aria-checked="true"] {
+  outline: 2px solid var(--vn-text);
+  outline-offset: 2px;
+}
+
+.vn-theme-mode:focus-visible,
+.vn-theme-swatch:focus-visible {
+  outline: 2px solid var(--vn-focus);
+  outline-offset: 2px;
+}
+
+/* Ở chân thanh bên, nút nằm giữa hàng: bảng chọn canh theo cả chân thanh bên cho khỏi tràn mép. */
+.vn-side-foot {
+  position: relative;
+}
+
+.vn-side-foot .vn-theme {
+  position: static;
+}
+
+.vn-side-foot .vn-theme-menu {
+  inset-inline: 8px;
+  width: auto;
+}
+
+.vn-theme-menu .vn-theme-accents {
+  display: flex;
+  justify-content: space-between;
+}
+
+.vn-theme-menu .vn-theme-swatch {
+  width: 28px;
+  min-width: 0;
+  height: 28px;
+  padding: 0;
+  border: none;
+}
+
+.vn-theme-menu .vn-theme-mode {
+  padding-inline: 2px;
+  white-space: nowrap;
+}
+
+/* Màn viết thử: bảng chọn canh theo mép phải thanh trên, không theo nút (màn hẹp sẽ tràn mép trái). */
+.vn-guest-top .vn-theme {
+  position: static;
+}
+
+.vn-guest-top .vn-theme-menu {
+  inset-inline-end: 12px;
+  max-width: calc(100vw - 24px);
 }
