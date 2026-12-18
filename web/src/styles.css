@@ -1238,10 +1238,23 @@ textarea {
   padding-inline: 48px;
 }
 
-.vn-editor .bn-block-content[data-content-type="codeBlock"] pre {
+/* BlockNote mặc định tô khối mã nền #161616 chữ trắng; ở đây nền theo màu bề mặt nên chữ cũng
+   phải theo màu chữ của giao diện, nếu không giao diện sáng thành chữ trắng trên nền trắng. */
+.vn-editor .bn-block-content[data-content-type="codeBlock"] {
+  color: var(--vn-text);
+  background-color: transparent;
+}
+
+.vn-editor .bn-block-content[data-content-type="codeBlock"] > pre {
+  --bn-suggestion-surface: var(--vn-surface);
   background: var(--vn-surface);
+  color: var(--vn-text);
   border: 1px solid var(--vn-border);
   border-radius: 8px;
+}
+
+.vn-editor .bn-block-content[data-content-type="codeBlock"] > div > select {
+  color: var(--vn-muted);
 }
 
 /* Công thức: văn bản thuần, phông đơn cách, có dấu ƒ ở lề cho dễ nhận. */
