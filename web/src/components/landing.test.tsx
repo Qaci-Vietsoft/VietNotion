@@ -14,7 +14,7 @@ afterEach(() => {
 it("chưa đăng nhập thì mở trang giới thiệu, có nút dùng thử và nút đăng nhập", () => {
   window.location.hash = "";
   render(<SignedOut onSignedIn={() => {}} />);
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sổ tay chung của cả công ty");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sổ tay cho bạn và cả nhóm");
   const tries = screen.getAllByRole("link", { name: "Viết thử ngay" });
   expect(tries.length).toBeGreaterThan(0);
   for (const link of tries) expect(link.getAttribute("href")).toBe("#/viet-thu");
@@ -45,7 +45,7 @@ it("liên kết tới trang khi chưa đăng nhập thì vào thẳng trang đă
     window.location.hash = "#/";
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   });
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sổ tay chung của cả công ty");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sổ tay cho bạn và cả nhóm");
 });
 
 it("viet_thu_mo_man_ghi_chu_khong_can_dang_nhap", () => {
