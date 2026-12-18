@@ -5388,3 +5388,190 @@ body {
   inset-inline-end: 12px;
   max-width: calc(100vw - 24px);
 }
+
+/* =====================================================================================
+ * Trợ lý AI: chọn dịch vụ AI và khoá riêng (theo thiết kế khung Trợ lý AI của VietPDF).
+ * ===================================================================================== */
+.vn-model-badge-button,
+.vn-chat-head .vn-model-badge-button {
+  display: inline-flex;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.vn-model-badge-button .vn-model-badge {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.vn-model-badge-button:hover .vn-model-badge {
+  border-color: var(--vn-accent);
+  color: var(--vn-text);
+}
+
+.vn-model-badge-button:focus-visible {
+  outline: 2px solid var(--vn-focus);
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+
+.vn-ai-settings {
+  display: grid;
+  gap: 16px;
+}
+
+.vn-ai-settings-intro {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.vn-ai-settings-intro p {
+  margin: 0;
+  color: var(--vn-muted);
+  font-size: 0.875rem;
+}
+
+.vn-ai-settings-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--vn-radius-sm);
+  background: var(--vn-accent-tint);
+  color: var(--vn-accent-fg);
+}
+
+.vn-ai-vendors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.vn-ai-vendors legend,
+.vn-ai-field > span:first-child {
+  margin-block-end: 8px;
+  padding: 0;
+  color: var(--vn-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.vn-ai-vendor {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius-sm);
+  background: var(--vn-surface);
+  color: var(--vn-text);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.vn-ai-vendor input {
+  accent-color: var(--vn-primary);
+  margin: 0;
+}
+
+.vn-ai-vendor.is-on {
+  border: 2px solid var(--vn-primary);
+  padding: 9px 13px;
+  background: var(--vn-accent-tint);
+}
+
+.vn-ai-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.vn-ai-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.vn-ai-field small {
+  margin-block-start: 6px;
+  color: var(--vn-muted);
+  font-size: 0.75rem;
+}
+
+.vn-ai-key {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius-sm);
+  background: var(--vn-surface);
+}
+
+.vn-ai-key:focus-within {
+  border-color: var(--vn-accent);
+}
+
+.vn-ai-key input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--vn-text);
+  font: inherit;
+}
+
+.vn-ai-field select,
+.vn-ai-custom-model {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--vn-border);
+  border-radius: var(--vn-radius-sm);
+  background: var(--vn-surface);
+  color: var(--vn-text);
+  font: inherit;
+}
+
+.vn-ai-custom-model {
+  margin-block-start: 6px;
+}
+
+.vn-ai-settings-hint,
+.vn-ai-settings-note {
+  margin: 0;
+  color: var(--vn-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.vn-ai-settings-note {
+  padding-block-start: 12px;
+  border-top: 1px solid var(--vn-border);
+}
+
+/* Dòng nhắc dưới câu trả lời của AI. */
+.vn-ai-note {
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--vn-tint-yellow);
+  color: var(--vn-wait-fg);
+  font-size: 0.75rem;
+}
+
+@media (max-width: 520px) {
+  .vn-ai-vendors,
+  .vn-ai-fields {
+    grid-template-columns: 1fr;
+  }
+}

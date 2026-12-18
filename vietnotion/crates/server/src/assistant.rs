@@ -319,7 +319,8 @@ async fn chat(
     if question.is_empty() || question.chars().count() > 2_000 {
         return Err(ApiError::InvalidInput);
     }
-    let gateway: &Gateway = state.ai.as_deref().ok_or(ApiError::Unavailable)?;
+    let gateway = state.gateway_for(&headers)?;
+    let gateway: &Gateway = &gateway;
     let pool = state.db.as_ref().ok_or(ApiError::Unavailable)?;
 
     let sources = {

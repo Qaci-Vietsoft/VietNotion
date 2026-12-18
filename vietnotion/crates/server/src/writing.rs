@@ -151,7 +151,7 @@ struct SuggestionRequest {
 /// Một yêu cầu đã xác thực, đã mở giao dịch và đã có cửa gọi mô hình.
 struct Request<'a> {
     pool: &'a PgPool,
-    gateway: &'a Gateway,
+    gateway: std::sync::Arc<Gateway>,
     user: i64,
 }
 
@@ -159,7 +159,7 @@ impl<'a> Request<'a> {
     async fn open(state: &'a AppState, headers: &HeaderMap) -> Result<Self, WritingError> {
         let user = state.user(headers).await?;
         let pool = state.db.as_ref().ok_or(ApiError::Unavailable)?;
-        let gateway = state.ai.as_deref().ok_or(ApiError::Unavailable)?;
+        let gateway = state.gateway_for(headers)?;
         Ok(Self {
             pool,
             gateway,

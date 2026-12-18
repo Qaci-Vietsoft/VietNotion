@@ -1,3 +1,4 @@
+import { aiHeaders, needsAiHeaders } from "./aiSettings";
 import { recall, remember, setOffline } from "./offline";
 import type { DraftBlock, ServerBlock } from "./editor/serialize";
 
@@ -60,6 +61,8 @@ async function request<T>(
       headers: {
         ...(body === undefined ? {} : { "content-type": "application/json" }),
         ...(token ? { authorization: `Bearer ${token}` } : {}),
+        // Khoá AI riêng của người dùng (nếu có) chỉ đi kèm hai đường gọi mô hình.
+        ...(needsAiHeaders(method, path) ? aiHeaders() : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -563,6 +566,8 @@ export interface AiStatus {
   signed_in?: boolean | null;
   /** Lệnh đăng nhập để người vận hành chạy trên máy chủ. */
   login?: string;
+  /** Dùng dịch vụ AI bằng khoá riêng của người dùng (chỉ ở trình duyệt, máy chủ không báo). */
+  own?: "anthropic" | "openai" | "gemini";
 }
 
 export const api = {

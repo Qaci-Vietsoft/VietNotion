@@ -141,6 +141,29 @@ impl AppState {
         self.model.as_ref()
     }
 
+    /// Cửa gọi mô hình cho một yêu cầu.
+    ///
+    /// Người dùng tự chọn dịch vụ AI bằng khoá của chính họ (tiêu đề `x-vietnotion-ai-vendor`,
+    /// `-model`, `-key`, khoá chỉ giữ ở trình duyệt): dựng một gateway riêng cho đúng yêu cầu này
+    /// rồi bỏ — văn bản vẫn qua lớp che định danh như mọi đường khác. Khoá không được lưu hay ghi
+    /// nhật ký ở đâu. Không có tiêu đề thì dùng mô hình mặc định của máy chủ.
+    pub(crate) fn gateway_for(&self, headers: &axum::http::HeaderMap) -> Result<Arc<llm_gateway::Gateway>, ApiError> {
+        let header = |name: &str| headers.get(name).and_then(|value| value.to_str().ok()).map(str::trim);
+        let Some(vendor) = header("x-vietnotion-ai-vendor").filter(|value| !value.is_empty()) else {
+            return self.ai.clone().ok_or(ApiError::Unavailable);
+        };
+        let vendor = llm_gateway::HostedVendor::parse(vendor)
+            .ok_or_else(|| ApiError::Rejected("Dịch vụ AI không được hỗ trợ: chọn Claude, OpenAI hoặc Gemini".into()))?;
+        let model = header("x-vietnotion-ai-model").unwrap_or_default();
+        let key = header("x-vietnotion-ai-key").unwrap_or_default();
+        if key.is_empty() {
+            return Err(ApiError::Rejected(format!("Chưa nhập khoá API cho {}", vendor.label())));
+        }
+        let provider = llm_gateway::HostedModelProvider::new(vendor, model, key)
+            .map_err(|error| ApiError::Rejected(format!("{}: {error}", vendor.label())))?;
+        Ok(Arc::new(llm_gateway::Gateway::new(Arc::new(provider), writing::REAL_MODEL_TIMEOUT)))
+    }
+
     pub fn with_model_gateway(mut self, gateway: Arc<llm_gateway::Gateway>) -> Self {
         self.ai = Some(gateway);
         self
