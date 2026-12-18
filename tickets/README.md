@@ -37,7 +37,7 @@ Lập ngày 17/12/2026, sau bản 1.3. Phase 1 (phần agent) xong ở bản 1.4
 |---|---|---|---|---|---|---|
 | [T12](T12-chon-mo-hinh-nhung-tieng-viet-va-noi-chay.md) | Chọn mô hình nhúng tiếng Việt và nơi chạy | Người | 0,5 ngày | — | Chưa làm | |
 | [T13](T13-tim-kiem-ngu-nghia-nhung-vector-tron-rrf.md) | Tìm kiếm ngữ nghĩa: nhúng + vector + trộn RRF | Agent | 2–3 ngày | T12 | Chưa làm | |
-| [T14](T14-bo-cau-hoi-chuan-de-do-chat-luong-tim-kiem-va-ho.md) | Bộ câu hỏi chuẩn để đo chất lượng tìm kiếm và hỏi đáp | Cả hai | 1 ngày | — | Chưa làm | |
+| [T14](T14-bo-cau-hoi-chuan-de-do-chat-luong-tim-kiem-va-ho.md) | Bộ câu hỏi chuẩn để đo chất lượng tìm kiếm và hỏi đáp | Cả hai | 1 ngày | — | Đang làm | agent: script đo xong, 74 câu nháp chờ nhóm duyệt |
 | [T15](T15-ai-tu-dien-cot-trong-bang-du-lieu.md) | AI tự điền cột trong bảng dữ liệu | Agent | 1,5 ngày | T13 | Chưa làm | |
 
 ## Phase 4: cần quyết định trước khi làm
