@@ -170,14 +170,16 @@ fn passages(question: &str, sources: &[Source]) -> Vec<Value> {
         let mut scored: Vec<(usize, usize, &Option<i64>, &String)> = Vec::new();
         for (order, (block, text)) in source.blocks.iter().enumerate() {
             let have = syllables(text);
-            // Đoạn cộng tên trang phải phủ ít nhất nửa số từ có nghĩa của câu hỏi. Gõ không dấu
+            // Đoạn cộng tên trang phải phủ quá nửa số từ có nghĩa của câu hỏi. Gõ không dấu
             // thì một âm tiết trùng rất nhiều chữ ("ly" trong "lý do", "nghi" trong "đề nghị"),
             // nên chỉ đếm vài từ trùng lẻ tẻ sẽ coi nhầm một đoạn không liên quan là tìm thấy.
+            // Đúng một nửa cũng chưa đủ: "Quy trình nghỉ phép thế nào?" có bốn từ có nghĩa, một
+            // tiêu đề "Quy trình" bất kỳ phủ được hai từ chung chung mà thiếu hẳn chủ đề "nghỉ phép".
             let covered = words
                 .iter()
                 .filter(|word| have.contains(word) || title.contains(word))
                 .count();
-            if covered * 2 < words.len() {
+            if covered * 2 <= words.len() && covered < words.len() {
                 continue;
             }
             let pair_hits = have
@@ -632,6 +634,27 @@ mod tests {
             ),
         ];
         assert_eq!(order("quy trình nghỉ phép năm", &sources), vec![2, 1]);
+    }
+
+    #[test]
+    fn chi_trung_tu_chung_chung_thi_khong_coi_la_tim_thay() {
+        // Không gian không có trang nào về nghỉ phép; một tiêu đề "Quy trình" ở trang khác chỉ phủ
+        // hai trên bốn từ có nghĩa và thiếu hẳn chủ đề, nên phải trả "không tìm thấy".
+        let sources = vec![source(
+            1,
+            "Che thông tin định danh (PII) cho tiếng Việt",
+            vec![(Some(1), "Quy trình"), (Some(2), "Nhận dạng số căn cước và số điện thoại.")],
+        )];
+        assert!(passages("Quy trình nghỉ phép thế nào?", &sources).is_empty());
+        assert!(passages("quy trinh nghi phep", &sources).is_empty());
+        // Trang đúng chủ đề vẫn được tìm thấy, có dấu hay không dấu.
+        let leave = vec![source(
+            2,
+            "Quy trình nghỉ phép",
+            vec![(Some(3), "Gửi yêu cầu trước ít nhất 3 ngày làm việc")],
+        )];
+        assert_eq!(order("Quy trình nghỉ phép thế nào?", &leave), vec![2]);
+        assert_eq!(order("quy trinh nghi phep", &leave), vec![2]);
     }
 
     #[test]
