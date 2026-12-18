@@ -280,6 +280,7 @@ export function ChatPanel({
                   <div className="vn-answer">
                     <p className="vn-answer-head">Trả lời ({modelName(model.model)}, dựa trên các nguồn bên dưới)</p>
                     <Answer text={reply.answer} sources={reply.sources} onOpen={(source) => onOpen(source.page_id, source.workspace_id)} />
+                    <p className="vn-ai-note">Nội dung do AI tạo. Hãy đối chiếu với các trang được trích dẫn.</p>
                   </div>
                 ) : null}
                 {results.length === 0 ? (

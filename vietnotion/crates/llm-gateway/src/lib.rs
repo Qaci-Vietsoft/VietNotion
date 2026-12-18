@@ -17,6 +17,7 @@
 mod cli_model;
 mod fake;
 mod gateway;
+mod hosted_model;
 mod local_model;
 mod provider;
 mod sealed;
@@ -24,6 +25,7 @@ mod sealed;
 pub use cli_model::{CliModelProvider, CliTool};
 pub use fake::{DeterministicFakeProvider, NOT_FOUND};
 pub use gateway::{Completion, Gateway, GatewayError};
+pub use hosted_model::{HostedModelProvider, HostedVendor};
 pub use local_model::LocalModelProvider;
 pub use provider::{ModelProvider, ProviderError, RealModelProvider};
 pub use sealed::{ModelReply, SealedPrompt, Task};

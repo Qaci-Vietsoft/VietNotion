@@ -13,6 +13,10 @@ Bản này áp dụng cho bản VietNotion chạy tại https://vietnotion-qaci.
 
 Khi bạn dùng trợ lý AI (Hỏi VietNotion, viết, tóm tắt, dịch), văn bản bạn chọn và phần trích từ các trang bạn có quyền xem được **che thông tin định danh** (tên người, số căn cước, số điện thoại, mã số thuế, email…) trước khi gửi cho mô hình ngôn ngữ, và khôi phục ở kết quả. Mô hình do nhóm cấu hình: có thể là mô hình tự lưu trữ trên hạ tầng của nhóm, hoặc dịch vụ Gemini của Google. Hội thoại với trợ lý không được lưu trong VietNotion.
 
+Bạn cũng có thể chọn **dịch vụ AI riêng bằng khoá API của chính bạn** (Claude của Anthropic, OpenAI hoặc Gemini của Google) trong hộp "Trợ lý AI". Khi đó:
+- Khoá chỉ giữ trong trình duyệt, trong phiên hiện tại: đóng tab là mất. Mỗi lần hỏi, khoá đi kèm yêu cầu tới máy chủ VietNotion; máy chủ dùng nó cho đúng lần gọi đó rồi bỏ, **không lưu và không ghi nhật ký khoá**.
+- Văn bản vẫn được che thông tin định danh như trên trước khi gửi tới dịch vụ bạn chọn. Dịch vụ đó xử lý dữ liệu theo điều khoản giữa bạn và họ, và chi phí tính vào tài khoản của khoá.
+
 ## Chúng tôi không làm
 
 - Không bán dữ liệu, không hiển thị quảng cáo, không dùng nội dung của bạn để huấn luyện mô hình của chúng tôi.

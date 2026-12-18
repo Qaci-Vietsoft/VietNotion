@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 
+import { ownKeyActive, useAiChoice, vendorShort } from "../aiSettings";
 import { api, type AiStatus } from "../api";
+import { AiSettingsDialog } from "./AiSettingsDialog";
 
 /**
  * Trạng thái mô hình cho các khung AI. Mô hình chạy trên CPU ở một máy tự tắt khi không dùng, nên
@@ -8,7 +10,11 @@ import { api, type AiStatus } from "../api";
  */
 export function useModelStatus(): AiStatus | null {
   const [status, setStatus] = useState<AiStatus | null>(null);
+  const choice = useAiChoice();
+  const own = ownKeyActive(choice);
   useEffect(() => {
+    // Dùng khoá riêng: không cần nạp sẵn mô hình của máy chủ.
+    if (own) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let tries = 0;
@@ -32,7 +38,10 @@ export function useModelStatus(): AiStatus | null {
       stopped = true;
       if (timer) clearTimeout(timer);
     };
-  }, []);
+  }, [own]);
+  if (own && choice.vendor !== "default") {
+    return { kind: "model", model: choice.model, ready: true, own: choice.vendor };
+  }
   return status;
 }
 
@@ -43,9 +52,41 @@ export function modelName(model: string | undefined): string {
   return match ? `Gemma ${match[1]} ${match[2]}B` : model;
 }
 
-/** Một dòng trạng thái gọn cho đầu khung AI. */
+/** Một dòng trạng thái gọn cho đầu khung AI; bấm vào để chọn dịch vụ AI (hộp Trợ lý AI). */
 export function ModelBadge({ status }: { status: AiStatus | null }) {
-  if (!status || status.kind === "none") return null;
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="vn-model-badge-button"
+        title="Chọn dịch vụ AI"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <BadgeText status={status} />
+      </button>
+      {open ? <AiSettingsDialog onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+function BadgeText({ status }: { status: AiStatus | null }) {
+  if (!status) return <span className="vn-model-badge">Trợ lý AI</span>;
+  if (status.own) {
+    return (
+      <span className="vn-model-badge" data-state="ready" role="status">
+        {vendorShort(status.own)} · {status.model} · khoá của bạn
+      </span>
+    );
+  }
+  if (status.kind === "none") {
+    return (
+      <span className="vn-model-badge" data-state="signed-out">
+        Chưa có AI · thêm khoá
+      </span>
+    );
+  }
   if (status.kind === "fake") {
     return <span className="vn-model-badge" data-state="fake">Mô hình chạy thử</span>;
   }
@@ -71,6 +112,7 @@ export function ModelBadge({ status }: { status: AiStatus | null }) {
 /** Lời nhắn khi đang chờ mô hình: chạy trên CPU nên có thể lâu. */
 export function waitingText(status: AiStatus | null, action: string): string {
   if (status?.kind !== "model") return `${action}…`;
+  if (status.own) return `${vendorShort(status.own)} ${action.toLowerCase()}…`;
   if (status.cli) return `${modelName(status.model)} ${action.toLowerCase()}…`;
   return status.ready
     ? `${modelName(status.model)} ${action.toLowerCase()}… (chạy trên CPU, có thể mất tới một phút)`

@@ -47,6 +47,7 @@ const GATEWAY_MODULES: &[&str] = &[
     "cli_model.rs",
     "fake.rs",
     "gateway.rs",
+    "hosted_model.rs",
     "lib.rs",
     "local_model.rs",
     "provider.rs",
@@ -570,8 +571,8 @@ fn local_model_only_sends_the_sealed_prompt() {
     for entry in std::fs::read_dir(&dir).unwrap().flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         let code = without_comments(&std::fs::read_to_string(entry.path()).unwrap());
-        if name != "local_model.rs" {
-            assert!(!code.contains("reqwest"), "{name}: chỉ local_model.rs được dùng khách HTTP");
+        if name != "local_model.rs" && name != "hosted_model.rs" {
+            assert!(!code.contains("reqwest"), "{name}: chỉ local_model.rs và hosted_model.rs được dùng khách HTTP");
         }
     }
     let code = without_comments(&std::fs::read_to_string(dir.join("local_model.rs")).unwrap());
@@ -641,4 +642,41 @@ fn cli_model_only_sends_the_sealed_prompt() {
     for forbidden in ["&[\"login\"]", "auth.json", "read_to_string(home.join(\".gemini", "read_to_string(home.join(\".codex/auth"] {
         assert!(!body.contains(forbidden), "cli_model.rs không được `{forbidden}`");
     }
+}
+
+/// Dịch vụ AI người dùng tự nhập khoá (Claude, OpenAI, Gemini) là đường ra thứ ba của gateway.
+/// Địa chỉ là ba hằng cố định; khoá chỉ đi ra bằng tiêu đề xác thực tới đúng địa chỉ đó; văn bản người
+/// dùng chỉ đi ra qua `prompt.masked_text()` của một SealedPrompt; lỗi không chép thân phản hồi.
+#[test]
+fn hosted_model_only_sends_the_sealed_prompt() {
+    let root = workspace_root();
+    let code = without_comments(&std::fs::read_to_string(root.join("crates/llm-gateway/src/hosted_model.rs")).unwrap());
+    let body = code.split("#[cfg(test)]").next().unwrap();
+    // 1. Chỉ ba địa chỉ cố định, không dựng địa chỉ từ dữ liệu.
+    for url in [
+        "\"https://api.anthropic.com/v1/messages\"",
+        "\"https://api.openai.com/v1/chat/completions\"",
+        "\"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions\"",
+    ] {
+        assert!(body.contains(url), "thiếu địa chỉ {url}");
+    }
+    assert_eq!(body.matches("\"https://").count(), 3, "không có địa chỉ nào khác");
+    let mut posts = call_arguments(body, "post");
+    posts.sort();
+    assert_eq!(posts, vec!["ANTHROPIC_URL", "GEMINI_URL", "OPENAI_URL"], "chỉ POST tới ba hằng");
+    assert!(!body.contains("http().get("), "không GET tới đâu cả");
+    for method in ["put", "patch", "delete", "multipart", "form", "query"] {
+        assert!(call_arguments(body, method).is_empty(), "hosted_model.rs không được gọi `.{method}(`");
+    }
+    // 2. Khoá chỉ vào tiêu đề xác thực.
+    assert_eq!(body.matches("bearer_auth(&self.key)").count(), 2);
+    assert_eq!(body.matches(".header(\"x-api-key\", &self.key)").count(), 1);
+    assert_eq!(body.matches("self.key").count(), 3, "khoá không được dùng ở chỗ nào khác");
+    // 3. Văn bản người dùng: một chỗ đọc văn bản đã che.
+    assert_eq!(body.matches("masked_text()").count(), 1, "chỉ một chỗ đọc văn bản đã che");
+    assert!(body.contains("prompt: SealedPrompt"), "complete phải nhận SealedPrompt");
+    // 4. Lỗi không chép thân phản hồi; không in được khoá.
+    assert!(!body.contains(".text().await"), "không đọc thân phản hồi lỗi thành chữ");
+    assert!(!body.contains("derive(Debug)]\npub struct HostedModelProvider"), "không derive Debug cho nhà cung cấp giữ khoá");
+    assert!(body.contains(".no_proxy()"), "không đi qua proxy");
 }
