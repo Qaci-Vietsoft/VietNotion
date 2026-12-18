@@ -57,7 +57,7 @@ function SignInLayout({ children, signup = false }: { children: React.ReactNode;
         <span className="vn-auth-logo" aria-hidden="true">
           V
         </span>
-        <h1>VietNotion: không gian làm việc của công ty.</h1>
+        <h1>VietNotion: sổ tay cho bạn và cả nhóm.</h1>
         <p className="vn-auth-sub">{signup ? "Tạo tài khoản để bắt đầu" : "Đăng nhập để tiếp tục"}</p>
         {draft ? (
           <p className="vn-auth-draft" role="note">
