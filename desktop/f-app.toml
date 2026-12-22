@@ -1,6 +1,6 @@
 id = "vietnotion"
 name = "VietNotion"
-version = "1.6.0"
+version = "1.7.0"
 license = "MIT"
 privacy_policy = "https://github.com/Qaci-Vietsoft/VietNotion/blob/main/PRIVACY.md"
 summary = "Không gian làm việc tri thức tiếng Việt: ghi chú, cơ sở dữ liệu và hỏi đáp tài liệu"
@@ -29,8 +29,9 @@ features = [
   "Thư viện mẫu, nhập mẫu từ Notion bằng liên kết, xuất toàn bộ ra Markdown",
   "Giao diện VietSoft sáng, tối, sáu màu nhấn để chọn",
   "Bảng vẽ toàn màn hình: viết tay bằng bút cảm ứng, hình, mũi tên, chữ và ảnh",
+  "Hướng dẫn sử dụng ngay trong app, xem lại bằng nút Hướng dẫn",
 ]
-release_notes = "Bản 1.6: trợ lý AI dùng được Claude, OpenAI hoặc Gemini bằng khoá API riêng (vẫn che thông tin định danh); chọn màu nhấn cho giao diện; Hỏi VietNotion không còn báo nhầm tìm thấy; khối mã đọc được ở giao diện sáng; trang giới thiệu cho mọi người dùng. Gộp cả bản 1.5: viết thử không cần tài khoản, sửa chung thời gian thực, xuất bản có mật khẩu, cài như app, sửa đăng nhập Google trên iPad."
+release_notes = "Bản 1.7: hướng dẫn sử dụng ngay trong app — tour ngắn tự mở lần đầu, khoanh đúng chỗ trên giao diện: tìm kiếm, cây trang, mẫu và xuất dữ liệu, Hỏi VietNotion; trong trang: lệnh /, nhận xét, chia sẻ và sửa chung, lịch sử, trợ lý AI. Xem lại bất cứ lúc nào bằng nút Hướng dẫn (?) ở chân thanh bên."
 
 [[platforms]]
 os = "windows"
