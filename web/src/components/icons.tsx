@@ -52,6 +52,7 @@ export {
   Trash2,
   Eye,
   ChevronDown,
+  CircleHelp,
   ChevronRight,
   ShieldCheck,
   Building2,
