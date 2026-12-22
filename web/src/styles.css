@@ -5575,3 +5575,172 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/*
+ * Tour hướng dẫn trong app (components/Tour.tsx): nền tối, một vùng được khoanh bằng viền màu
+ * nhấn, thẻ giải thích đặt cạnh vùng đó. Lớp phủ chặn bấm vào giao diện bên dưới trong lúc xem.
+ */
+.vn-tour {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+}
+
+.vn-tour-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgb(10 10 20 / 55%);
+}
+
+.vn-tour-spot {
+  position: fixed;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 3px var(--vn-accent),
+    0 0 0 9999px rgb(10 10 20 / 55%);
+  pointer-events: none;
+  transition: top 220ms ease, left 220ms ease, width 220ms ease, height 220ms ease;
+}
+
+.vn-tour-card {
+  position: fixed;
+  width: min(380px, calc(100vw - 24px));
+  padding: 20px 22px 16px;
+  border-radius: var(--vn-radius-lg);
+  background: var(--vn-panel);
+  color: var(--vn-body);
+  border: 1px solid var(--vn-border);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 28%);
+  transition: top 220ms ease, left 220ms ease;
+}
+
+.vn-tour-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.vn-tour-count {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: var(--vn-accent);
+}
+
+.vn-tour-keys {
+  font-size: 0.8125rem;
+  color: var(--vn-muted);
+  white-space: nowrap;
+}
+
+.vn-tour kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 5px;
+  margin: 0 1px;
+  border: 1px solid var(--vn-border-strong);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--vn-hover);
+  color: var(--vn-text);
+  font: 600 0.75rem/1.4 ui-monospace, "SFMono-Regular", Menlo, monospace;
+  text-align: center;
+}
+
+.vn-tour-card h2 {
+  margin: 0 0 6px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--vn-text);
+}
+
+.vn-tour-body p {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.vn-tour-body b {
+  color: var(--vn-text);
+}
+
+.vn-tour-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.vn-tour-actions button {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: var(--vn-radius-sm);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vn-tour-close {
+  margin-right: auto;
+  border: 0;
+  background: none;
+  color: var(--vn-muted);
+  padding-left: 6px !important;
+}
+
+.vn-tour-close:hover {
+  color: var(--vn-text);
+}
+
+.vn-tour-back {
+  border: 1px solid var(--vn-border-strong);
+  background: var(--vn-panel);
+  color: var(--vn-text);
+}
+
+.vn-tour-back:hover {
+  background: var(--vn-hover);
+}
+
+.vn-tour-next {
+  border: 1px solid var(--vn-text);
+  background: var(--vn-text);
+  color: var(--vn-panel);
+}
+
+/* Luật chung `button:hover:not(:disabled)` mạnh hơn `.vn-tour-next`, làm nút chính mất nền
+   (chữ màu nền trên nền hover) khi rê chuột: giữ màu đặc, chỉ nhạt đi một chút. */
+.vn-tour-actions .vn-tour-next:hover:not(:disabled) {
+  background: var(--vn-text);
+  opacity: 0.86;
+}
+
+.vn-tour-actions .vn-tour-back:hover:not(:disabled) {
+  background: var(--vn-hover);
+}
+
+.vn-tour-actions .vn-tour-close:hover:not(:disabled) {
+  background: none;
+  color: var(--vn-text);
+}
+
+.vn-tour-actions button:focus-visible {
+  outline: 3px solid var(--vn-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px), (pointer: coarse) {
+  .vn-tour-keys {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vn-tour-spot,
+  .vn-tour-card {
+    transition: none;
+  }
+}

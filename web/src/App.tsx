@@ -17,11 +17,13 @@ import { Sidebar, buildTree, type TreeNode } from "./components/Sidebar";
 import { SignedOut } from "./components/Landing";
 import { TemplatePicker } from "./components/TemplatePicker";
 import { InvitationsBanner } from "./components/InvitationsBanner";
+import { markTourSeen, Tour, tourSeen, type TourName } from "./components/Tour";
+import { APP_TOUR, PAGE_TOUR } from "./components/tourSteps";
 import { firebaseSignOut } from "./firebase";
 import { forgetAll } from "./offline";
 import { startBackgroundSync } from "./offlineSync";
 import { loadDiagramSettings } from "./editor/diagramRuntime";
-import { Archive, Bell, House, Icon, LayoutTemplate, Menu, PenLine, Plug, ScrollText, Sparkles, Stamp, Users, Zap } from "./components/icons";
+import { Archive, Bell, CircleHelp, House, Icon, LayoutTemplate, Menu, PenLine, Plug, ScrollText, Sparkles, Stamp, Users, Zap } from "./components/icons";
 
 /**
  * Vỏ ứng dụng: đăng nhập, chọn không gian làm việc, cây trang, trình soạn thảo và tìm kiếm.
@@ -83,6 +85,15 @@ export function App() {
       window.removeEventListener("vn-offline", down);
       window.removeEventListener("vn-online", up);
     };
+  }, []);
+  // Tour hướng dẫn: tự mở một lần (vỏ ứng dụng ở Trang chủ, rồi phần trang khi mở trang đầu tiên),
+  // xem lại bằng nút Hướng dẫn ở chân thanh bên.
+  const [tour, setTour] = useState<TourName | null>(null);
+  const tourRef = useRef<TourName | null>(null);
+  tourRef.current = tour;
+  const closeTour = useCallback(() => {
+    if (tourRef.current) markTourSeen(tourRef.current);
+    setTour(null);
   }, []);
   const [myId, setMyId] = useState<number | null>(null);
   const [focusComment, setFocusComment] = useState<number | null>(null);
@@ -220,6 +231,7 @@ export function App() {
     setBell(false);
     setPeople(false);
     setMyId(null);
+    setTour(null);
   }, []);
 
   // Phiên còn hạn không? Token hết hạn thì quay về trang đăng nhập.
@@ -351,6 +363,15 @@ export function App() {
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  useEffect(() => {
+    if (!token || workspace === null || tour !== null) return;
+    const name: TourName | null = selected === null ? (tourSeen("app") ? null : "app") : tourSeen("app") && !tourSeen("page") ? "page" : null;
+    if (name === null) return;
+    // Chờ giao diện (cây trang, trình soạn thảo) dựng xong để tour khoanh đúng chỗ.
+    const timer = window.setTimeout(() => setTour(name), name === "page" ? 900 : 500);
+    return () => window.clearTimeout(timer);
+  }, [token, workspace, selected, tour]);
 
   /** Tạo trang "không tên" rồi mở ngay, như Notion — tiêu đề sửa trực tiếp trên trang. */
   function createAndOpen(work: Promise<{ id: number }>) {
@@ -588,6 +609,18 @@ export function App() {
           <ThemeButton />
           <button
             type="button"
+            className="vn-icon-button vn-tour-button"
+            aria-label="Hướng dẫn"
+            title="Hướng dẫn"
+            onClick={() => {
+              setNavOpen(false);
+              setTour(selected !== null ? "page" : "app");
+            }}
+          >
+            <Icon as={CircleHelp} />
+          </button>
+          <button
+            type="button"
             onClick={() => {
               void api.logout().catch(() => undefined);
               signOut();
@@ -800,6 +833,8 @@ export function App() {
           <Icon as={Sparkles} size={20} />
         </button>
       )}
+
+      {tour ? <Tour key={`${tour}:${selected ?? ""}`} steps={tour === "page" ? PAGE_TOUR : APP_TOUR} onClose={closeTour} /> : null}
 
       {picking && workspace !== null ? (
         <TemplatePicker
