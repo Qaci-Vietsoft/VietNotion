@@ -167,9 +167,12 @@ export const INLINE_TYPES = new Set([
   "callout",
 ]);
 
-/** Số ký tự hiển thị của đoạn Markdown nhẹ (bỏ `**`, `*`, dấu huyền). */
+/** Dấu nhấn mạnh trong một dòng (xem `inlineToMarkdown` ở `serialize.ts`): không phải chữ hiển thị. */
+const MARKERS = /\*\*|\*|`|~~|<\/?u>|<span(?: data-(?:text|background)-color="[a-z]+")+>|<\/span>/g;
+
+/** Số ký tự hiển thị của đoạn Markdown nhẹ (bỏ dấu nhấn mạnh). */
 function plainLength(markdown: string): number {
-  return markdown.replace(/\*\*|\*|`/g, "").length;
+  return markdown.replace(MARKERS, "").length;
 }
 
 /** Cột trong dòng Markdown (sau tiền tố) → vị trí trong chữ hiển thị. */
@@ -208,7 +211,7 @@ export function merge3(base: string, mine: string, theirs: string): string {
   return applySplice(theirs, { index: mapIndex(a.index, b), remove: 0, insert: a.insert });
 }
 
-/** Chữ hiển thị của đoạn Markdown nhẹ (bỏ `**`, `*`, dấu huyền). */
+/** Chữ hiển thị của đoạn Markdown nhẹ (bỏ dấu nhấn mạnh). */
 export function plainOf(markdown: string): string {
-  return markdown.replace(/\*\*|\*|`/g, "");
+  return markdown.replace(MARKERS, "");
 }

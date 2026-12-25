@@ -205,3 +205,63 @@ it("đoạn nằm trong hàng bảng quy về khối bảng ở trình soạn th
   expect(editorBlockId(blocks, 6)).toBe(6);
   expect(editorBlockId(blocks, 999)).toBe(999);
 });
+
+/** VN_03: gạch chân, gạch ngang (và màu) mất sau khi tải lại trang vì bộ chuyển đổi bỏ qua. */
+it("gach_chan_gach_ngang_va_mau_chu_di_va_ve_khong_mat", () => {
+  const text = (value: string, styles: Record<string, string | true> = {}) => ({ type: "text", text: value, styles });
+  const doc: EditorBlock[] = [
+    {
+      id: "a",
+      type: "paragraph",
+      content: [
+        text("Chữ "),
+        text("gạch chân", { underline: true }),
+        text(", "),
+        text("gạch ngang", { strike: true }),
+        text(", "),
+        text("đỏ", { textColor: "red" }),
+        text(", "),
+        text("nền vàng đậm", { backgroundColor: "yellow", bold: true }),
+        text(", "),
+        text("đủ cả", { underline: true, strike: true, italic: true, textColor: "blue" }),
+        text(" và "),
+        text("mã", { code: true, strike: true }),
+      ],
+    },
+    { id: "b", type: "heading", props: { level: 2 }, content: [text("Tiêu đề "), text("gạch", { underline: true })] },
+  ];
+  const drafts = docToBlocks(doc);
+  expect(drafts[0].content).toBe(
+    'Chữ <u>gạch chân</u>, ~~gạch ngang~~, <span data-text-color="red">đỏ</span>, ' +
+      '<span data-background-color="yellow">**nền vàng đậm**</span>, ' +
+      '<span data-text-color="blue"><u>~~*đủ cả*~~</u></span> và ~~`mã`~~',
+  );
+  expect(drafts[1].content).toBe("## Tiêu đề <u>gạch</u>");
+
+  const server: ServerBlock[] = drafts.map((draft, index) => ({
+    id: index + 1,
+    type: draft.type,
+    content: draft.content,
+    props: draft.props,
+    parent_block_id: null,
+    position: index,
+  }));
+  const back = blocksToDoc(server);
+  expect(back[0].content).toEqual(doc[0].content);
+  expect(back[1].content).toEqual(doc[1].content);
+});
+
+it("noi_dung_cu_chi_co_dam_nghieng_ma_van_doc_nhu_truoc", () => {
+  const back = blocksToDoc([
+    { id: 1, type: "paragraph", content: "a **b** *c* `d` e", props: {}, parent_block_id: null, position: 0 },
+  ]);
+  expect(back[0].content).toEqual([
+    { type: "text", text: "a ", styles: {} },
+    { type: "text", text: "b", styles: { bold: true } },
+    { type: "text", text: " ", styles: {} },
+    { type: "text", text: "c", styles: { italic: true } },
+    { type: "text", text: " ", styles: {} },
+    { type: "text", text: "d", styles: { code: true } },
+    { type: "text", text: " e", styles: {} },
+  ]);
+});

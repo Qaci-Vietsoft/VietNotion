@@ -20,7 +20,7 @@ import type { EditorView } from "@tiptap/pm/view";
 /** Thời gian còn coi là "vừa ghép chữ xong" sau `compositionend`. */
 export const COMPOSITION_TAIL_MS = 50;
 
-type ImeState = { composing: boolean; endedAt: number };
+type ImeState = { composing: boolean; endedAt: number; retry?: number };
 
 const states = new WeakMap<EditorView, ImeState>();
 
@@ -113,13 +113,65 @@ export function attachImeGuard(
   return detach;
 }
 
+/** Đợi thêm sau khi hết ghép chữ rồi mới áp lại phím tắt Markdown đã hoãn (xem `imeGuardPlugin`). */
+export const INPUT_RULE_RETRY_MS = COMPOSITION_TAIL_MS + 30;
+
+/**
+ * Áp lại phím tắt Markdown cho chữ ngay trước con trỏ, khi bộ gõ đã chốt chữ xong và ProseMirror
+ * đã đọc hết chữ đó vào tài liệu. Dùng đúng đường "áp lại quy tắc" của tiptap (`applyInputRules`),
+ * coi ký tự cuối là ký tự vừa gõ.
+ */
+function retryInputRules(view: EditorView): void {
+  const state = states.get(view);
+  if (!state || state.retry !== undefined) return;
+  state.retry = window.setTimeout(() => {
+    state.retry = undefined;
+    if (view.isDestroyed) return;
+    if (isComposing(view)) {
+      retryInputRules(view);
+      return;
+    }
+    const { $cursor } = view.state.selection as { $cursor?: { pos: number; parentOffset: number } };
+    if (!$cursor || $cursor.parentOffset === 0) return;
+    const from = $cursor.pos - 1;
+    view.dispatch(
+      view.state.tr
+        .setMeta("applyInputRules", { from, text: view.state.doc.textBetween(from, $cursor.pos) })
+        .setMeta("addToHistory", false),
+    );
+  }, INPUT_RULE_RETRY_MS);
+}
+
 /**
  * Plugin ghi nhận trạng thái ghép chữ. Tách khỏi việc gắn bộ bắt phím vì hai việc sống ở hai
  * nơi khác nhau: trạng thái đi theo `EditorView`, còn bộ bắt phím đi theo `Document`.
+ *
+ * Nó còn **hoãn phím tắt Markdown** (`**đậm**`, `` `mã` ``, `# `…) trong lúc ghép chữ và ngay sau
+ * đó (VN_02). Tiptap áp quy tắc ngay ở `compositionend` (và ở ký tự gõ liền sau), lúc ProseMirror có
+ * thể chưa đọc xong chữ bộ gõ vừa chốt trên DOM. Quy tắc xoá dấu và gắn kiểu trên một tài liệu cũ,
+ * rồi ProseMirror đọc DOM và chèn lại phần chữ đó: ký tự cú pháp bị lặp, chữ bị nhân đôi. Tiptap
+ * luôn chèn ký tự vừa gõ bằng một giao dịch riêng trước giao dịch của quy tắc, nên chặn riêng giao
+ * dịch quy tắc không làm mất chữ; quy tắc được áp lại khi bộ gõ đã xong hẳn.
  */
 export function imeGuardPlugin(): Plugin {
+  let current: EditorView | null = null;
   return new Plugin({
     key: imeGuardPluginKey,
+    view: (view) => {
+      current = view;
+      return {
+        destroy: () => {
+          const retry = states.get(view)?.retry;
+          if (retry !== undefined) window.clearTimeout(retry);
+          current = null;
+        },
+      };
+    },
+    filterTransaction: (tr) => {
+      if (!current || !tr.getMeta("inputRule") || !isComposing(current)) return true;
+      retryInputRules(current);
+      return false;
+    },
     props: {
       handleDOMEvents: {
         compositionstart: (view) => {

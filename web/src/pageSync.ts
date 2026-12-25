@@ -209,3 +209,43 @@ export function sameAsServer(drafts: DraftBlock[], server: ServerBlock[]): boole
   const theirs = orderSaved(server).map((block) => [block.type, block.content, JSON.stringify(block.props ?? {})]);
   return JSON.stringify(mineFlat) === JSON.stringify(theirs);
 }
+
+/**
+ * Hàng đợi lưu: mỗi lúc chỉ **một** lần lưu chạy.
+ *
+ * Hai lần lưu chồng nhau cùng đọc một mốc `saved` cũ và một bảng id chưa biết khối vừa tạo, nên cả
+ * hai cùng tạo khối mới — chữ và hàng bảng bị nhân đôi trên máy chủ (VN_04). Mạng chậm là đủ để gặp:
+ * đang sửa chung thì 250 ms đã hẹn lưu, mà một lần lưu có thêm khối gồm vài yêu cầu nối tiếp nhau.
+ *
+ * Xin lưu trong lúc đang lưu thì không chạy song song mà chạy lại **đúng một lần** nữa khi lần đang
+ * chạy xong, bằng việc lưu mới nhất được xin (nó đọc khung soạn thảo lúc chạy, nên gồm mọi chữ gõ
+ * thêm). Hết việc thì gọi `onIdle`.
+ */
+export class SaveQueue {
+  private running = false;
+  private next: (() => Promise<void>) | null = null;
+
+  constructor(private readonly onIdle: () => void = () => undefined) {}
+
+  /** Đang có lần lưu chạy. */
+  get busy(): boolean {
+    return this.running;
+  }
+
+  async run(task: () => Promise<void>): Promise<void> {
+    if (this.running) {
+      this.next = task;
+      return;
+    }
+    this.running = true;
+    try {
+      await task();
+    } finally {
+      this.running = false;
+      const next = this.next;
+      this.next = null;
+      if (next) void this.run(next);
+      else this.onIdle();
+    }
+  }
+}
