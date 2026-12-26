@@ -348,12 +348,6 @@ export function Landing() {
             <Logo size={30} /> VietNotion
           </a>
           <nav aria-label="Trang giới thiệu">
-            <a href="#tinh-nang" onClick={jump("tinh-nang")}>
-              Tính năng
-            </a>
-            <a href="#ung-dung" onClick={jump("ung-dung")}>
-              Ứng dụng
-            </a>
             <ThemeSwitch />
             <a className="vn-btn vn-btn-primary vn-btn-sm" href="#/dang-nhap">
               Đăng nhập
