@@ -72,10 +72,10 @@ export function editorOptions(setup: EditorSetup = {}) {
     // thoại; nhãn danh sách lệnh thì `slashCommands.tsx` tự liệt kê.
     dictionary: {
       ...vi,
-      // Lời gợi ý trong dòng trống, viết cho học sinh: nói việc làm được, không nói "định dạng".
+      // Lời gợi ý trong dòng trống: nói việc làm được, không nói "định dạng".
       placeholders: {
         ...vi.placeholders,
-        default: "Gõ để ghi bài, hoặc gõ / để chèn danh sách, bảng, hình ảnh…",
+        default: "Gõ để viết, hoặc gõ / để chèn danh sách, bảng, hình ảnh…",
         toggleListItem: "Mục gấp mở",
         checkListItem: "Việc cần làm",
       },

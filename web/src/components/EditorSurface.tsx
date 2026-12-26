@@ -1,5 +1,6 @@
 import { BlockNoteView } from "@blocknote/mantine";
 import { SuggestionMenuController } from "@blocknote/react";
+import { useEffect, useRef } from "react";
 
 import type { VietNotionEditor } from "../editor/createEditor";
 import { mentionItems, type MentionSource } from "../editor/mentionItems";
@@ -16,6 +17,18 @@ import { useTheme } from "../theme";
  * Tách khỏi `PageEditor` để bài kiểm dựng được đúng mặt soạn thảo này mà không phải dựng cả
  * phần gọi API, lưu và xuất tệp.
  */
+/**
+ * Ô tích của "việc cần làm" do BlockNote vẽ không có tên, nên trình đọc màn hình chỉ đọc "ô đánh
+ * dấu". Gắn tên theo chữ của dòng đó: "Đánh dấu xong: Mua sữa".
+ */
+export function labelCheckboxes(root: HTMLElement): void {
+  for (const box of root.querySelectorAll<HTMLInputElement>('[data-content-type="checkListItem"] input[type="checkbox"]')) {
+    const text = box.closest(".bn-block-content")?.textContent?.trim() ?? "";
+    const label = text ? `Đánh dấu xong: ${text.slice(0, 80)}` : "Đánh dấu xong";
+    if (box.getAttribute("aria-label") !== label) box.setAttribute("aria-label", label);
+  }
+}
+
 export function EditorSurface({
   editor,
   className,
@@ -36,8 +49,27 @@ export function EditorSurface({
   editable?: boolean;
 }) {
   const { effective: theme } = useTheme();
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = wrap.current;
+    if (!root || typeof MutationObserver === "undefined") return undefined;
+    let frame = 0;
+    const update = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => labelCheckboxes(root));
+    };
+    update();
+    // Chỉ theo dõi chữ và khối thêm/bớt, không theo dõi thuộc tính, nên việc gắn nhãn không tự kích lại.
+    const observer = new MutationObserver(update);
+    observer.observe(root, { childList: true, subtree: true, characterData: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, []);
   return (
     <div
+      ref={wrap}
       className="vn-editor-wrap"
       onClickCapture={(event) => {
         const anchor = (event.target as HTMLElement).closest?.("a[href^='#page-']");

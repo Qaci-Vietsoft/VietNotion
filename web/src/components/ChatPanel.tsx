@@ -203,7 +203,7 @@ export function ChatPanel({
             <div className="vn-chat-suggest">
               {[
                 "Tóm tắt ý chính trong ghi chú của mình",
-                "Lập kế hoạch ôn thi học kỳ từ các trang mình có",
+                "Lập danh sách việc cần làm từ các trang mình có",
                 "Giải thích lại phần mình ghi chưa rõ",
               ].map((example) => (
                 <button key={example} type="button" onClick={() => send(example)}>
@@ -354,13 +354,13 @@ export function ChatPanel({
   );
 }
 
-/** Lời báo lỗi dễ hiểu cho học sinh: nói chuyện gì xảy ra và làm gì tiếp. */
+/** Lời báo lỗi dễ hiểu: nói chuyện gì xảy ra và làm gì tiếp. */
 function friendlyError(reason: unknown): string {
   const message = reason instanceof Error ? reason.message : "";
   if (/chưa được cấu hình/i.test(message)) {
-    return "Trợ lý AI chưa được bật. Nhờ thầy cô hoặc bố mẹ bật trợ lý trong phần cài đặt AI nhé.";
+    return "Trợ lý AI chưa được bật. Mở Cài đặt → Trợ lý AI để gắn khoá riêng, hoặc nhờ quản trị không gian bật.";
   }
-  return message || "Chưa hỏi được. Kiểm tra mạng rồi thử lại nhé.";
+  return message || "Chưa hỏi được. Kiểm tra mạng rồi thử lại.";
 }
 
 /** Thay `[n]` trong câu trả lời bằng nút trỏ tới nguồn số n. */

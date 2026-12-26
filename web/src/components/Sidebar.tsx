@@ -72,15 +72,22 @@ function Row({
           if (dragged && dragged !== node.id) props.onMove(dragged, node.id);
         }}
       >
-        <button
-          type="button"
-          className="vn-twisty"
-          aria-label={open ? "Thu gọn" : "Mở rộng"}
-          onClick={() => setOpen(!open)}
-          disabled={!hasChildren}
-        >
-          {hasChildren ? <Icon as={open ? ChevronDown : ChevronRight} size={14} /> : <Icon as={FileText} size={15} className="vn-leaf-icon" />}
-        </button>
+        {/* Trang không có trang con: chỉ là biểu tượng, không phải nút (trình đọc màn hình khỏi đọc "Thu gọn, mờ"). */}
+        {hasChildren ? (
+          <button
+            type="button"
+            className="vn-twisty"
+            aria-label={open ? `Thu gọn ${node.title}` : `Mở rộng ${node.title}`}
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          >
+            <Icon as={open ? ChevronDown : ChevronRight} size={14} />
+          </button>
+        ) : (
+          <span className="vn-twisty is-leaf" aria-hidden="true">
+            <Icon as={FileText} size={15} className="vn-leaf-icon" />
+          </span>
+        )}
         <button type="button" className="vn-tree-title" onClick={() => props.onSelect(node.id)}>
           {node.is_database ? <span className="vn-db-mark" role="img" aria-label="Bảng dữ liệu"><Icon as={Database} size={14} /> </span> : null}
           {node.title}

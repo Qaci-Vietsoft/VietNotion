@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { loadGuestNote } from "../guestNote";
+import { Logo } from "./Logo";
 import { api, storeToken } from "../api";
 import {
   finishRedirectSignIn,
@@ -54,11 +55,9 @@ function SignInLayout({ children, signup = false }: { children: React.ReactNode;
         <a className="vn-auth-back" href={draft ? "#/viet-thu" : "#/"}>
           {draft ? "← Quay lại ghi chú nháp" : "← Trang chủ"}
         </a>
-        <span className="vn-auth-logo" aria-hidden="true">
-          V
-        </span>
-        <h1>VietNotion: sổ tay cho bạn và cả nhóm.</h1>
-        <p className="vn-auth-sub">{signup ? "Tạo tài khoản để bắt đầu" : "Đăng nhập để tiếp tục"}</p>
+        <Logo size={48} className="vn-auth-logo" />
+        <h1>{signup ? "Tạo tài khoản VietNotion" : "Đăng nhập VietNotion"}</h1>
+        <p className="vn-auth-sub">{signup ? "Miễn phí trong giai đoạn thử nghiệm" : "Đăng nhập để tiếp tục"}</p>
         {draft ? (
           <p className="vn-auth-draft" role="note">
             Ghi chú nháp “{draft.title || "Không tên"}” sẽ được lưu vào tài khoản ngay sau khi bạn đăng nhập.
@@ -115,7 +114,7 @@ function DevSignIn({ onSignedIn }: { onSignedIn: (token: string) => void }) {
           required
         />
         <button type="submit" disabled={busy || subject.trim() === ""}>
-          {busy ? "Đang vào…" : "Vào không gian làm việc"}
+          {busy ? "Đang đăng nhập…" : "Đăng nhập"}
         </button>
         {error ? <p className="vn-error">{error}</p> : null}
       </form>

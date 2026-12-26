@@ -50,7 +50,7 @@ export function useModelStatus(): AiStatus | null {
  *
  * Máy chủ chưa cấu hình dịch vụ AI (`kind: "none"`) và người dùng không dùng khoá riêng thì mọi câu
  * hỏi đều lỗi "Dịch vụ chưa được cấu hình": khi đó ẩn hẳn nút ✦, mục điều hướng và thẻ ở Trang chủ,
- * thay vì mời học sinh vào một chỗ chắc chắn báo lỗi. `null` khi chưa biết (đang hỏi máy chủ).
+ * thay vì mời người dùng vào một chỗ chắc chắn báo lỗi. `null` khi chưa biết (đang hỏi máy chủ).
  * Chỉ hỏi một lần, không nạp sẵn mô hình (việc đó để khung AI làm khi được mở).
  */
 export function useAiAvailable(): boolean | null {

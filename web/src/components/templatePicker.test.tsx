@@ -35,8 +35,10 @@ afterEach(cleanup);
 describe("TemplatePicker", () => {
   it("lọc theo nhóm và tìm không dấu", async () => {
     render(<TemplatePicker workspace={1} onClose={() => {}} onCreated={() => {}} />);
-    // Người dùng là học sinh: mở ra là nhóm Học tập.
+    // Mở ra là "Tất cả"; chọn nhóm thì chỉ còn mẫu của nhóm đó.
     await screen.findByText(/Ôn thi/);
+    expect(screen.getByText(/OKR quý/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /Học tập/, hidden: true }));
     expect(screen.queryByText(/OKR quý/)).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: /Tất cả/, hidden: true }));
     expect(screen.getByText(/OKR quý/)).toBeTruthy();

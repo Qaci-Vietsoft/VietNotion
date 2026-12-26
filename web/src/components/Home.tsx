@@ -53,12 +53,12 @@ export function Home({
         <button type="button" className="is-primary" onClick={onNewPage}>
           <span className="vn-quick-icon"><Icon as={PenLine} size={18} /></span>
           <strong>Trang mới</strong>
-          <span>Ghi bài, ghi chú, việc cần làm</span>
+          <span>Ghi chú, việc cần làm, ý tưởng</span>
         </button>
         <button type="button" onClick={onTemplates}>
           <span className="vn-quick-icon"><Icon as={LayoutTemplate} size={18} /></span>
           <strong>Dùng mẫu có sẵn</strong>
-          <span>Ghi chép môn học, kế hoạch ôn thi, thời gian biểu…</span>
+          <span>Kế hoạch tuần, sổ chi tiêu, ghi chép buổi học…</span>
         </button>
         {onImport ? (
           <button type="button" onClick={onImport}>
@@ -79,7 +79,7 @@ export function Home({
       <section className="vn-library" aria-label="Trang của bạn">
         <h2>Trang của bạn{pages.length ? <span className="vn-count"> · {pages.length}</span> : null}</h2>
         {pages.length === 0 ? (
-          <p className="vn-hint">Chưa có trang nào. Bấm “Trang mới” để ghi bài đầu tiên, hoặc chọn một mẫu có sẵn.</p>
+          <p className="vn-hint">Chưa có trang nào. Bấm “Trang mới” để viết trang đầu tiên, hoặc chọn một mẫu có sẵn.</p>
         ) : (
           <ul>
             {pages.map((page) => (

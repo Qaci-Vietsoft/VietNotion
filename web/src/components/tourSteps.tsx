@@ -1,8 +1,8 @@
 import type { TourStep } from "./Tour";
 
 /**
- * Nội dung hai tour hướng dẫn, viết cho học sinh: mỗi bước một việc làm được ngay, lời lẽ đời
- * thường, không nói thuật ngữ. Bộ chọn trỏ vào lớp CSS hoặc nhãn đang có trong giao diện; đổi tên
+ * Nội dung hai tour hướng dẫn: mỗi bước một việc làm được ngay, lời lẽ đời thường, không nói
+ * thuật ngữ. Bộ chọn trỏ vào lớp CSS hoặc nhãn đang có trong giao diện; đổi tên
  * lớp hay nhãn thì sửa ở đây, nếu không bước đó sẽ tự bị bỏ qua (ví dụ khi trợ lý AI chưa bật).
  */
 
@@ -10,10 +10,10 @@ import type { TourStep } from "./Tour";
 export const APP_TOUR: TourStep[] = [
   {
     target: ".vn-quick",
-    title: "Bắt đầu ghi bài",
+    title: "Bắt đầu viết",
     body: (
       <p>
-        Bấm <b>Trang mới</b> để ghi bài, hoặc <b>Dùng mẫu có sẵn</b> như ghi chép môn học, kế hoạch ôn thi.
+        Bấm <b>Trang mới</b> để viết ngay, hoặc <b>Dùng mẫu có sẵn</b> như kế hoạch tuần, sổ chi tiêu.
       </p>
     ),
   },
@@ -34,7 +34,7 @@ export const APP_TOUR: TourStep[] = [
   {
     target: ".vn-ai-fab",
     title: "Hỏi VietNotion",
-    body: <p>Hỏi về chính ghi chú của bạn: tóm tắt bài, lập kế hoạch ôn. Câu trả lời ghi rõ lấy từ trang nào.</p>,
+    body: <p>Hỏi về chính ghi chú của bạn: tóm tắt, tìm lại một ý, lập danh sách việc. Câu trả lời ghi rõ lấy từ trang nào.</p>,
   },
   {
     target: ".vn-tour-button",
@@ -48,21 +48,21 @@ export const PAGE_TOUR: TourStep[] = [
   {
     target: ".vn-title-input",
     title: "Đặt tên trước",
-    body: <p>Gõ tên trang, ví dụ “Sinh học – Bài 5”. Tìm lại sẽ dễ hơn nhiều.</p>,
+    body: <p>Gõ tên trang, ví dụ “Kế hoạch tuần 52”. Tìm lại sẽ dễ hơn nhiều.</p>,
   },
   {
     target: ".vn-editor-wrap",
     title: "Gõ / để chèn",
     body: (
       <p>
-        Gõ <kbd>/</kbd> để chèn danh sách, việc cần làm, bảng, hình ảnh, <b>công thức Toán</b> hoặc <b>bảng vẽ tay</b>.
+        Gõ <kbd>/</kbd> để chèn danh sách, việc cần làm, bảng, hình ảnh, <b>công thức</b> hoặc <b>bảng vẽ tay</b>.
       </p>
     ),
   },
   {
     target: ".vn-share-button",
-    title: "Học nhóm",
-    body: <p>Chia sẻ trang cho bạn cùng nhóm để cùng sửa, ai gõ gì cũng thấy ngay.</p>,
+    title: "Làm cùng người khác",
+    body: <p>Chia sẻ trang cho gia đình, bạn bè hay đồng nghiệp để cùng sửa; ai gõ gì cũng thấy ngay.</p>,
   },
   {
     target: 'button[aria-label="Lịch sử"]',

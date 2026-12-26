@@ -26,6 +26,9 @@ import { startBackgroundSync } from "./offlineSync";
 import { loadDiagramSettings } from "./editor/diagramRuntime";
 import { Archive, ArrowDownToLine, Bell, ChevronDown, CircleHelp, House, Icon, LayoutTemplate, Menu, PenLine, Plug, ScrollText, Settings, Sparkles, Stamp, Upload, Users, Zap } from "./components/icons";
 import { useAiAvailable } from "./components/modelStatus";
+import { AiSettingsDialog } from "./components/AiSettingsDialog";
+import { SkipLink } from "./components/SkipLink";
+import { Logo } from "./components/Logo";
 
 /**
  * Vỏ ứng dụng: đăng nhập, chọn không gian làm việc, cây trang, trình soạn thảo và tìm kiếm.
@@ -39,6 +42,16 @@ function flatten(nodes: TreeNode[]): Array<{ id: number; title: string; is_datab
     { id: node.id, title: node.title, is_database: node.is_database },
     ...flatten(node.children),
   ]);
+}
+
+/** Các trang cha của `id`, từ ngoài vào trong (không gồm chính nó); không thấy thì rỗng. */
+export function trailOf(nodes: TreeNode[], id: number): Array<{ id: number; title: string }> {
+  for (const node of nodes) {
+    if (node.id === id) return [];
+    const inside = trailOf(node.children, id);
+    if (inside.length > 0 || findNode(node.children, id)) return [{ id: node.id, title: node.title }, ...inside];
+  }
+  return [];
 }
 
 /** Tìm một trang trong cây (kể cả cây được chia sẻ) để biết trang cha cũ trước khi chuyển. */
@@ -65,10 +78,11 @@ export function App() {
   const [selected, setSelected] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [chat, setChat] = useState(false);
-  // Trợ lý AI chưa được cấu hình thì ẩn mọi lối vào AI (học sinh không phải gặp lỗi "chưa cấu hình").
+  // Trợ lý AI chưa được cấu hình thì ẩn mọi lối vào AI (không ai phải gặp lỗi "chưa cấu hình").
   const aiAvailable = useAiAvailable() === true;
   // Nhóm "Cài đặt" ở thanh bên: Thành viên, Tích hợp, Nhật ký, Sao lưu, tải ghi chú về máy.
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [aiSettings, setAiSettings] = useState(false);
   // Nhập tệp từ Trang chủ/thanh bên (không cần mở trang nào trước).
   const [importingFile, setImportingFile] = useState(false);
   // Trang vừa tạo: mở ra là chọn sẵn ô tiêu đề để gõ tên ngay.
@@ -470,7 +484,7 @@ export function App() {
   const selectedTitle = selectedNode?.title ?? null;
 
   const workspaceName = workspaces?.find((item) => item.id === workspace)?.name ?? "";
-  // Mặc định riêng tư: ghi chú của học sinh không hiện cho cả nhóm nếu chưa chủ động chia sẻ.
+  // Mặc định riêng tư: ghi chú cá nhân không hiện cho cả nhóm nếu chưa chủ động chia sẻ.
   const newRootPage = (isPrivate = true) => {
     if (workspace === null) return;
     createAndOpen(api.createRootPage(workspace, "Trang không tên", isPrivate));
@@ -515,11 +529,12 @@ export function App() {
 
   return (
     <div className="vn-app">
+      <SkipLink target="vn-main" />
       {navOpen ? <div className="vn-scrim" aria-hidden="true" onClick={() => setNavOpen(false)} /> : null}
       <aside id="vn-side" className="vn-side" data-open={navOpen} aria-label="Thanh bên">
         <div className="vn-side-top">
           <div className="vn-side-brand">
-            <span className="vn-logo" aria-hidden="true">V</span>
+            <Logo size={28} />
             <select
               aria-label="Không gian làm việc"
               value={workspace ?? ""}
@@ -652,6 +667,9 @@ export function App() {
                   <span className="vn-nav-icon"><Icon as={ArrowDownToLine} /></span>Tải ghi chú về máy
                 </button>
               ) : null}
+              <button type="button" className="vn-nav-item" onClick={() => setAiSettings(true)}>
+                <span className="vn-nav-icon"><Icon as={Sparkles} /></span>Trợ lý AI
+              </button>
               <button type="button" className="vn-nav-item" onClick={() => setIntegrating(true)}>
                 <span className="vn-nav-icon"><Icon as={Plug} /></span>Tích hợp
               </button>
@@ -780,7 +798,7 @@ export function App() {
         />
       ) : null}
 
-      <main className="vn-main">
+      <main id="vn-main" className="vn-main">
         <div className="vn-mobile-bar">
           <button
             type="button"
@@ -857,6 +875,7 @@ export function App() {
             title={selectedTitle ?? "Trang"}
             workspace={workspace}
             workspaceName={workspaceName}
+            trail={trailOf([...tree, ...shared], selected)}
             pages={flatten([...tree, ...shared])}
             onOpen={openPage}
             onImported={() => void reload()}
@@ -906,6 +925,8 @@ export function App() {
       ) : null}
 
       {tour ? <Tour key={`${tour}:${selected ?? ""}`} steps={tour === "page" ? PAGE_TOUR : APP_TOUR} onClose={closeTour} /> : null}
+
+      {aiSettings ? <AiSettingsDialog onClose={() => setAiSettings(false)} /> : null}
 
       {importingFile && workspace !== null ? (
         <ImportPanel

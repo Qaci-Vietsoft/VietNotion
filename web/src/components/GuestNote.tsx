@@ -8,6 +8,8 @@ import { guestSlashCommands } from "../editor/slashCommands";
 import { clearGuestNote, defaultGuestTitle, hasGuestContent, loadGuestNote, saveGuestNote } from "../guestNote";
 import { EditorSurface } from "./EditorSurface";
 import { Panel } from "./Panel";
+import { SkipLink } from "./SkipLink";
+import { Logo } from "./Logo";
 import { ThemeButton } from "./ThemeButton";
 
 /** Tính năng chỉ có khi đăng nhập; bấm vào thì mời đăng nhập. */
@@ -119,11 +121,10 @@ export function GuestNote() {
 
   return (
     <div className="vn-guest">
+      <SkipLink target="vn-guest-main" />
       <header className="vn-guest-top">
         <a className="vn-guest-brand" href="#/" onClick={goHome}>
-          <span className="vn-logo" aria-hidden="true">
-            V
-          </span>
+          <Logo size={28} />
           VietNotion
         </a>
         <span className="vn-guest-badge">Viết thử</span>
@@ -138,7 +139,7 @@ export function GuestNote() {
           ? "Ghi chú quá lớn để giữ tạm trong trình duyệt. Đăng nhập ngay để không mất phần vừa viết."
           : "Bạn đang viết thử. Ghi chú chỉ giữ tạm trong tab này: đóng tab là mất. Đăng nhập (Google hoặc email) để lưu vào tài khoản."}
       </p>
-      <div className="vn-guest-body">
+      <main id="vn-guest-main" className="vn-guest-body">
         <div className="vn-note">
           <h1 className="vn-note-title">
             <textarea
@@ -171,7 +172,7 @@ export function GuestNote() {
             ))}
           </ul>
         </aside>
-      </div>
+      </main>
       {locked ? (
         <Panel
           title="Cần đăng nhập"

@@ -209,3 +209,42 @@ export function sameAsServer(drafts: DraftBlock[], server: ServerBlock[]): boole
   const theirs = orderSaved(server).map((block) => [block.type, block.content, JSON.stringify(block.props ?? {})]);
   return JSON.stringify(mineFlat) === JSON.stringify(theirs);
 }
+
+/** Tên mặc định máy chủ đặt cho trang mới. */
+export const UNTITLED = "Trang không tên";
+
+/**
+ * Tên lấy từ dòng chữ đầu tiên của trang, cho trang người dùng chưa đặt tên (như Ghi chú trên
+ * điện thoại): danh sách khỏi toàn "Trang không tên". Dài quá thì cắt ở ranh giới từ.
+ * Trang chưa có chữ nào thì trả `null`.
+ */
+export function titleFromFirstLine(blocks: ReadonlyArray<{ content?: unknown; children?: unknown }>, max = 60): string | null {
+  const textOf = (content: unknown): string =>
+    Array.isArray(content)
+      ? content
+          .map((item) => {
+            if (!item || typeof item !== "object") return "";
+            const inline = item as { type?: string; text?: unknown; content?: unknown };
+            if (typeof inline.text === "string") return inline.text;
+            return textOf(inline.content);
+          })
+          .join("")
+      : "";
+  const walk = (list: ReadonlyArray<{ content?: unknown; children?: unknown }>): string | null => {
+    for (const block of list) {
+      const line = textOf(block.content).replace(/\s+/g, " ").trim();
+      if (line) return line;
+      if (Array.isArray(block.children)) {
+        const inner = walk(block.children as Array<{ content?: unknown; children?: unknown }>);
+        if (inner) return inner;
+      }
+    }
+    return null;
+  };
+  const line = walk(blocks);
+  if (!line) return null;
+  if (line.length <= max) return line;
+  const cut = line.slice(0, max);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}

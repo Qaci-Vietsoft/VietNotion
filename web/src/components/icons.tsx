@@ -61,6 +61,9 @@ export {
   Sun,
   Moon,
   MonitorSmartphone,
+  Laptop,
+  Globe,
+  Smartphone,
   Settings,
 } from "lucide-react";
 

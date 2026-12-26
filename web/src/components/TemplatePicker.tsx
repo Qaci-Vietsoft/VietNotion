@@ -8,9 +8,8 @@ const ALL = "Tất cả";
 const MINE = "Của tôi";
 /** Thứ tự nhóm trong thư viện mẫu. */
 const FROM_NOTION = "Từ Notion";
-/** Nhóm mở sẵn: người dùng chính là học sinh. */
-const STUDY = "Học tập";
-const ORDER = [STUDY, "Cuộc sống", "Dự án", MINE, FROM_NOTION, "Công việc", "Thiết kế", "Làm tự do", "Kỹ thuật & Sản phẩm", "Marketing & Bán hàng", "Nhân sự"];
+/** Nhóm dùng hằng ngày đứng trước, nhóm nghề nghiệp sau; mở ra là "Tất cả". */
+const ORDER = ["Cuộc sống", "Học tập", "Công việc", "Dự án", MINE, FROM_NOTION, "Thiết kế", "Làm tự do", "Kỹ thuật & Sản phẩm", "Marketing & Bán hàng", "Nhân sự"];
 
 /**
  * Chọn một mẫu rồi tạo trang mới từ nó.
@@ -30,7 +29,7 @@ export function TemplatePicker({
   const [templates, setTemplates] = useState<TemplateSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
-  const [chosen, setCategory] = useState<string>(STUDY);
+  const [chosen, setCategory] = useState<string>(ALL);
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -62,7 +61,7 @@ export function TemplatePicker({
     const present = new Set((templates ?? []).map(groupOf));
     return [...ORDER.filter((name) => present.has(name)), ...[...present].filter((name) => !ORDER.includes(name))];
   }, [templates]);
-  // Nhóm đã chọn không còn mẫu nào (ví dụ không gian chưa có mẫu Học tập): về "Tất cả".
+  // Nhóm đã chọn không còn mẫu nào (ví dụ vừa xoá mẫu cuối cùng của nhóm): về "Tất cả".
   const category = chosen === ALL || groups.includes(chosen) ? chosen : ALL;
   const shown = useMemo(() => {
     const wanted = foldForMatch(query);
