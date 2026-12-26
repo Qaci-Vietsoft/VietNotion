@@ -1,6 +1,6 @@
 id = "vietnotion"
 name = "VietNotion"
-version = "1.7.0"
+version = "1.8.0"
 license = "MIT"
 privacy_policy = "https://github.com/Qaci-Vietsoft/VietNotion/blob/main/PRIVACY.md"
 summary = "Không gian làm việc tri thức tiếng Việt: ghi chú, cơ sở dữ liệu và hỏi đáp tài liệu"
@@ -31,7 +31,7 @@ features = [
   "Bảng vẽ toàn màn hình: viết tay bằng bút cảm ứng, hình, mũi tên, chữ và ảnh",
   "Hướng dẫn sử dụng ngay trong app, xem lại bằng nút Hướng dẫn",
 ]
-release_notes = "Bản 1.7: hướng dẫn sử dụng ngay trong app — tour ngắn tự mở lần đầu, khoanh đúng chỗ trên giao diện: tìm kiếm, cây trang, mẫu và xuất dữ liệu, Hỏi VietNotion; trong trang: lệnh /, nhận xét, chia sẻ và sửa chung, lịch sử, trợ lý AI. Xem lại bất cứ lúc nào bằng nút Hướng dẫn (?) ở chân thanh bên."
+release_notes = "Bản 1.8: logo VietNotion mới, nút đổi Sáng / Tối / Theo máy ở trang giới thiệu, nút Nhập tệp ở thanh bên và Trang chủ, đường dẫn trang ở đầu mỗi trang, mục Trợ lý AI trong Cài đặt, trang chưa đặt tên tự lấy tên từ dòng đầu. Sửa lỗi: kéo thả khối trong app desktop, gõ Telex với phím tắt Markdown, gạch chân và màu chữ mất sau khi tải lại, chữ bị nhân đôi khi mạng chậm."
 
 [[platforms]]
 os = "windows"
