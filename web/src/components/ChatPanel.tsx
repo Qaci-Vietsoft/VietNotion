@@ -114,7 +114,7 @@ export function ChatPanel({
     } catch (reason) {
       setMessages((list) => [
         ...list,
-        { kind: "error", text: reason instanceof Error ? reason.message : "Không hỏi được" },
+        { kind: "error", text: friendlyError(reason) },
       ]);
     } finally {
       setBusy(false);
@@ -202,9 +202,9 @@ export function ChatPanel({
             </p>
             <div className="vn-chat-suggest">
               {[
-                "Quy trình nghỉ phép thế nào?",
-                "Phúc lợi nhân viên gồm những gì?",
-                "Lộ trình sản phẩm quý 1 có gì?",
+                "Tóm tắt ý chính trong ghi chú của mình",
+                "Lập danh sách việc cần làm từ các trang mình có",
+                "Giải thích lại phần mình ghi chưa rõ",
               ].map((example) => (
                 <button key={example} type="button" onClick={() => send(example)}>
                   <span className="vn-nav-icon">↳</span>
@@ -350,16 +350,17 @@ export function ChatPanel({
         </div>
       </form>
 
-      <div className="vn-apps" aria-label="Kết nối ứng dụng khác">
-        <span>Sắp có: hỏi cả trong các ứng dụng khác</span>
-        {["Mail", "Lịch", "Drive", "Slack"].map((name) => (
-          <span key={name} className="vn-app-chip" title={`${name}: chưa kết nối`}>
-            {name[0]}
-          </span>
-        ))}
-      </div>
     </aside>
   );
+}
+
+/** Lời báo lỗi dễ hiểu: nói chuyện gì xảy ra và làm gì tiếp. */
+function friendlyError(reason: unknown): string {
+  const message = reason instanceof Error ? reason.message : "";
+  if (/chưa được cấu hình/i.test(message)) {
+    return "Trợ lý AI chưa được bật. Mở Cài đặt → Trợ lý AI để gắn khoá riêng, hoặc nhờ quản trị không gian bật.";
+  }
+  return message || "Chưa hỏi được. Kiểm tra mạng rồi thử lại.";
 }
 
 /** Thay `[n]` trong câu trả lời bằng nút trỏ tới nguồn số n. */

@@ -13,6 +13,7 @@
          (iOS không đọc biểu tượng trong manifest, chỉ đọc apple-touch-icon). -->
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#4338ca" />
+    <link rel="icon" type="image/svg+xml" href="/icons/vietnotion.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -23,10 +24,9 @@
       /* Màn chờ khi tải lần đầu (trước khi CSS của ứng dụng kịp nạp). */
       body { margin: 0; }
       .vn-splash { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 14px; margin: 0;
-        font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; background: #f5f5f7; color: #1d1d1f; }
+        font-family: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif; background: #f5f5f7; color: #1d1d1f; }
       .vn-splash h1 { margin: 0; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; }
-      .vn-splash-logo { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 14px;
-        background: #4338ca; color: #fff; font-size: 1.6rem; font-weight: 800; animation: vn-splash-pulse 1.4s ease-in-out infinite; }
+      .vn-splash-logo { display: block; width: 56px; height: 56px; animation: vn-splash-pulse 1.4s ease-in-out infinite; }
       .vn-splash-noscript { max-width: 32rem; margin: 0 auto; padding: 0 16px 32px; text-align: center;
         font-family: system-ui, sans-serif; color: #6e6e73; }
       @keyframes vn-splash-pulse { 50% { transform: scale(0.92); opacity: 0.75; } }
@@ -39,7 +39,7 @@
       <!-- Màn chờ trước khi React gắn vào: chỉ logo, không chữ kỹ thuật. Trình đọc màn hình vẫn
            thấy tiêu đề; lời nhắc bật JavaScript chỉ hiện khi JavaScript thật sự tắt. -->
       <main class="vn-splash" aria-busy="true">
-        <span class="vn-splash-logo" aria-hidden="true">V</span>
+        <img class="vn-splash-logo" src="/icons/vietnotion.svg" alt="" width="56" height="56" />
         <h1>VietNotion</h1>
       </main>
       <noscript>

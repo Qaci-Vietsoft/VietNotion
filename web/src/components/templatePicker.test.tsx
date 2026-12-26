@@ -35,10 +35,13 @@ afterEach(cleanup);
 describe("TemplatePicker", () => {
   it("lọc theo nhóm và tìm không dấu", async () => {
     render(<TemplatePicker workspace={1} onClose={() => {}} onCreated={() => {}} />);
-    await screen.findByText(/OKR quý/);
+    // Mở ra là "Tất cả"; chọn nhóm thì chỉ còn mẫu của nhóm đó.
+    await screen.findByText(/Ôn thi/);
+    expect(screen.getByText(/OKR quý/)).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: /Học tập/, hidden: true }));
     expect(screen.queryByText(/OKR quý/)).toBeNull();
-    expect(screen.getByText(/Ôn thi/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /Tất cả/, hidden: true }));
+    expect(screen.getByText(/OKR quý/)).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: /Của tôi/, hidden: true }));
     expect(screen.getByText(/Mẫu riêng/)).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: /Tất cả/, hidden: true }));
@@ -49,7 +52,8 @@ describe("TemplatePicker", () => {
 
   it("thêm mẫu có sẵn rồi tải lại danh sách", async () => {
     render(<TemplatePicker workspace={1} onClose={() => {}} onCreated={() => {}} />);
-    await screen.findByText(/OKR quý/);
+    await screen.findByText(/Ôn thi/);
+    fireEvent.click(screen.getByRole("tab", { name: /Tất cả/, hidden: true }));
     fireEvent.click(screen.getByRole("button", { name: /Thêm các mẫu có sẵn/, hidden: true }));
     await waitFor(() => expect(screen.getByText(/Hoá đơn/)).toBeTruthy());
     expect(added).toBe(1);
@@ -58,7 +62,8 @@ describe("TemplatePicker", () => {
 
   it("nhap_mau_notion_bang_link_roi_mo_nhom_tu_notion", async () => {
     render(<TemplatePicker workspace={1} onClose={() => {}} onCreated={() => {}} />);
-    await screen.findByText(/OKR quý/);
+    await screen.findByText(/Ôn thi/);
+    fireEvent.click(screen.getByRole("tab", { name: /Tất cả/, hidden: true }));
     fireEvent.change(screen.getByLabelText("Nhập mẫu từ Notion", { selector: "input" }), {
       target: { value: "https://www.notion.com/templates/1-1-meeting-agenda" },
     });

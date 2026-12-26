@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from "react";
 
 import { loadGuestNote } from "../guestNote";
 import { GuestNote } from "./GuestNote";
+import { Logo } from "./Logo";
 import { NetworkBackground } from "./NetworkBackground";
 import { SignIn } from "./SignIn";
+import { ThemeSwitch } from "./ThemeButton";
 
 /**
  * Phần dành cho người chưa đăng nhập: trang giới thiệu (mặc định) và trang đăng nhập riêng.
@@ -343,15 +345,10 @@ export function Landing() {
       <header className="vn-landing-nav">
         <div className="vn-landing-nav-inner">
           <a className="vn-landing-logo" href="#/">
-            <span aria-hidden="true">V</span> VietNotion
+            <Logo size={30} /> VietNotion
           </a>
           <nav aria-label="Trang giới thiệu">
-            <a href="#tinh-nang" onClick={jump("tinh-nang")}>
-              Tính năng
-            </a>
-            <a href="#ung-dung" onClick={jump("ung-dung")}>
-              Ứng dụng
-            </a>
+            <ThemeSwitch />
             <a className="vn-btn vn-btn-primary vn-btn-sm" href="#/dang-nhap">
               Đăng nhập
             </a>

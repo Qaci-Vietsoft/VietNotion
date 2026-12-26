@@ -61,6 +61,10 @@ export {
   Sun,
   Moon,
   MonitorSmartphone,
+  Laptop,
+  Globe,
+  Smartphone,
+  Settings,
 } from "lucide-react";
 
 /** Biểu tượng trang trí cạnh chữ: kích thước chuẩn 16px, ẩn khỏi cây trợ năng. */

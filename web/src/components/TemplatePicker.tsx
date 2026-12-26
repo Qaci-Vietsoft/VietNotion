@@ -8,7 +8,8 @@ const ALL = "Tất cả";
 const MINE = "Của tôi";
 /** Thứ tự nhóm trong thư viện mẫu. */
 const FROM_NOTION = "Từ Notion";
-const ORDER = [FROM_NOTION, "Công việc", "Dự án", "Kỹ thuật & Sản phẩm", "Marketing & Bán hàng", "Nhân sự", "Thiết kế", "Học tập", "Cuộc sống", "Làm tự do", MINE];
+/** Nhóm dùng hằng ngày đứng trước, nhóm nghề nghiệp sau; mở ra là "Tất cả". */
+const ORDER = ["Cuộc sống", "Học tập", "Công việc", "Dự án", MINE, FROM_NOTION, "Thiết kế", "Làm tự do", "Kỹ thuật & Sản phẩm", "Marketing & Bán hàng", "Nhân sự"];
 
 /**
  * Chọn một mẫu rồi tạo trang mới từ nó.
@@ -28,7 +29,7 @@ export function TemplatePicker({
   const [templates, setTemplates] = useState<TemplateSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
-  const [category, setCategory] = useState<string>(ALL);
+  const [chosen, setCategory] = useState<string>(ALL);
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -60,6 +61,8 @@ export function TemplatePicker({
     const present = new Set((templates ?? []).map(groupOf));
     return [...ORDER.filter((name) => present.has(name)), ...[...present].filter((name) => !ORDER.includes(name))];
   }, [templates]);
+  // Nhóm đã chọn không còn mẫu nào (ví dụ vừa xoá mẫu cuối cùng của nhóm): về "Tất cả".
+  const category = chosen === ALL || groups.includes(chosen) ? chosen : ALL;
   const shown = useMemo(() => {
     const wanted = foldForMatch(query);
     return (templates ?? []).filter(
@@ -93,14 +96,6 @@ export function TemplatePicker({
         </p>
       ) : (
         <>
-        <NotionImport
-          workspace={workspace}
-          onImported={async () => {
-            await load();
-            setCategory(FROM_NOTION);
-            setQuery("");
-          }}
-        />
         <div className="vn-template-tools">
           <input
             type="search"
@@ -147,6 +142,14 @@ export function TemplatePicker({
             );
           })}
         </div>
+        <NotionImport
+          workspace={workspace}
+          onImported={async () => {
+            await load();
+            setCategory(FROM_NOTION);
+            setQuery("");
+          }}
+        />
         <p className="vn-template-foot">
           {note ? <span role="status">{note} </span> : null}
           <button type="button" disabled={adding} onClick={addStarters}>
@@ -162,7 +165,8 @@ export function TemplatePicker({
 
 /** Tách biểu tượng ở đầu tên mẫu ("📋 Biên bản họp") để vẽ lên ảnh bìa. */
 function splitIcon(title: string): { icon: string; name: string } {
-  const match = /^(\p{Extended_Pictographic}\uFE0F?)\s*(.*)$/u.exec(title.trim());
+  // Cả cụm biểu tượng ghép (🧑‍🏫 = người + ZWJ + trường), không cắt đôi ở ký tự nối.
+  const match = /^(\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*)\s*(.*)$/u.exec(title.trim());
   return match ? { icon: match[1], name: match[2] } : { icon: "▦", name: title };
 }
 
@@ -178,7 +182,14 @@ function cover(group: string): string {
 /** Mô tả là một dòng Markdown nhẹ: bỏ dấu đầu dòng và dấu nhấn mạnh, cắt cho vừa thẻ. */
 function plain(text: string | null | undefined): string {
   if (!text) return "";
-  const clean = text.replace(/^(#+|[-*>]|\d+\.)\s*/, "").replace(/[*_`]/g, "").trim();
+  const clean = text
+    .replace(/^(#+|[-*>]|\d+\.)\s*/, "")
+    // Chỗ điền sẵn của mẫu ({{ngay}}, {{nguoitao}}) chỉ có nghĩa khi tạo trang, không để lộ ở thẻ.
+    .replace(/\{\{\s*ngay\s*\}\}/g, "hôm nay")
+    .replace(/\{\{\s*nguoitao\s*\}\}/g, "bạn")
+    .replace(/\{\{[^}]*\}\}/g, "…")
+    .replace(/[*_`]/g, "")
+    .trim();
   return clean.length > 110 ? `${clean.slice(0, 107)}…` : clean;
 }
 

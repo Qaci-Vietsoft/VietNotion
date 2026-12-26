@@ -95,3 +95,28 @@ export function ThemeButton({ placement = "up" }: { placement?: "up" | "down" })
     </div>
   );
 }
+
+/**
+ * Ba nút liền nhau Sáng / Tối / Theo máy, bấm là đổi ngay. Dùng ở thanh trên trang giới thiệu, nơi
+ * chưa cần bảng màu nhấn.
+ */
+export function ThemeSwitch() {
+  const { choice } = useTheme();
+  return (
+    <div className="vn-theme-switch" role="radiogroup" aria-label="Giao diện">
+      {MODES.map((mode) => (
+        <button
+          key={mode.id}
+          type="button"
+          role="radio"
+          aria-checked={choice === mode.id}
+          aria-label={THEME_LABEL[mode.id]}
+          title={THEME_LABEL[mode.id]}
+          onClick={() => setTheme(mode.id)}
+        >
+          <Icon as={mode.glyph} size={16} />
+        </button>
+      ))}
+    </div>
+  );
+}

@@ -70,7 +70,16 @@ export function editorOptions(setup: EditorSetup = {}) {
     schema,
     // Từ điển tiếng Việt sẵn có của BlockNote lo chữ trong thanh định dạng, menu lề và các hộp
     // thoại; nhãn danh sách lệnh thì `slashCommands.tsx` tự liệt kê.
-    dictionary: vi,
+    dictionary: {
+      ...vi,
+      // Lời gợi ý trong dòng trống: nói việc làm được, không nói "định dạng".
+      placeholders: {
+        ...vi.placeholders,
+        default: "Gõ để viết, hoặc gõ / để chèn danh sách, bảng, hình ảnh…",
+        toggleListItem: "Mục gấp mở",
+        checkListItem: "Việc cần làm",
+      },
+    },
     // Lá chắn bộ gõ tiếng Việt — ràng buộc xuyên suốt của dự án. Xem `ime.ts`.
     extensions: [VietnameseIme, RemoteCursors],
     initialContent: setup.initialContent ?? [{ type: "paragraph" as const }],

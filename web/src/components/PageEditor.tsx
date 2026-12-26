@@ -6,7 +6,7 @@ import { editorOptions } from "../editor/createEditor";
 import { blocksToDoc, editorBlockId, docToBlocks, type ServerBlock } from "../editor/serialize";
 import type { VietNotionPartialBlock } from "../editor/schema";
 import { setDiagramPage } from "../editor/diagramRuntime";
-import { sameAsServer, savePage, type IdMap } from "../pageSync";
+import { sameAsServer, savePage, SaveQueue, titleFromFirstLine, UNTITLED, type IdMap } from "../pageSync";
 import { isComposing } from "../editor/ime";
 import { TextSelection } from "@tiptap/pm/state";
 import { AssistantPanel } from "./AssistantPanel";
@@ -38,6 +38,7 @@ export function PageEditor({
   title,
   workspace,
   workspaceName = "",
+  trail = [],
   pages,
   onOpen,
   onImported,
@@ -46,7 +47,10 @@ export function PageEditor({
   onCreatedChild,
   focusComment = null,
   focusBlock = null,
+  fresh = false,
 }: {
+  /** Trang vừa được tạo: chọn sẵn ô tiêu đề để gõ tên ngay, khỏi phải xoá "Trang không tên". */
+  fresh?: boolean;
   /** Mở từ một thông báo: mở khung nhận xét và cuộn tới nhận xét này. */
   focusComment?: number | null;
   /** Khối cần cuộn tới sau khi mở trang (mở từ kết quả của Hỏi VietNotion). */
@@ -61,6 +65,8 @@ export function PageEditor({
   workspace: number;
   /** Hiện ở đường dẫn trên thanh trên cùng. */
   workspaceName?: string;
+  /** Các trang cha, từ ngoài vào trong, để breadcrumb chỉ đúng chỗ trang đang nằm. */
+  trail?: Array<{ id: number; title: string }>;
   /** Đổi tên hay đổi quyền xong thì cây trang bên trái phải đọc lại. */
   onRenamed?: () => void;
   /** Mọi trang trong không gian, để chọn đích khi thêm liên kết. */
@@ -114,6 +120,9 @@ export function PageEditor({
   const [draftTitle, setDraftTitle] = useState(title);
   // Tiêu đề theo máy chủ: trang không nằm trong cây (như hàng của bảng dữ liệu) vẫn hiện đúng tên.
   const [savedTitle, setSavedTitle] = useState(title);
+  /** Bản mới nhất của hai tên cho việc tự đặt tên chạy sau mỗi lần lưu (khỏi đọc nhầm giá trị cũ). */
+  const titles = useRef({ saved: title, draft: title });
+  titles.current = { saved: savedTitle, draft: draftTitle };
   const titleRef = useRef<HTMLTextAreaElement>(null);
   // Vai trò của người đang xem trên trang. Chưa biết thì coi như chỉ xem: thà chậm cho sửa một
   // nhịp còn hơn gửi một lần lưu mà máy chủ sẽ từ chối.
@@ -197,17 +206,23 @@ export function PageEditor({
   const saving = useRef(false);
   const editCount = useRef(0);
   const pullWanted = useRef(false);
+  // Mỗi lúc một lần lưu (xem `SaveQueue`); hết việc mới kéo thay đổi của người khác về.
+  const queue = useRef(new SaveQueue(() => {
+    if (pullWanted.current) pullRef.current();
+  }));
 
   const flush = useCallback(async () => {
     if (!canEditRef.current) return;
-    pendingSave.current = false;
-    saving.current = true;
-    try {
-      await flushNow();
-    } finally {
-      saving.current = false;
-      if (pullWanted.current) pullRef.current();
-    }
+    await queue.current.run(async () => {
+      pendingSave.current = false;
+      saving.current = true;
+      try {
+        await flushNow();
+      } finally {
+        saving.current = false;
+      }
+      await nameFromFirstLine();
+    });
   }, [editor, page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const flushNow = async () => {
@@ -434,6 +449,15 @@ export function PageEditor({
     setSavedTitle(title);
   }, [title]);
 
+  // Trang vừa tạo: nạp xong là chọn cả tiêu đề, gõ phím đầu tiên là thay tên luôn.
+  const freshDone = useRef(false);
+  useEffect(() => {
+    if (!fresh || freshDone.current || loading || !canEdit) return;
+    freshDone.current = true;
+    titleRef.current?.focus();
+    titleRef.current?.select();
+  }, [fresh, loading, canEdit]);
+
   // Giãn ô tiêu đề theo nội dung (kể cả khi khung chat mở làm cột trang hẹp lại).
   useEffect(() => {
     const box = titleRef.current;
@@ -462,6 +486,26 @@ export function PageEditor({
       document.removeEventListener("keydown", close);
     };
   }, [menu]);
+
+  /**
+   * Trang vẫn mang tên mặc định mà đã có chữ: đặt tên theo dòng đầu tiên. Không đụng khi người dùng
+   * đang gõ tên (ô tiêu đề đang mở) hay đã tự đặt tên.
+   */
+  async function nameFromFirstLine() {
+    if (!canEditRef.current) return;
+    const { saved, draft } = titles.current;
+    if (saved !== UNTITLED || draft !== saved || document.activeElement === titleRef.current) return;
+    const next = titleFromFirstLine(editor.document as never);
+    if (!next) return;
+    try {
+      await api.renamePage(page, next);
+      setSavedTitle(next);
+      setDraftTitle(next);
+      onRenamed?.();
+    } catch {
+      // Không đặt được tên tự động thì thôi; người dùng vẫn tự đặt được.
+    }
+  }
 
   /** Lưu tiêu đề khi rời ô tiêu đề hoặc bấm Enter; rỗng thì trả về tên cũ. */
   function commitTitle() {
@@ -544,15 +588,23 @@ export function PageEditor({
         </button>
       ) : null}
       <div className="vn-topbar">
-        <div className="vn-crumb">
+        <nav className="vn-crumb" aria-label="Vị trí trang">
           {workspaceName ? (
             <>
-              <span>{workspaceName}</span>
-              <span aria-hidden="true">/</span>
+              <span className="vn-crumb-space">{workspaceName}</span>
+              <span className="vn-crumb-space" aria-hidden="true">/</span>
             </>
           ) : null}
-          <strong>{draftTitle || title}</strong>
-        </div>
+          {trail.map((step, index) => (
+            <span key={step.id} className="vn-crumb-step" data-last-parent={index === trail.length - 1 || undefined}>
+              <button type="button" onClick={() => onOpen(step.id)}>
+                {step.title || "Trang không tên"}
+              </button>
+              <span aria-hidden="true">/</span>
+            </span>
+          ))}
+          <strong aria-current="page">{draftTitle || title}</strong>
+        </nav>
         {approval?.current ? (
           <span className="vn-approval-chip" data-status="pending" title="Tài liệu đang chờ duyệt">
             Chờ duyệt
@@ -688,7 +740,7 @@ export function PageEditor({
             rows={1}
             value={draftTitle}
             readOnly={!canEdit}
-            placeholder="Không tên"
+            placeholder="Đặt tên cho trang…"
             onChange={(event) => setDraftTitle(event.target.value.replace(/\n/g, " "))}
             onBlur={commitTitle}
             onKeyDown={(event) => {

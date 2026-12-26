@@ -108,10 +108,24 @@ async function read<T>(response: Response): Promise<T> {
         ? payload
         : payload && typeof payload === "object" && "error" in payload
           ? String((payload as { error: unknown }).error)
-          : response.statusText;
+          : statusMessage(response.status);
     throw new ApiError(response.status, detail);
   }
   return payload as T;
+}
+
+/**
+ * Câu tiếng Việt cho mã lỗi HTTP khi máy chủ (hoặc proxy đứng trước nó) không gửi kèm lý do.
+ * `statusText` của trình duyệt là tiếng Anh, và rỗng hẳn trên HTTP/2.
+ */
+export function statusMessage(status: number): string {
+  if (status === 401) return "Phiên đăng nhập đã hết. Đăng nhập lại để tiếp tục.";
+  if (status === 403) return "Bạn không có quyền làm việc này.";
+  if (status === 404) return "Không tìm thấy mục này. Có thể nó đã bị xoá.";
+  if (status === 413) return "Tệp quá lớn để tải lên.";
+  if (status === 429) return "Bạn thao tác hơi nhanh. Đợi một chút rồi thử lại.";
+  if (status >= 500) return "Máy chủ đang gặp sự cố. Thử lại sau ít phút.";
+  return `Yêu cầu không thành công (mã ${status}). Thử lại.`;
 }
 
 /** Gửi nguyên byte của một tệp; dùng cho nhập tệp và tải ảnh lên. */
