@@ -23,7 +23,8 @@ import { firebaseSignOut } from "./firebase";
 import { forgetAll } from "./offline";
 import { startBackgroundSync } from "./offlineSync";
 import { loadDiagramSettings } from "./editor/diagramRuntime";
-import { Archive, Bell, CircleHelp, House, Icon, LayoutTemplate, Menu, PenLine, Plug, ScrollText, Sparkles, Stamp, Users, Zap } from "./components/icons";
+import { Archive, ArrowDownToLine, Bell, ChevronDown, CircleHelp, House, Icon, LayoutTemplate, Menu, PenLine, Plug, ScrollText, Settings, Sparkles, Stamp, Users, Zap } from "./components/icons";
+import { useAiAvailable } from "./components/modelStatus";
 
 /**
  * Vỏ ứng dụng: đăng nhập, chọn không gian làm việc, cây trang, trình soạn thảo và tìm kiếm.
@@ -63,6 +64,12 @@ export function App() {
   const [selected, setSelected] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [chat, setChat] = useState(false);
+  // Trợ lý AI chưa được cấu hình thì ẩn mọi lối vào AI (học sinh không phải gặp lỗi "chưa cấu hình").
+  const aiAvailable = useAiAvailable() === true;
+  // Nhóm "Cài đặt" ở thanh bên: Thành viên, Tích hợp, Nhật ký, Sao lưu, tải ghi chú về máy.
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // Trang vừa tạo: mở ra là chọn sẵn ô tiêu đề để gõ tên ngay.
+  const [freshPage, setFreshPage] = useState<number | null>(null);
   const [inbox, setInbox] = useState<{ unread: number; items: AppNotification[] }>({ unread: 0, items: [] });
   const [bell, setBell] = useState(false);
   const [people, setPeople] = useState(false);
@@ -121,6 +128,7 @@ export function App() {
     setNotice(null);
     setFocusComment(null);
     setFocusBlock(null);
+    setFreshPage(null);
     setSelected(page);
   }, []);
 
@@ -379,6 +387,7 @@ export function App() {
       .then(async (created) => {
         await reload();
         setNotice(null);
+        setFreshPage(created.id);
         setSelected(created.id);
       })
       .catch((reason: Error) => setError(reason.message));
@@ -458,12 +467,35 @@ export function App() {
   const selectedTitle = selectedNode?.title ?? null;
 
   const workspaceName = workspaces?.find((item) => item.id === workspace)?.name ?? "";
-  const newRootPage = (isPrivate = false) => {
+  // Mặc định riêng tư: ghi chú của học sinh không hiện cho cả nhóm nếu chưa chủ động chia sẻ.
+  const newRootPage = (isPrivate = true) => {
     if (workspace === null) return;
     createAndOpen(api.createRootPage(workspace, "Trang không tên", isPrivate));
   };
   // Khách chỉ làm việc trong trang được mời: không tạo trang ngoài cùng (máy chủ cũng chặn).
   const isGuest = workspaces?.find((item) => item.id === workspace)?.role === "guest";
+  const isAdmin = workspaces?.find((item) => item.id === workspace)?.role === "admin";
+  /** Tải mọi ghi chú đang xem được về máy (tệp nén Markdown); báo kết quả ở dải thông báo. */
+  const downloadAll = async () => {
+    if (workspace === null) return;
+    setNotice("Đang chuẩn bị tệp…");
+    try {
+      const { blob, excluded } = await api.exportWorkspace(workspace);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${workspaceName || "vietnotion"}.zip`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      setNotice(
+        excluded
+          ? `Đã tải về máy. ${excluded} trang không có trong tệp vì bạn không có quyền xem.`
+          : "Đã tải mọi ghi chú về máy (tệp .zip).",
+      );
+    } catch (reason) {
+      setNotice(reason instanceof Error ? reason.message : "Chưa tải được, thử lại sau nhé.");
+    }
+  };
 
   return (
     <div className="vn-app">
@@ -515,14 +547,16 @@ export function App() {
           <button type="button" className="vn-nav-item" onClick={() => setPicking(true)}>
             <span className="vn-nav-icon"><Icon as={LayoutTemplate} /></span>Thư viện mẫu
           </button>
-          <button
-            type="button"
-            className="vn-nav-item"
-            aria-pressed={chat}
-            onClick={() => setChat((open) => !open)}
-          >
-            <span className="vn-nav-icon is-ai"><Icon as={Sparkles} /></span>Hỏi VietNotion
-          </button>
+          {aiAvailable ? (
+            <button
+              type="button"
+              className="vn-nav-item"
+              aria-pressed={chat}
+              onClick={() => setChat((open) => !open)}
+            >
+              <span className="vn-nav-icon is-ai"><Icon as={Sparkles} /></span>Hỏi VietNotion
+            </button>
+          ) : null}
           <button
             type="button"
             className="vn-nav-item"
@@ -560,26 +594,45 @@ export function App() {
               ))}
             </div>
           ) : null}
-          <button type="button" className="vn-nav-item" onClick={() => setPeople(true)}>
-            <span className="vn-nav-icon"><Icon as={Users} /></span>Thành viên
-          </button>
           {reviews.length ? (
             <button type="button" className="vn-nav-item" onClick={() => setReviewList(true)}>
               <span className="vn-nav-icon"><Icon as={Stamp} /></span>Chờ tôi duyệt ({reviews.length})
             </button>
           ) : null}
-          {workspaces?.find((item) => item.id === workspace)?.role === "admin" ? (
-            <button type="button" className="vn-nav-item" onClick={() => setAuditing(true)}>
-              <span className="vn-nav-icon"><Icon as={ScrollText} /></span>Nhật ký
-            </button>
-          ) : null}
-          <button type="button" className="vn-nav-item" onClick={() => setIntegrating(true)}>
-            <span className="vn-nav-icon"><Icon as={Plug} /></span>Tích hợp
+          <button
+            type="button"
+            className="vn-nav-item"
+            aria-expanded={settingsOpen}
+            aria-controls="vn-settings"
+            onClick={() => setSettingsOpen((open) => !open)}
+          >
+            <span className="vn-nav-icon"><Icon as={Settings} /></span>Cài đặt
+            <span className="vn-nav-chevron" data-open={settingsOpen}><Icon as={ChevronDown} size={14} /></span>
           </button>
-          {workspaces?.find((item) => item.id === workspace)?.role === "admin" ? (
-            <button type="button" className="vn-nav-item" onClick={() => setBackingUp(true)}>
-              <span className="vn-nav-icon"><Icon as={Archive} /></span>Sao lưu
-            </button>
+          {settingsOpen ? (
+            <div id="vn-settings" className="vn-nav-sub">
+              <button type="button" className="vn-nav-item" onClick={() => setPeople(true)}>
+                <span className="vn-nav-icon"><Icon as={Users} /></span>Thành viên
+              </button>
+              {isAdmin ? (
+                <button type="button" className="vn-nav-item" onClick={() => setBackingUp(true)}>
+                  <span className="vn-nav-icon"><Icon as={Archive} /></span>Sao lưu
+                </button>
+              ) : null}
+              {workspace !== null ? (
+                <button type="button" className="vn-nav-item" onClick={() => void downloadAll()}>
+                  <span className="vn-nav-icon"><Icon as={ArrowDownToLine} /></span>Tải ghi chú về máy
+                </button>
+              ) : null}
+              <button type="button" className="vn-nav-item" onClick={() => setIntegrating(true)}>
+                <span className="vn-nav-icon"><Icon as={Plug} /></span>Tích hợp
+              </button>
+              {isAdmin ? (
+                <button type="button" className="vn-nav-item" onClick={() => setAuditing(true)}>
+                  <span className="vn-nav-icon"><Icon as={ScrollText} /></span>Nhật ký
+                </button>
+              ) : null}
+            </div>
           ) : null}
         </nav>
         <div className="vn-side-scroll">
@@ -593,7 +646,7 @@ export function App() {
             onCreateRoot={isGuest ? undefined : newRootPage}
             onCreateChild={(parent) => createAndOpen(api.createChild(parent, "Trang không tên"))}
             onTrash={(page) => {
-              if (!window.confirm("Bỏ trang này và cả cây con vào thùng rác?")) return;
+              if (!window.confirm("Chuyển trang này (và các trang bên trong) vào thùng rác? Bạn vẫn lấy lại được.")) return;
               if (selected === page) setSelected(null);
               guard(api.trashPage(page));
             }}
@@ -771,6 +824,7 @@ export function App() {
             key={`${selected}:${focusComment ?? ""}:${focusBlock ?? ""}`}
             focusComment={focusComment}
             focusBlock={focusBlock}
+            fresh={selected === freshPage}
             page={selected}
             title={selectedTitle ?? "Trang"}
             workspace={workspace}
@@ -792,19 +846,7 @@ export function App() {
             onOpen={openPage}
             onNewPage={() => newRootPage()}
             onTemplates={() => setPicking(true)}
-            onAsk={() => setChat(true)}
-            onExport={async () => {
-              const { blob, excluded } = await api.exportWorkspace(workspace);
-              const url = URL.createObjectURL(blob);
-              const link = document.createElement("a");
-              link.href = url;
-              link.download = `${workspaceName || "vietnotion"}.zip`;
-              link.click();
-              setTimeout(() => URL.revokeObjectURL(url), 10_000);
-              return excluded
-                ? `Đã tải tệp nén. ${excluded} trang không có trong bản xuất vì bạn không có quyền xem.`
-                : "Đã tải tệp nén cả không gian.";
-            }}
+            onAsk={aiAvailable ? () => setChat(true) : undefined}
           />
         ) : null}
       </main>
@@ -822,7 +864,7 @@ export function App() {
             setFocusBlock(block ?? null);
           }}
         />
-      ) : (
+      ) : aiAvailable ? (
         <button
           type="button"
           className="vn-ai-fab"
@@ -832,7 +874,7 @@ export function App() {
         >
           <Icon as={Sparkles} size={20} />
         </button>
-      )}
+      ) : null}
 
       {tour ? <Tour key={`${tour}:${selected ?? ""}`} steps={tour === "page" ? PAGE_TOUR : APP_TOUR} onClose={closeTour} /> : null}
 

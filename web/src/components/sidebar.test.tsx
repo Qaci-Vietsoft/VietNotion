@@ -86,21 +86,21 @@ describe("thanh bên chia mục như Notion", () => {
   it("trang_chung_va_trang_rieng_nam_o_hai_muc_moi_muc_co_nut_tao_dung_loai", () => {
     const on = handlers();
     render(<Sidebar tree={buildTree(roots, [10, 11])} trash={[]} selected={null} workspaceName="Công ty" {...on} />);
-    const common = screen.getByRole("region", { name: "Không gian chung" });
-    const personal = screen.getByRole("region", { name: "Riêng tư" });
+    const common = screen.getByRole("region", { name: "Cả nhóm" });
+    const personal = screen.getByRole("region", { name: "Của tôi" });
     expect(common.textContent).toContain("Sổ tay");
     expect(common.textContent).not.toContain("Nháp của tôi");
     expect(personal.textContent).toContain("Nháp của tôi");
-    fireEvent.click(screen.getByRole("button", { name: "Trang mới cho cả không gian" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trang mới cho cả nhóm" }));
     expect(on.onCreateRoot).toHaveBeenLastCalledWith(false);
-    fireEvent.click(screen.getByRole("button", { name: "Trang riêng tư mới" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trang mới của tôi" }));
     expect(on.onCreateRoot).toHaveBeenLastCalledWith(true);
   });
 
   it("khach_khong_co_nut_tao_trang_ngoai_cung", () => {
     const { onCreateRoot: _unused, ...rest } = handlers();
     render(<Sidebar tree={buildTree([roots[0]], [10])} trash={[]} selected={null} {...rest} />);
-    expect(screen.queryByRole("button", { name: "Trang mới cho cả không gian" })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Riêng tư" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Trang mới cho cả nhóm" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Của tôi" })).toBeNull();
   });
 });

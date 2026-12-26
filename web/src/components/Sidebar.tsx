@@ -122,7 +122,8 @@ function Row({
 }
 
 export function Sidebar(props: SidebarProps) {
-  // Trang ngoài cùng chia hai mục như Notion: mở cho cả không gian, và riêng của mình.
+  // Trang ngoài cùng chia hai mục: của riêng mình (đứng trước, vì trang mới mặc định riêng tư) và
+  // mở cho cả nhóm.
   const common = props.tree.filter((node) => node.shared_with_workspace !== false);
   const personal = props.tree.filter((node) => node.shared_with_workspace === false);
   const dropToRoot = {
@@ -134,38 +135,15 @@ export function Sidebar(props: SidebarProps) {
   };
   return (
     <nav className="vn-sidebar">
-      <section aria-label="Không gian chung">
-        <div className="vn-sidebar-head">
-          <h2 title={props.workspaceName ? `Mọi thành viên “${props.workspaceName}” thấy và sửa được` : undefined}>
-            Không gian chung
-          </h2>
-          {props.onCreateRoot ? (
-            <button
-              type="button"
-              title="Trang mới cho cả không gian"
-              aria-label="Trang mới cho cả không gian"
-              onClick={() => props.onCreateRoot?.(false)}
-            >
-              <Icon as={Plus} size={16} />
-            </button>
-          ) : null}
-        </div>
-        <ul className="vn-tree" {...dropToRoot}>
-          {common.map((node) => (
-            <Row key={node.id} node={node} depth={0} props={props} />
-          ))}
-        </ul>
-        {common.length === 0 ? <p className="vn-hint">Chưa có trang chung nào.</p> : null}
-      </section>
       {props.onCreateRoot || personal.length ? (
-        <section aria-label="Riêng tư">
+        <section aria-label="Của tôi">
           <div className="vn-sidebar-head">
-            <h2 title="Chỉ bạn thấy, trừ khi bạn chia sẻ">Riêng tư</h2>
+            <h2 title="Chỉ bạn thấy, trừ khi bạn chia sẻ">Của tôi</h2>
             {props.onCreateRoot ? (
               <button
                 type="button"
-                title="Trang riêng tư mới"
-                aria-label="Trang riêng tư mới"
+                title="Trang mới của tôi"
+                aria-label="Trang mới của tôi"
                 onClick={() => props.onCreateRoot?.(true)}
               >
                 <Icon as={Plus} size={16} />
@@ -177,9 +155,32 @@ export function Sidebar(props: SidebarProps) {
               <Row key={node.id} node={node} depth={0} props={props} />
             ))}
           </ul>
-          {personal.length === 0 ? <p className="vn-hint">Trang chỉ bạn thấy sẽ nằm ở đây.</p> : null}
+          {personal.length === 0 ? <p className="vn-hint">Trang chỉ mình bạn thấy sẽ nằm ở đây.</p> : null}
         </section>
       ) : null}
+      <section aria-label="Cả nhóm">
+        <div className="vn-sidebar-head">
+          <h2 title={props.workspaceName ? `Mọi thành viên “${props.workspaceName}” thấy và sửa được` : "Mọi thành viên thấy và sửa được"}>
+            Cả nhóm
+          </h2>
+          {props.onCreateRoot ? (
+            <button
+              type="button"
+              title="Trang mới cho cả nhóm"
+              aria-label="Trang mới cho cả nhóm"
+              onClick={() => props.onCreateRoot?.(false)}
+            >
+              <Icon as={Plus} size={16} />
+            </button>
+          ) : null}
+        </div>
+        <ul className="vn-tree" {...dropToRoot}>
+          {common.map((node) => (
+            <Row key={node.id} node={node} depth={0} props={props} />
+          ))}
+        </ul>
+        {common.length === 0 ? <p className="vn-hint">Trang cả nhóm cùng xem sẽ nằm ở đây.</p> : null}
+      </section>
       {props.shared?.length ? (
         <section className="vn-shared" aria-label="Được chia sẻ với tôi">
           <h3>Được chia sẻ với tôi</h3>

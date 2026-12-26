@@ -45,6 +45,34 @@ export function useModelStatus(): AiStatus | null {
   return status;
 }
 
+/**
+ * Trợ lý AI có dùng được không, để vỏ ứng dụng biết nên hiện lối vào AI hay không.
+ *
+ * Máy chủ chưa cấu hình dịch vụ AI (`kind: "none"`) và người dùng không dùng khoá riêng thì mọi câu
+ * hỏi đều lỗi "Dịch vụ chưa được cấu hình": khi đó ẩn hẳn nút ✦, mục điều hướng và thẻ ở Trang chủ,
+ * thay vì mời học sinh vào một chỗ chắc chắn báo lỗi. `null` khi chưa biết (đang hỏi máy chủ).
+ * Chỉ hỏi một lần, không nạp sẵn mô hình (việc đó để khung AI làm khi được mở).
+ */
+export function useAiAvailable(): boolean | null {
+  const choice = useAiChoice();
+  const own = ownKeyActive(choice) && choice.vendor !== "default";
+  const [kind, setKind] = useState<AiStatus["kind"] | null>(null);
+  useEffect(() => {
+    if (own) return;
+    let stopped = false;
+    api
+      .aiStatus()
+      .then((next) => !stopped && setKind(next.kind))
+      // Không hỏi được (mất mạng): cứ hiện, khung AI tự báo lỗi kèm cách xử lý.
+      .catch(() => !stopped && setKind("model"));
+    return () => {
+      stopped = true;
+    };
+  }, [own]);
+  if (own) return true;
+  return kind === null ? null : kind !== "none";
+}
+
 /** Tên mô hình dễ đọc: "gemma3:4b" → "Gemma 3 4B". */
 export function modelName(model: string | undefined): string {
   if (!model) return "mô hình";

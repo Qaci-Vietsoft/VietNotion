@@ -1,6 +1,5 @@
-import { useState } from "react";
 import type { PageNode } from "../api";
-import { ArrowDownToLine, FileText, Icon, LayoutTemplate, PenLine, Sparkles } from "./icons";
+import { FileText, Icon, LayoutTemplate, PenLine, Sparkles } from "./icons";
 
 /**
  * Trang chủ của một không gian: lời chào, vài lối tắt, và thư viện mọi trang đang xem được.
@@ -23,75 +22,54 @@ function greeting(now = new Date()): string {
 
 export function Home({
   name,
-  workspaceName,
   pages,
   onOpen,
   onNewPage,
   onTemplates,
   onAsk,
-  onExport,
 }: {
   name: string | null;
-  workspaceName: string;
+  /** Giữ để tương thích chỗ gọi; Trang chủ không còn nhắc tên không gian. */
+  workspaceName?: string;
   pages: HomePage[];
   onOpen: (page: number) => void;
   onNewPage: () => void;
   onTemplates: () => void;
-  onAsk: () => void;
-  /** Xuất cả không gian ra tệp nén; trả câu báo kết quả để hiện ngay dưới nút. */
-  onExport?: () => Promise<string>;
+  /** Không có khi trợ lý AI chưa được bật: khi đó không hiện thẻ Hỏi VietNotion. */
+  onAsk?: () => void;
 }) {
-  const [exporting, setExporting] = useState(false);
-  const [exported, setExported] = useState<string | null>(null);
   return (
     <div className="vn-home">
       <h1>
         {greeting()}
         {name ? `, ${name}` : ""}
       </h1>
-      <p>Không gian “{workspaceName}” · {pages.length} trang bạn xem được</p>
+      <p>Hôm nay bạn muốn ghi gì?</p>
 
       <div className="vn-quick">
-        <button type="button" onClick={onNewPage}>
+        <button type="button" className="is-primary" onClick={onNewPage}>
           <span className="vn-quick-icon"><Icon as={PenLine} size={18} /></span>
           <strong>Trang mới</strong>
-          <span>Bắt đầu từ một trang trống</span>
+          <span>Ghi bài, ghi chú, việc cần làm</span>
         </button>
         <button type="button" onClick={onTemplates}>
           <span className="vn-quick-icon"><Icon as={LayoutTemplate} size={18} /></span>
-          <strong>Thư viện mẫu</strong>
-          <span>Biên bản họp, kế hoạch, onboarding…</span>
+          <strong>Dùng mẫu có sẵn</strong>
+          <span>Ghi chép môn học, kế hoạch ôn thi, thời gian biểu…</span>
         </button>
-        <button type="button" onClick={onAsk}>
-          <span className="vn-quick-icon is-ai"><Icon as={Sparkles} size={18} /></span>
-          <strong>Hỏi VietNotion</strong>
-          <span>Hỏi đáp trên tài liệu, có dẫn nguồn</span>
-        </button>
-        {onExport ? (
-          <button
-            type="button"
-            disabled={exporting}
-            onClick={() => {
-              setExporting(true);
-              setExported(null);
-              onExport()
-                .then(setExported)
-                .catch((reason: Error) => setExported(reason.message))
-                .finally(() => setExporting(false));
-            }}
-          >
-            <span className="vn-quick-icon"><Icon as={ArrowDownToLine} size={18} /></span>
-            <strong>{exporting ? "Đang xuất…" : "Xuất toàn bộ"}</strong>
-            <span>Tệp .zip Markdown kèm tệp đính kèm, chỉ phần bạn xem được</span>
+        {onAsk ? (
+          <button type="button" onClick={onAsk}>
+            <span className="vn-quick-icon is-ai"><Icon as={Sparkles} size={18} /></span>
+            <strong>Hỏi VietNotion</strong>
+            <span>Hỏi về ghi chú của bạn, có chỉ rõ lấy từ trang nào</span>
           </button>
         ) : null}
       </div>
-      {exported ? <p className="vn-hint" role="status">{exported}</p> : null}
 
-      <section className="vn-library" aria-label="Thư viện trang">
-        <h2>Thư viện</h2>
+      <section className="vn-library" aria-label="Trang của bạn">
+        <h2>Trang của bạn{pages.length ? <span className="vn-count"> · {pages.length}</span> : null}</h2>
         {pages.length === 0 ? (
-          <p className="vn-hint">Chưa có trang nào. Bấm “Trang mới” hoặc chọn một mẫu để bắt đầu.</p>
+          <p className="vn-hint">Chưa có trang nào. Bấm “Trang mới” để ghi bài đầu tiên, hoặc chọn một mẫu có sẵn.</p>
         ) : (
           <ul>
             {pages.map((page) => (

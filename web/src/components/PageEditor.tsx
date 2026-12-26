@@ -46,7 +46,10 @@ export function PageEditor({
   onCreatedChild,
   focusComment = null,
   focusBlock = null,
+  fresh = false,
 }: {
+  /** Trang vừa được tạo: chọn sẵn ô tiêu đề để gõ tên ngay, khỏi phải xoá "Trang không tên". */
+  fresh?: boolean;
   /** Mở từ một thông báo: mở khung nhận xét và cuộn tới nhận xét này. */
   focusComment?: number | null;
   /** Khối cần cuộn tới sau khi mở trang (mở từ kết quả của Hỏi VietNotion). */
@@ -434,6 +437,15 @@ export function PageEditor({
     setSavedTitle(title);
   }, [title]);
 
+  // Trang vừa tạo: nạp xong là chọn cả tiêu đề, gõ phím đầu tiên là thay tên luôn.
+  const freshDone = useRef(false);
+  useEffect(() => {
+    if (!fresh || freshDone.current || loading || !canEdit) return;
+    freshDone.current = true;
+    titleRef.current?.focus();
+    titleRef.current?.select();
+  }, [fresh, loading, canEdit]);
+
   // Giãn ô tiêu đề theo nội dung (kể cả khi khung chat mở làm cột trang hẹp lại).
   useEffect(() => {
     const box = titleRef.current;
@@ -688,7 +700,7 @@ export function PageEditor({
             rows={1}
             value={draftTitle}
             readOnly={!canEdit}
-            placeholder="Không tên"
+            placeholder="Đặt tên cho trang…"
             onChange={(event) => setDraftTitle(event.target.value.replace(/\n/g, " "))}
             onBlur={commitTitle}
             onKeyDown={(event) => {

@@ -74,6 +74,10 @@ export function LinksPanel({
         ) : null}
       </div>
       {error ? <p className="vn-error">{error}</p> : null}
+      {/* Chưa có liên kết nào cả hai chiều: một dòng gợi ý thay cho hai cột trống. */}
+      {outgoing.length === 0 && incoming.length === 0 ? (
+        <p className="vn-hint">Nối trang này với bài liên quan để mở nhanh từ đây.</p>
+      ) : (
       <div className="vn-links-grid">
         <div>
           <h3>Trang này trỏ tới</h3>
@@ -114,6 +118,7 @@ export function LinksPanel({
           )}
         </div>
       </div>
+      )}
       {adding ? (
         <Panel title="Liên kết tới trang" onClose={() => setAdding(false)}>
           <input

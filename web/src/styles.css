@@ -175,7 +175,7 @@ textarea {
 
 .vn-hint {
   color: var(--vn-muted);
-  font-size: 0.86rem;
+  font-size: 0.875rem;
 }
 
 /* Đăng nhập ---------------------------------------------------------------- */
@@ -208,7 +208,7 @@ textarea {
 
 .vn-signin-or {
   color: var(--vn-muted);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   text-align: center;
 }
 
@@ -309,7 +309,7 @@ textarea {
   inset-block-start: 14px;
   inset-inline-start: 16px;
   color: var(--vn-muted);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   text-decoration: none;
 }
 
@@ -372,14 +372,14 @@ textarea {
   color: #1f1f1f;
   border: 1px solid #747775;
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: 1rem;
 }
 
 .vn-auth-card form .vn-google-button:hover:not(:disabled) { background: #f2f2f2; }
 .vn-auth-card form .vn-google-button:disabled { opacity: 0.6; }
 
 .vn-signin-hint {
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   line-height: 1.45;
   color: var(--vn-muted);
   text-align: center;
@@ -388,7 +388,7 @@ textarea {
 .vn-auth-legal {
   margin: 4px 0 0;
   color: var(--vn-muted);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   line-height: 1.45;
 }
 
@@ -408,7 +408,7 @@ textarea {
   padding: 8px 12px;
   border-radius: var(--vn-radius-sm);
   background: var(--vn-tint-purple);
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   line-height: 1.45;
 }
 
@@ -445,7 +445,7 @@ textarea {
   border-radius: 999px;
   border: 1px solid var(--vn-border);
   color: var(--vn-muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   white-space: nowrap;
 }
 
@@ -459,7 +459,7 @@ textarea {
   margin: 0;
   padding: 8px 20px;
   background: var(--vn-accent-tint);
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   line-height: 1.45;
   text-align: center;
 }
@@ -492,7 +492,7 @@ textarea {
 
 .vn-guest-more h2 {
   margin: 0 0 8px;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--vn-muted);
 }
 
@@ -519,8 +519,8 @@ textarea {
 
 .vn-guest-more button:hover { background: var(--vn-hover, rgba(127, 127, 127, 0.12)); }
 
-.vn-guest-more strong { display: block; font-size: 0.86rem; }
-.vn-guest-more small { display: block; color: var(--vn-muted); font-size: 0.76rem; line-height: 1.35; }
+.vn-guest-more strong { display: block; font-size: 0.875rem; }
+.vn-guest-more small { display: block; color: var(--vn-muted); font-size: 0.8125rem; line-height: 1.35; }
 
 .vn-guest .vn-panel-foot .vn-primary {
   background: var(--vn-primary);
@@ -593,7 +593,7 @@ textarea {
   padding: 0 18px;
   border-radius: 10px;
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: 1rem;
   transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
 }
 
@@ -601,7 +601,7 @@ textarea {
 .vn-btn-primary:hover { background: color-mix(in srgb, var(--vn-primary) 88%, black); }
 .vn-btn-outline { border: 1px solid var(--vn-primary); color: var(--vn-primary) !important; background: transparent; }
 .vn-btn-outline:hover { background: color-mix(in srgb, var(--vn-primary) 8%, transparent); }
-.vn-btn-sm { min-height: 34px; padding: 0 14px; font-size: 0.88rem; }
+.vn-btn-sm { min-height: 34px; padding: 0 14px; font-size: 0.9375rem; }
 .vn-btn:focus-visible { outline: 2px solid var(--vn-focus); outline-offset: 2px; }
 
 .vn-landing-nav {
@@ -635,7 +635,7 @@ textarea {
   color: #fff;
 }
 
-.vn-landing-nav nav { display: flex; align-items: center; gap: clamp(12px, 2.5vw, 28px); font-size: 0.9rem; }
+.vn-landing-nav nav { display: flex; align-items: center; gap: clamp(12px, 2.5vw, 28px); font-size: 0.9375rem; }
 .vn-landing-nav nav a:not(.vn-btn):hover { color: var(--vn-primary); }
 
 /* Hero chia đôi. */
@@ -650,7 +650,7 @@ textarea {
 }
 
 .vn-hero-copy { animation: vn-rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.vn-hero-brand { margin: 0 0 10px; color: var(--vn-primary); font-weight: 700; font-size: 0.95rem; }
+.vn-hero-brand { margin: 0 0 10px; color: var(--vn-primary); font-weight: 700; font-size: 1rem; }
 
 .vn-hero h1 {
   margin: 0;
@@ -662,7 +662,7 @@ textarea {
 .vn-hero-lead { margin: 18px 0 0; max-width: 520px; color: var(--vn-body); font-size: clamp(1rem, 1.2vw, 1.0625rem); line-height: 1.6; }
 .vn-landing-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-block-start: 26px; }
 .vn-landing-cta.is-center { justify-content: center; }
-.vn-hero-note { margin: 12px 0 0; color: var(--vn-muted); font-size: 0.85rem; }
+.vn-hero-note { margin: 12px 0 0; color: var(--vn-muted); font-size: 0.875rem; }
 
 .vn-hero-visual {
   position: relative;
@@ -711,7 +711,7 @@ textarea {
   border-radius: 999px;
   background: #fff;
   color: #1d1d1f;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 600;
   white-space: nowrap;
   box-shadow: 0 10px 28px rgb(29 29 31 / 16%), 0 0 0 1px rgb(29 29 31 / 6%);
@@ -751,7 +751,7 @@ textarea {
 .vn-chip-1 { inset-block-end: 12%; inset-inline-end: -14px; animation-delay: -2s !important; }
 .vn-chip-2 { inset-block-end: -18px; inset-inline-start: 30%; animation-delay: -4s !important; }
 
-.vn-eyebrow { margin: 0 0 12px; color: #a5b4fc; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.02em; }
+.vn-eyebrow { margin: 0 0 12px; color: #a5b4fc; font-weight: 700; font-size: 0.875rem; letter-spacing: 0.02em; }
 .vn-band-light .vn-eyebrow { color: var(--vn-primary); }
 
 .vn-band-copy h2 {
@@ -787,10 +787,10 @@ textarea {
   backdrop-filter: blur(12px);
   box-shadow: 0 18px 44px rgb(0 0 0 / 28%);
   color: #1d1d1f;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 
-.vn-landing-chat strong { color: #4338ca; font-size: 0.8rem; }
+.vn-landing-chat strong { color: #4338ca; font-size: 0.875rem; }
 .vn-landing-question { margin: 0; padding: 9px 12px; border-radius: 12px; background: #ececfb; font-weight: 600; min-height: 1.4em; }
 
 .vn-caret {
@@ -815,7 +815,7 @@ textarea {
   border-radius: 999px;
   background: #e8f5ec;
   color: #166534;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 /* "Đang xem" (dải chia sẻ): chữ cái đầu, không dùng ảnh người thật. */
@@ -830,7 +830,7 @@ textarea {
   border-radius: 999px;
   background: #fff;
   color: #1d1d1f;
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   font-weight: 600;
   box-shadow: 0 12px 32px rgb(0 0 0 / 25%);
 }
@@ -889,7 +889,7 @@ textarea {
 
 .vn-landing-search li { display: grid; gap: 2px; padding: 10px 14px; border-radius: 10px; }
 .vn-landing-search li:first-child { background: var(--vn-tint-blue); }
-.vn-landing-search li span { color: var(--vn-muted); font-size: 0.88rem; }
+.vn-landing-search li span { color: var(--vn-muted); font-size: 0.9375rem; }
 .vn-landing-search mark { background: #fde68a; color: inherit; border-radius: 3px; padding: 0 2px; }
 
 /* Điểm mạnh, lời mời cuối, chân trang. */
@@ -942,7 +942,7 @@ textarea {
   margin: 0 auto;
   padding: 18px max(72px, clamp(16px, 4vw, 32px)) 28px clamp(16px, 4vw, 32px);
   border-block-start: 1px solid #3f3f46;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .vn-landing-pause {
@@ -957,7 +957,7 @@ textarea {
   border-radius: 50%;
   background: var(--vn-surface);
   color: var(--vn-text);
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   box-shadow: var(--vn-shadow);
 }
 
@@ -987,7 +987,7 @@ textarea {
 
 @media (max-width: 560px) {
   .vn-landing-nav nav a:not(.vn-btn) { display: none; }
-  .vn-chip { font-size: 0.78rem; padding: 6px 11px; }
+  .vn-chip { font-size: 0.8125rem; padding: 6px 11px; }
   .vn-chip-2 { display: none; }
   .vn-landing-chat { position: relative; inset: auto; margin: -24px auto 0; width: 92%; }
 }
@@ -1026,7 +1026,7 @@ textarea {
 }
 
 .vn-sidebar h2 {
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--vn-muted);
@@ -1095,7 +1095,7 @@ textarea {
 
 .vn-trash h3,
 .vn-shared h3 {
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   color: var(--vn-muted);
 }
 
@@ -1110,7 +1110,7 @@ textarea {
   display: flex;
   justify-content: space-between;
   gap: 6px;
-  font-size: 0.88rem;
+  font-size: 0.9375rem;
 }
 
 /* Tìm kiếm ---------------------------------------------------------------- */
@@ -1150,7 +1150,7 @@ textarea {
 
 .vn-search-results span {
   color: var(--vn-muted);
-  font-size: 0.84rem;
+  font-size: 0.875rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1195,7 +1195,7 @@ textarea {
 }
 
 .vn-save-state {
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   color: var(--vn-muted);
 }
 
@@ -1311,7 +1311,6 @@ textarea {
   width: 100%;
   gap: 10px;
   border: 1px solid var(--vn-border);
-  border-inline-start-width: 4px;
   border-radius: 8px;
   padding: 8px 12px;
   background: var(--vn-surface);
@@ -1327,22 +1326,6 @@ textarea {
 
 .vn-callout-body {
   flex: 1;
-}
-
-.vn-callout[data-level="note"] {
-  border-inline-start-color: var(--vn-muted);
-}
-
-.vn-callout[data-level="warning"] {
-  border-inline-start-color: #d79a22;
-}
-
-.vn-callout[data-level="danger"] {
-  border-inline-start-color: var(--vn-danger);
-}
-
-.vn-callout[data-level="success"] {
-  border-inline-start-color: var(--vn-accent);
 }
 
 /* Danh sách lệnh gạch chéo ------------------------------------------------- */
@@ -1366,7 +1349,7 @@ textarea {
 
 .vn-slash-group-label {
   padding: 6px 8px 2px;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1394,7 +1377,7 @@ textarea {
   height: 26px;
   border: 1px solid var(--vn-border);
   border-radius: 5px;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--vn-muted);
 }
 
@@ -1408,7 +1391,7 @@ textarea {
 
 .vn-slash-hint {
   color: var(--vn-muted);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 @media (max-width: 760px) {
@@ -1442,7 +1425,7 @@ textarea {
 
 .vn-diagram-engine {
   color: var(--vn-muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   user-select: none;
@@ -1457,7 +1440,7 @@ textarea {
 .vn-diagram-note,
 .vn-diagram-error {
   margin: 6px 0 0;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .vn-diagram-note {
@@ -1531,7 +1514,7 @@ textarea {
 
 .vn-ink-hint {
   color: var(--vn-muted);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   margin-inline-start: auto;
 }
 
@@ -1628,7 +1611,7 @@ textarea {
 
 .vn-pick-hint {
   color: var(--vn-muted);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 /* Báo việc đã xong, khác với báo lỗi. */
@@ -1641,7 +1624,7 @@ textarea {
   padding: 8px 16px;
   background: var(--vn-surface);
   border-block-end: 1px solid var(--vn-border);
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 
 /* Liên kết và liên kết ngược, nằm dưới trình soạn thảo. */
@@ -1660,7 +1643,7 @@ textarea {
 
 .vn-links-head h2 {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--vn-muted);
@@ -1675,7 +1658,7 @@ textarea {
 
 .vn-links-grid h3 {
   margin: 0 0 4px;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
@@ -1736,7 +1719,7 @@ textarea {
   border: 1px solid var(--vn-border);
   border-radius: 6px;
   padding: 6px 8px;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .vn-history-when {
@@ -1750,7 +1733,7 @@ textarea {
 
 .vn-history-diff h3 {
   margin: 0 0 6px;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 
 .vn-diff {
@@ -1759,7 +1742,7 @@ textarea {
   padding: 0;
   display: grid;
   gap: 4px;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .vn-diff > li {
@@ -1797,7 +1780,7 @@ textarea {
   display: grid;
   gap: 4px;
   margin-block-end: 10px;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 
 .vn-field select,
@@ -1813,7 +1796,7 @@ textarea {
 .vn-preview {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .vn-preview th,
@@ -1852,7 +1835,7 @@ textarea {
 
 .vn-ops legend {
   padding: 0 4px;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--vn-muted);
 }
 
@@ -1882,7 +1865,7 @@ textarea {
   display: flex;
   gap: 8px;
   align-items: baseline;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 
 .vn-ai-blocks span {
@@ -1905,7 +1888,7 @@ textarea {
 
 .vn-ai-prompt {
   font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .vn-link-button {
@@ -1968,7 +1951,7 @@ textarea {
   background: var(--vn-primary);
   color: var(--vn-primary-fg);
   font-weight: 700;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   flex: none;
 }
 
@@ -2057,7 +2040,7 @@ textarea {
 
 .vn-side .vn-sidebar h2 {
   margin: 0;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -2104,7 +2087,7 @@ textarea {
 .vn-side > .vn-sidebar > .vn-hint,
 .vn-side .vn-sidebar > .vn-hint {
   padding-inline: 8px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .vn-side-foot {
@@ -2122,7 +2105,7 @@ textarea {
   height: 24px;
   border-radius: 50%;
   background: var(--vn-active);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   flex: none;
 }
@@ -2217,7 +2200,7 @@ textarea {
 
 .vn-topbar .vn-save-state {
   color: var(--vn-muted);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   margin-inline-end: 4px;
 }
 
@@ -2278,7 +2261,7 @@ textarea {
   border-radius: var(--vn-radius-sm);
   background: var(--vn-tint-gray);
   color: var(--vn-muted);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 /* Khối nhấn mạnh có nền nhạt theo mức, như callout của Notion. */
@@ -2372,12 +2355,12 @@ textarea {
 }
 
 .vn-quick strong {
-  font-size: 0.95rem;
+  font-size: 1rem;
 }
 
 .vn-quick span {
   color: var(--vn-muted);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 .vn-quick .vn-quick-icon {
@@ -2391,7 +2374,7 @@ textarea {
 
 .vn-library h2 {
   margin: 0 0 8px;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--vn-muted);
 }
@@ -2421,7 +2404,7 @@ textarea {
 .vn-library li .vn-path {
   margin-inline-start: auto;
   color: var(--vn-muted);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 /* Nút AI nổi và khung chat ---------------------------------------------------- */
@@ -2455,7 +2438,7 @@ textarea {
   min-height: 0;
   background: var(--vn-panel);
   border-inline-start: 1px solid var(--vn-border);
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 
 .vn-chat-head {
@@ -2509,7 +2492,7 @@ textarea {
 .vn-chat-hello p {
   margin: 0;
   color: var(--vn-muted);
-  font-size: 0.82rem;
+  font-size: 0.875rem;
 }
 
 .vn-ai-mark {
@@ -2569,7 +2552,7 @@ textarea {
   display: grid;
   gap: 6px;
   margin-top: 8px;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   color: var(--vn-muted);
 }
 
@@ -2601,7 +2584,7 @@ textarea {
   background: var(--vn-surface-2, rgba(127, 127, 127, 0.08));
   white-space: pre-wrap;
   word-break: break-word;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .vn-cite {
@@ -2632,7 +2615,7 @@ textarea {
   border: none;
   padding: 4px 6px;
   text-align: start;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   color: var(--vn-muted);
 }
 
@@ -2642,12 +2625,12 @@ textarea {
 }
 
 .vn-scope-tag {
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   color: var(--vn-muted);
 }
 
 .vn-sent {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--vn-muted);
 }
 
@@ -2732,7 +2715,7 @@ textarea {
   border-color: transparent;
   background: transparent;
   color: var(--vn-muted);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   padding: 2px 4px;
 }
 
@@ -2756,7 +2739,7 @@ textarea {
   border-radius: var(--vn-radius);
   background: var(--vn-bg);
   color: var(--vn-muted);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
 }
 
 .vn-apps span:first-child {
@@ -2777,7 +2760,7 @@ textarea {
 
 .vn-typing {
   color: var(--vn-muted);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 /* Thư viện mẫu ---------------------------------------------------------------- */
@@ -2811,12 +2794,12 @@ textarea {
 }
 
 .vn-gallery-text strong {
-  font-size: 0.92rem;
+  font-size: 0.9375rem;
 }
 
 .vn-gallery-text span {
   color: var(--vn-muted);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   line-height: 1.4;
 }
 
@@ -2995,7 +2978,7 @@ textarea {
 
 .vn-db-kind {
   color: var(--vn-muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .vn-db-colmenu {
@@ -3058,7 +3041,7 @@ textarea {
   color: var(--vn-muted);
   cursor: grab;
   opacity: 0.35;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   letter-spacing: -2px;
 }
 
@@ -3092,7 +3075,7 @@ textarea {
 .vn-db-open {
   border: none;
   color: var(--vn-muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   white-space: nowrap;
   opacity: 0;
 }
@@ -3125,7 +3108,7 @@ textarea {
   padding: 1px 8px;
   border-radius: 4px;
   background: var(--vn-tint-blue);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 .vn-db-mark {
@@ -3194,7 +3177,7 @@ textarea {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   white-space: nowrap;
 }
 
@@ -3234,14 +3217,14 @@ textarea {
   padding: 2px 8px;
   text-align: start;
   color: var(--vn-muted);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 .vn-comment-resolve {
   justify-self: start;
   border: none;
   color: var(--vn-muted);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   padding: 2px 0;
 }
 
@@ -3300,7 +3283,7 @@ textarea {
   gap: 2px;
   border: none;
   text-align: start;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   line-height: 1.4;
 }
 
@@ -3361,7 +3344,7 @@ textarea {
 
 .vn-embed-text a {
   color: var(--vn-muted);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3378,7 +3361,7 @@ textarea {
 .vn-ink-caption {
   width: 100%;
   margin-top: 6px;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--vn-muted);
 }
 
@@ -3442,7 +3425,7 @@ textarea {
 .vn-found {
   margin: 4px 0 8px;
   color: var(--vn-muted);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .vn-results {
@@ -3532,7 +3515,7 @@ textarea {
   padding: 6px 8px;
   background: var(--vn-surface);
   color: var(--vn-muted);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 .vn-calendar-day {
@@ -3558,7 +3541,7 @@ textarea {
 }
 
 .vn-calendar-num {
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   justify-self: start;
 }
 
@@ -3568,7 +3551,7 @@ textarea {
   background: var(--vn-bg);
   padding: 1px 6px;
   text-align: start;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3613,7 +3596,7 @@ textarea {
 
 .vn-gallery-card p {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .vn-gallery-title {
@@ -3753,7 +3736,7 @@ textarea {
 .vn-audit-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.88rem;
+  font-size: 0.9375rem;
 }
 
 .vn-audit-table th,
@@ -3827,7 +3810,7 @@ textarea {
 .vn-approval-chip {
   padding: 1px 8px;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   border: 1px solid var(--vn-border);
 }
 
@@ -3866,7 +3849,7 @@ textarea {
   overflow-x: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 0.82rem;
+  font-size: 0.875rem;
 }
 
 .vn-clipper-link {
@@ -3983,7 +3966,7 @@ textarea {
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .vn-canvas-studio {
@@ -4175,7 +4158,7 @@ table,
 }
 
 .vn-count {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .vn-ai-fab {
@@ -4364,14 +4347,14 @@ summary {
   margin: 4px 0 0;
   padding-inline-start: 18px;
   color: var(--vn-muted);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 /* Copilot: trạng thái mô hình và câu trả lời ------------------------------ */
 
 .vn-model-badge {
   display: inline-block;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   padding: 2px 8px;
   border-radius: 999px;
   border: 1px solid var(--vn-border);
@@ -4408,7 +4391,7 @@ summary {
 
 .vn-answer-head {
   margin: 0 0 4px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--vn-muted);
 }
 
@@ -4496,7 +4479,7 @@ summary {
 
 .vn-share-label {
   margin: 0 0 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--vn-muted);
 }
@@ -4533,7 +4516,7 @@ summary {
 }
 
 .vn-share-who .vn-hint {
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 .vn-share-name {
@@ -4653,7 +4636,7 @@ summary {
 /* Mục xuất bản trong hộp chia sẻ dùng cùng cỡ nhãn với các mục khác. */
 .vn-share h3 {
   margin: 0 0 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--vn-muted);
 }
@@ -4704,7 +4687,7 @@ body {
   padding: 8px 12px;
 }
 
-/* Mục điều hướng: đang chọn thì nền xám nhạt và vạch chàm bên trái, như V-Launcher. */
+/* Mục điều hướng: đang chọn thì nền tô màu nhấn nhạt (xem phần cho học sinh ở cuối tệp). */
 .vn-nav {
   gap: 2px;
   padding: 4px 8px 8px;
@@ -4722,12 +4705,11 @@ body {
 
 .vn-nav-item[aria-current="page"] {
   background: var(--vn-hover);
-  box-shadow: inset 3px 0 0 var(--vn-accent);
   font-weight: 700;
 }
 
 .vn-side .vn-sidebar h2 {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: var(--vn-muted);
 }
@@ -5007,7 +4989,7 @@ body {
 
 .vn-ink-convert {
   margin-block-start: 6px;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .vn-canvas-bar {
@@ -5281,7 +5263,7 @@ body {
 .vn-theme-heading {
   margin: 0 0 8px;
   color: var(--vn-muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 
@@ -5308,7 +5290,7 @@ body {
   background: transparent;
   color: var(--vn-muted);
   font: inherit;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   cursor: pointer;
 }
 
@@ -5505,7 +5487,7 @@ body {
 .vn-ai-field small {
   margin-block-start: 6px;
   color: var(--vn-muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .vn-ai-key {
@@ -5566,7 +5548,7 @@ body {
   border-radius: 6px;
   background: var(--vn-tint-yellow);
   color: var(--vn-wait-fg);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 @media (max-width: 520px) {
@@ -5742,5 +5724,226 @@ body {
   .vn-tour-spot,
   .vn-tour-card {
     transition: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Dễ đọc, dễ bấm cho học sinh lớp 6–9 (đặt cuối để thắng các lớp phủ phía trên).
+ *
+ * - Chữ giao diện tối thiểu 13px, mô tả 14px, dòng thoáng hơn cho dấu tiếng Việt chồng tầng.
+ * - Tiêu đề mục ở thanh bên viết thường, không in hoa giãn chữ.
+ * - Mục đang chọn tô nền màu nhấn nhạt, chữ đậm; không dùng vạch màu một bên.
+ * - Trang chủ có một nút chính rõ ràng: "Trang mới".
+ * ------------------------------------------------------------------------------------------- */
+body {
+  line-height: 1.5;
+}
+
+button {
+  line-height: 1.4;
+}
+
+/* Chữ trong trang cùng phông với phần còn lại của ứng dụng (BlockNote mặc định dùng Inter). */
+.bn-container,
+.bn-editor,
+.bn-default-styles {
+  font-family: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Gõ trong trang không cần viền focus quanh cả trang: con trỏ đã cho biết đang gõ ở đâu. */
+.bn-editor:focus-visible {
+  outline: none;
+}
+
+.vn-hint {
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.vn-side .vn-sidebar h2,
+.vn-slash-group-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--vn-muted);
+}
+
+.vn-nav-item {
+  font-size: 0.9375rem;
+}
+
+.vn-nav-item[aria-current="page"] {
+  background: var(--vn-accent-tint);
+  color: var(--vn-accent-fg);
+  box-shadow: none;
+  font-weight: 700;
+}
+
+.vn-nav-item[aria-current="page"] .vn-nav-icon {
+  color: var(--vn-accent-fg);
+}
+
+/* Nhóm Cài đặt: mũi tên xoay khi mở, các mục con thụt vào một nấc. */
+.vn-nav-chevron {
+  margin-inline-start: auto;
+  display: inline-flex;
+  color: var(--vn-muted);
+  transition: transform 0.18s ease-out;
+}
+
+.vn-nav-chevron[data-open="true"] {
+  transform: rotate(180deg);
+}
+
+.vn-nav-sub {
+  display: grid;
+  gap: 1px;
+  padding-inline-start: 14px;
+}
+
+.vn-nav-sub .vn-nav-item {
+  font-size: 0.875rem;
+}
+
+/* Khối nhấn mạnh: viền đủ bốn cạnh theo màu mức, không còn vạch dày một bên. */
+.vn-callout[data-level="note"] {
+  border-color: color-mix(in srgb, var(--vn-info-fg) 25%, transparent);
+}
+
+.vn-callout[data-level="warning"] {
+  border-color: color-mix(in srgb, var(--vn-wait-fg) 25%, transparent);
+}
+
+.vn-callout[data-level="danger"] {
+  border-color: color-mix(in srgb, var(--vn-bad-fg) 25%, transparent);
+}
+
+.vn-callout[data-level="success"] {
+  border-color: color-mix(in srgb, var(--vn-ok-fg) 25%, transparent);
+}
+
+/* Trang chủ: lời chào, một nút chính, rồi trang của bạn. */
+.vn-home > p {
+  font-size: 1.0625rem;
+  color: var(--vn-muted);
+}
+
+.vn-quick span {
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.vn-quick strong {
+  font-size: 1rem;
+}
+
+.vn-quick button.is-primary {
+  background: var(--vn-primary);
+  border-color: var(--vn-primary);
+  color: var(--vn-primary-fg);
+}
+
+.vn-quick button.is-primary:hover:not(:disabled) {
+  background: var(--vn-primary);
+  border-color: var(--vn-primary);
+  filter: brightness(1.08);
+}
+
+.vn-quick button.is-primary span,
+.vn-quick button.is-primary .vn-quick-icon {
+  color: inherit;
+  opacity: 0.92;
+}
+
+.vn-library h2 .vn-count {
+  font-weight: 500;
+  color: var(--vn-muted);
+}
+
+/* Liên kết trong khung nhập mẫu Notion theo màu nhấn, không xanh mặc định của trình duyệt. */
+.vn-notion-import a {
+  color: var(--vn-accent);
+  text-underline-offset: 2px;
+}
+
+/* Thư viện mẫu: thẻ lọc đủ lớn để bấm. */
+.vn-template-chips button {
+  min-height: 34px;
+  padding: 6px 14px;
+}
+
+/* Màn cảm ứng: mọi nút nhỏ ở thanh bên và đầu trang đều đạt vùng bấm 44px. */
+@media (pointer: coarse), (max-width: 640px) {
+  .vn-side .vn-sidebar-head button,
+  .vn-tree-actions button {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .vn-tree-row {
+    min-height: 44px;
+  }
+
+  .vn-twisty {
+    min-width: 32px;
+    min-height: 44px;
+  }
+
+  .vn-tree-actions {
+    gap: 4px;
+  }
+
+  .vn-side-foot button,
+  .vn-share-button,
+  .vn-template-chips button {
+    min-height: 44px;
+  }
+
+  .vn-quick {
+    grid-template-columns: 1fr;
+  }
+
+  .vn-quick button {
+    padding: 14px 16px;
+  }
+}
+
+.vn-quick button.is-primary span {
+  font-weight: 400;
+}
+
+.vn-side .vn-sidebar section > .vn-hint {
+  padding: 0 8px 6px;
+  margin: 0;
+}
+
+.vn-links-head h2 {
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--vn-muted);
+}
+
+/* Điện thoại: ngăn kéo đủ rộng cho tên trang; nút "+" và thùng rác chỉ hiện ở trang đang mở, để tên
+ * không bị cắt và không bấm nhầm thùng rác ngay cạnh nút thêm. */
+@media (max-width: 640px) {
+  .vn-side {
+    width: min(320px, 86vw);
+  }
+}
+
+@media (hover: none), (max-width: 640px) {
+  .vn-tree-actions {
+    display: none;
+  }
+
+  .vn-tree-row.is-selected .vn-tree-actions,
+  .vn-tree-row:focus-within .vn-tree-actions {
+    display: flex;
   }
 }

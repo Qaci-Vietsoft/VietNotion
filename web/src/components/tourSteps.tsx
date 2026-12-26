@@ -1,88 +1,72 @@
 import type { TourStep } from "./Tour";
 
 /**
- * Nội dung hai tour hướng dẫn: mỗi bước một câu, đủ các tính năng nổi bật. Bộ chọn trỏ vào lớp CSS
- * hoặc nhãn đang có trong giao diện; đổi tên lớp hay nhãn thì sửa ở đây, nếu không bước đó sẽ tự bị bỏ qua.
+ * Nội dung hai tour hướng dẫn, viết cho học sinh: mỗi bước một việc làm được ngay, lời lẽ đời
+ * thường, không nói thuật ngữ. Bộ chọn trỏ vào lớp CSS hoặc nhãn đang có trong giao diện; đổi tên
+ * lớp hay nhãn thì sửa ở đây, nếu không bước đó sẽ tự bị bỏ qua (ví dụ khi trợ lý AI chưa bật).
  */
 
 /** Tour vỏ ứng dụng: mở lần đầu ở Trang chủ. */
 export const APP_TOUR: TourStep[] = [
   {
-    target: ".vn-search",
-    title: "Tìm kiếm",
-    body: <p>Gõ không dấu vẫn tìm ra, bấm kết quả là nhảy tới đúng đoạn.</p>,
+    target: ".vn-quick",
+    title: "Bắt đầu ghi bài",
+    body: (
+      <p>
+        Bấm <b>Trang mới</b> để ghi bài, hoặc <b>Dùng mẫu có sẵn</b> như ghi chép môn học, kế hoạch ôn thi.
+      </p>
+    ),
   },
   {
     target: ".vn-side-scroll",
-    title: "Cây trang",
+    title: "Trang của bạn",
     body: (
       <p>
-        <b>Không gian chung</b> cả nhóm thấy, <b>Riêng tư</b> chỉ bạn thấy. Bấm <b>+</b> để thêm trang.
+        Trang mới nằm ở <b>Của tôi</b>, chỉ mình bạn thấy. Trang ở <b>Cả nhóm</b> thì mọi người trong nhóm cùng xem.
       </p>
     ),
   },
   {
-    target: ".vn-quick",
-    title: "Mẫu và xuất dữ liệu",
-    body: (
-      <p>
-        <b>45 mẫu</b> tiếng Việt, nhập mẫu từ Notion; <b>xuất toàn bộ</b> ra Markdown bất cứ lúc nào.
-      </p>
-    ),
+    target: ".vn-search",
+    title: "Quên để đâu?",
+    body: <p>Gõ vào ô tìm, không cần gõ dấu. Bấm kết quả là nhảy tới đúng đoạn đó.</p>,
   },
   {
     target: ".vn-ai-fab",
     title: "Hỏi VietNotion",
-    body: (
-      <p>
-        Hỏi trên chính tài liệu của bạn, trả lời có <b>dẫn nguồn</b>; tên, CCCD, số điện thoại được che trước khi gửi AI.
-      </p>
-    ),
+    body: <p>Hỏi về chính ghi chú của bạn: tóm tắt bài, lập kế hoạch ôn. Câu trả lời ghi rõ lấy từ trang nào.</p>,
   },
   {
     target: ".vn-tour-button",
-    title: "Hướng dẫn",
-    body: <p>Bấm đây để xem lại bất cứ lúc nào.</p>,
+    title: "Xem lại hướng dẫn",
+    body: <p>Bấm nút này bất cứ lúc nào.</p>,
   },
 ];
 
 /** Tour trang: mở lần đầu người dùng mở một trang. */
 export const PAGE_TOUR: TourStep[] = [
   {
-    target: ".vn-editor-wrap",
-    title: "Gõ / để chèn khối",
-    body: (
-      <p>
-        <b>Bảng dữ liệu</b> (bảng, kanban, lịch…), công thức, sơ đồ, <b>bảng vẽ tay</b>; gõ <kbd>@</kbd> để nhắc tên ai đó.
-      </p>
-    ),
+    target: ".vn-title-input",
+    title: "Đặt tên trước",
+    body: <p>Gõ tên trang, ví dụ “Sinh học – Bài 5”. Tìm lại sẽ dễ hơn nhiều.</p>,
   },
   {
-    target: 'button[title="Nhận xét"]',
-    title: "Nhận xét",
-    body: <p>Nhận xét gắn vào từng khối, nhắc @ là người đó nhận thông báo.</p>,
+    target: ".vn-editor-wrap",
+    title: "Gõ / để chèn",
+    body: (
+      <p>
+        Gõ <kbd>/</kbd> để chèn danh sách, việc cần làm, bảng, hình ảnh, <b>công thức Toán</b> hoặc <b>bảng vẽ tay</b>.
+      </p>
+    ),
   },
   {
     target: ".vn-share-button",
-    title: "Chia sẻ",
-    body: (
-      <p>
-        4 mức quyền, <b>sửa chung thời gian thực</b>, xuất bản ra web có mật khẩu và hạn dùng.
-      </p>
-    ),
+    title: "Học nhóm",
+    body: <p>Chia sẻ trang cho bạn cùng nhóm để cùng sửa, ai gõ gì cũng thấy ngay.</p>,
   },
   {
     target: 'button[aria-label="Lịch sử"]',
-    title: "Lịch sử",
-    body: <p>Xem ai sửa gì và khôi phục bản cũ.</p>,
-  },
-  {
-    target: 'button[aria-label="Thêm thao tác"]',
-    title: "Thêm thao tác",
-    body: (
-      <p>
-        <b>Trợ lý AI</b> viết tiếp, tóm tắt, dịch; gửi duyệt; nhập Word, CSV; xuất PDF, HTML.
-      </p>
-    ),
+    title: "Lỡ xoá mất?",
+    body: <p>Mở lịch sử để lấy lại bản cũ.</p>,
   },
 ];

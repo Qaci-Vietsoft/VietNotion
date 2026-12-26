@@ -29,6 +29,7 @@ const pages = [
 beforeEach(() => {
   Object.assign(mocked, {
     me: vi.fn().mockResolvedValue({ id: 7 }),
+    aiStatus: vi.fn().mockResolvedValue({ kind: "none", ready: false }),
     workspaces: vi.fn().mockResolvedValue([{ id: 1, name: "KG", role: "owner" }]),
     pendingApprovals: vi.fn().mockResolvedValue({ approvals: [] }),
     notifications: vi.fn().mockResolvedValue({ count: 0, unread: 0, notifications: [] }),
