@@ -1,5 +1,5 @@
 import type { PageNode } from "../api";
-import { FileText, Icon, LayoutTemplate, PenLine, Sparkles } from "./icons";
+import { FileText, Icon, LayoutTemplate, PenLine, Sparkles, Upload } from "./icons";
 
 /**
  * Trang chủ của một không gian: lời chào, vài lối tắt, và thư viện mọi trang đang xem được.
@@ -27,7 +27,10 @@ export function Home({
   onNewPage,
   onTemplates,
   onAsk,
+  onImport,
 }: {
+  /** Nhập tệp Word, Markdown, Notion, CSV; không có thì ẩn (khách). */
+  onImport?: () => void;
   name: string | null;
   /** Giữ để tương thích chỗ gọi; Trang chủ không còn nhắc tên không gian. */
   workspaceName?: string;
@@ -57,6 +60,13 @@ export function Home({
           <strong>Dùng mẫu có sẵn</strong>
           <span>Ghi chép môn học, kế hoạch ôn thi, thời gian biểu…</span>
         </button>
+        {onImport ? (
+          <button type="button" onClick={onImport}>
+            <span className="vn-quick-icon"><Icon as={Upload} size={18} /></span>
+            <strong>Nhập tệp</strong>
+            <span>Mang bài Word, ghi chú Markdown, Notion vào đây</span>
+          </button>
+        ) : null}
         {onAsk ? (
           <button type="button" onClick={onAsk}>
             <span className="vn-quick-icon is-ai"><Icon as={Sparkles} size={18} /></span>

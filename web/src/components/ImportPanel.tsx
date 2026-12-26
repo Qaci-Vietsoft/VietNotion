@@ -36,15 +36,33 @@ function formatOf(name: string): ImportFormat {
   return "markdown";
 }
 
+/** Trạng thái việc nhập, nói bằng lời thường. */
+const STATUS: Record<ImportJob["status"], string> = {
+  pending_preview: "Chờ bạn kiểm lại",
+  running: "Đang nhập…",
+  done: "Xong",
+  failed: "Không nhập được",
+  cancelled: "Đã hủy",
+};
+
 export function ImportPanel({
   page,
+  prepare,
+  hostTitle,
   onClose,
   onFinished,
 }: {
-  page: number;
+  /** Trang nhận tệp (tệp thành trang con của nó). Không có thì dùng `prepare`. */
+  page?: number;
+  /** Nhập từ Trang chủ/thanh bên: tạo (hoặc tìm) trang chứa ngay trước khi gửi tệp. */
+  prepare?: () => Promise<number>;
+  /** Tên trang chứa khi nhập từ ngoài, để nói cho người dùng tệp sẽ nằm ở đâu. */
+  hostTitle?: string;
   onClose: () => void;
-  onFinished: (message: string) => void;
+  /** `host` là trang đã nhận tệp, để mở ra cho người dùng xem. */
+  onFinished: (message: string, host: number) => void;
 }) {
+  const [host, setHost] = useState<number | null>(page ?? null);
   const [file, setFile] = useState<File | null>(null);
   const [format, setFormat] = useState<ImportFormat>("markdown");
   const [job, setJob] = useState<ImportJob | null>(null);
@@ -61,23 +79,25 @@ export function ImportPanel({
         .importStatus(job.id)
         .then((next) => {
           setJob(next);
-          if (next.status === "done") {
-            onFinished(
-              `Đã nhập xong ${next.done_items}/${next.total_items} mục từ tệp.`,
-            );
+          if (next.status === "done" && host !== null) {
+            onFinished(`Đã nhập xong ${next.done_items}/${next.total_items} mục từ tệp.`, host);
           }
         })
         .catch((reason: Error) => setError(reason.message));
     }, 700);
     return () => window.clearInterval(polling.current);
-  }, [job, onFinished]);
+  }, [job, onFinished, host]);
 
   const send = () => {
     if (!file) return;
     setBusy(true);
     setError(null);
-    api
-      .startImport(page, format, file)
+    const target = host !== null ? Promise.resolve(host) : prepare ? prepare() : Promise.reject(new Error("Chưa chọn trang nhận tệp"));
+    target
+      .then((id) => {
+        setHost(id);
+        return api.startImport(id, format, file);
+      })
       .then((started) => {
         setJob(started);
         const columns = started.preview?.columns ?? [];
@@ -92,7 +112,7 @@ export function ImportPanel({
     setBusy(true);
     api
       .confirmImport(job.id, kinds)
-      .then(() => onFinished("Đã nhập xong tệp CSV."))
+      .then(() => host !== null && onFinished("Đã nhập xong tệp CSV.", host))
       .catch((reason: Error) => setError(reason.message))
       .finally(() => setBusy(false));
   };
@@ -113,7 +133,7 @@ export function ImportPanel({
 
   return (
     <Panel
-      title="Nhập tệp vào trang này"
+      title={page !== undefined ? "Nhập tệp vào trang này" : "Nhập tệp"}
       onClose={onClose}
       wide={Boolean(preview)}
       footer={
@@ -138,8 +158,10 @@ export function ImportPanel({
       {!job ? (
         <>
           <p className="vn-hint">
-            Tệp được nhập thành trang con của trang đang mở. Phần không chuyển được sẽ liệt kê
-            lại sau khi xong.
+            {page !== undefined
+              ? "Tệp được nhập thành trang con của trang đang mở."
+              : `Mang ghi chú cũ vào VietNotion: bài viết Word, tệp Markdown, bản xuất từ Notion hoặc bảng CSV. Tệp sẽ nằm trong trang “${hostTitle ?? "Tệp đã nhập"}” ở mục Của tôi.`}{" "}
+            Phần không chuyển được sẽ liệt kê lại sau khi xong.
           </p>
           <label className="vn-field">
             <span>Tệp</span>
@@ -217,7 +239,7 @@ export function ImportPanel({
       {job && !preview ? (
         <>
           <p>
-            Trạng thái: <strong>{job.status}</strong> — {job.done_items}/{job.total_items} mục.
+            Trạng thái: <strong>{STATUS[job.status] ?? job.status}</strong> — {job.done_items ?? 0}/{job.total_items ?? "?"} mục.
           </p>
           {job.error ? <p className="vn-error">{job.error}</p> : null}
           {skipped.length ? (

@@ -12,6 +12,7 @@ import { IntegrationsPanel } from "./components/IntegrationsPanel";
 import { Panel } from "./components/Panel";
 import { MembersPanel } from "./components/MembersPanel";
 import { PageEditor } from "./components/PageEditor";
+import { ImportPanel } from "./components/ImportPanel";
 import { SearchBox } from "./components/SearchBox";
 import { Sidebar, buildTree, type TreeNode } from "./components/Sidebar";
 import { SignedOut } from "./components/Landing";
@@ -23,7 +24,7 @@ import { firebaseSignOut } from "./firebase";
 import { forgetAll } from "./offline";
 import { startBackgroundSync } from "./offlineSync";
 import { loadDiagramSettings } from "./editor/diagramRuntime";
-import { Archive, ArrowDownToLine, Bell, ChevronDown, CircleHelp, House, Icon, LayoutTemplate, Menu, PenLine, Plug, ScrollText, Settings, Sparkles, Stamp, Users, Zap } from "./components/icons";
+import { Archive, ArrowDownToLine, Bell, ChevronDown, CircleHelp, House, Icon, LayoutTemplate, Menu, PenLine, Plug, ScrollText, Settings, Sparkles, Stamp, Upload, Users, Zap } from "./components/icons";
 import { useAiAvailable } from "./components/modelStatus";
 
 /**
@@ -68,6 +69,8 @@ export function App() {
   const aiAvailable = useAiAvailable() === true;
   // Nhóm "Cài đặt" ở thanh bên: Thành viên, Tích hợp, Nhật ký, Sao lưu, tải ghi chú về máy.
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Nhập tệp từ Trang chủ/thanh bên (không cần mở trang nào trước).
+  const [importingFile, setImportingFile] = useState(false);
   // Trang vừa tạo: mở ra là chọn sẵn ô tiêu đề để gõ tên ngay.
   const [freshPage, setFreshPage] = useState<number | null>(null);
   const [inbox, setInbox] = useState<{ unread: number; items: AppNotification[] }>({ unread: 0, items: [] });
@@ -475,6 +478,19 @@ export function App() {
   // Khách chỉ làm việc trong trang được mời: không tạo trang ngoài cùng (máy chủ cũng chặn).
   const isGuest = workspaces?.find((item) => item.id === workspace)?.role === "guest";
   const isAdmin = workspaces?.find((item) => item.id === workspace)?.role === "admin";
+  /**
+   * Trang chứa tệp nhập từ ngoài: một trang riêng tư "Tệp đã nhập" ở mục Của tôi, có rồi thì dùng
+   * lại. Máy chủ luôn nhập tệp thành trang con của một trang, nên cần một trang chứa như thư mục.
+   */
+  const IMPORT_HOST = "Tệp đã nhập";
+  const importHost = async (): Promise<number> => {
+    const existing = tree.find((node) => node.title === IMPORT_HOST && node.shared_with_workspace === false);
+    if (existing) return existing.id;
+    if (workspace === null) throw new Error("Chưa chọn không gian");
+    const created = await api.createRootPage(workspace, IMPORT_HOST, true);
+    await reload();
+    return created.id;
+  };
   /** Tải mọi ghi chú đang xem được về máy (tệp nén Markdown); báo kết quả ở dải thông báo. */
   const downloadAll = async () => {
     if (workspace === null) return;
@@ -546,6 +562,18 @@ export function App() {
           </button>
           <button type="button" className="vn-nav-item" onClick={() => setPicking(true)}>
             <span className="vn-nav-icon"><Icon as={LayoutTemplate} /></span>Thư viện mẫu
+          </button>
+          <button
+            type="button"
+            className="vn-nav-item"
+            onClick={() => {
+              setNavOpen(false);
+              setImportingFile(true);
+            }}
+            disabled={isGuest}
+            title={isGuest ? "Khách chỉ làm việc trong trang được mời" : "Word, Markdown, Notion, CSV"}
+          >
+            <span className="vn-nav-icon"><Icon as={Upload} /></span>Nhập tệp
           </button>
           {aiAvailable ? (
             <button
@@ -846,6 +874,7 @@ export function App() {
             onOpen={openPage}
             onNewPage={() => newRootPage()}
             onTemplates={() => setPicking(true)}
+            onImport={isGuest ? undefined : () => setImportingFile(true)}
             onAsk={aiAvailable ? () => setChat(true) : undefined}
           />
         ) : null}
@@ -877,6 +906,25 @@ export function App() {
       ) : null}
 
       {tour ? <Tour key={`${tour}:${selected ?? ""}`} steps={tour === "page" ? PAGE_TOUR : APP_TOUR} onClose={closeTour} /> : null}
+
+      {importingFile && workspace !== null ? (
+        <ImportPanel
+          prepare={importHost}
+          hostTitle={IMPORT_HOST}
+          onClose={() => setImportingFile(false)}
+          onFinished={(message, host) => {
+            setImportingFile(false);
+            // Mở thẳng bài vừa nhập (trang con mới nhất của trang chứa); không tìm được thì mở trang chứa.
+            void Promise.all([reload(), api.subtree(host).catch(() => [])]).then(([, pages]) => {
+              const newest = pages
+                .filter((item) => item.parent_id === host)
+                .reduce<number | null>((best, item) => (best === null || item.id > best ? item.id : best), null);
+              openPage(newest ?? host);
+              setNotice(message);
+            });
+          }}
+        />
+      ) : null}
 
       {picking && workspace !== null ? (
         <TemplatePicker
