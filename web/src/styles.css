@@ -5947,3 +5947,38 @@ button {
     display: flex;
   }
 }
+
+/* Thùng rác và "Được chia sẻ" ở thanh bên: thẳng lề với "Của tôi", tên dài rút gọn thành "…"
+   (rê chuột xem đủ tên), nút Khôi phục luôn nằm trên một dòng. */
+.vn-side .vn-trash h3,
+.vn-side .vn-shared h3 {
+  margin: 0;
+  padding: 14px 8px 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.vn-side .vn-trash ul { margin: 4px 0 8px; gap: 2px; grid-template-columns: minmax(0, 1fr); }
+.vn-side .vn-trash li {
+  min-width: 0;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 4px 0 8px;
+  border-radius: var(--vn-radius-sm);
+}
+.vn-side .vn-trash li:hover { background: var(--vn-hover); }
+.vn-side .vn-trash li span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--vn-muted);
+}
+.vn-side .vn-trash li button {
+  flex: none;
+  white-space: nowrap;
+  padding: 4px 10px;
+  font-size: 0.8125rem;
+}

@@ -197,8 +197,8 @@ export function Sidebar(props: SidebarProps) {
           <ul>
             {props.trash.map((page) => (
               <li key={page.id}>
-                <span>{page.title}</span>
-                <button type="button" onClick={() => props.onRestore(page.id)}>
+                <span title={page.title}>{page.title}</span>
+                <button type="button" aria-label={`Khôi phục “${page.title}”`} onClick={() => props.onRestore(page.id)}>
                   Khôi phục
                 </button>
               </li>
