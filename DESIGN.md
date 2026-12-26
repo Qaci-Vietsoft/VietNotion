@@ -78,9 +78,6 @@ components:
     rounded: "{rounded.sm}"
     height: "48px"
     padding: "0 20px"
-  hero-paper:
-    backgroundColor: "{colors.surface}"
-    rounded: "{rounded.lg}"
   auth-card:
     backgroundColor: "{colors.surface}"
     rounded: "{rounded.lg}"
@@ -93,15 +90,15 @@ components:
 
 VietNotion là sổ ghi chú tiếng Việt cho **mọi lứa tuổi**, dùng trên **máy tính và điện thoại** như nhau. Giao diện đi theo design system VietSoft (khung ứng dụng trong V-Launcher): nền xám rất nhạt, chữ gần đen, một màu nhấn duy nhất là chàm (indigo), font Be Vietnam Pro.
 
-Tinh thần: **trang giấy trước, giao diện sau**. Ở trong app thì mọi thứ lùi lại để chữ của người dùng là thứ nổi nhất. Ở landing thì sản phẩm thật được đưa ra trước: hero là một ô viết thử dùng được ngay, ngay dưới là cùng một ghi chú chụp trên máy tính và điện thoại.
+Tinh thần: **trang giấy trước, giao diện sau**. Ở trong app thì mọi thứ lùi lại để chữ của người dùng là thứ nổi nhất. Trang giới thiệu là ngoại lệ có chủ ý: nền mạng lưới chấm chuyển động nhẹ (có nút tạm dừng, tắt khi người dùng chọn giảm chuyển động), ảnh chụp app thật đặt trong khung laptop, các dải tính năng xen kẽ sáng tối. Trên thanh trên có nút đổi Sáng / Tối / Theo máy.
 
-Không dùng: gradient, glassmorphism, chip nổi, mockup laptop vẽ tay, ảnh minh hoạ chung chung, emoji, dấu chấm than, lời chứng thực hay số liệu bịa.
+Không dùng: gradient, glassmorphism, ảnh minh hoạ chung chung, emoji, dấu chấm than, lời chứng thực hay số liệu bịa.
 
 ## Colors
 
 - **Chàm `indigo`** là màu nhấn duy nhất: nút chính, link, mục đang chọn, vòng focus. Không thêm màu nhấn thứ hai. Người dùng có thể tự chọn màu nhấn khác trong Cài đặt; mặc định vẫn là chàm.
 - **Trung tính:** `page-bg` cho nền trang, `surface` cho ô nhập, thẻ, giấy; `border` cho đường kẻ mảnh, `border-strong` cho viền nút outline.
-- **`band`** (#1d1d1f, tối) chỉ dùng cho đúng một dải trên landing: khối "Hai màn hình", để ảnh chụp app nổi lên.
+- **`band`** (#1d1d1f, tối) cho các dải tối xen kẽ trên trang giới thiệu.
 - **Logo** dùng nguyên tệp chính thức (`web/public/icons/vietnotion.svg`, component `Logo`): sổ màu slate, dải đánh dấu vàng. Không vẽ lại, không đổi màu.
 - **Chế độ tối:** nền đen, bề mặt #1c1c1e, chàm sáng hơn (`dark-indigo` cho nút, `dark-accent` cho chữ link) để giữ tương phản. Bóng đổ tắt hẳn.
 - Độ tương phản đạt WCAG 2.2 AA; chữ phụ không nhạt hơn `muted`.
@@ -115,9 +112,7 @@ Không dùng: gradient, glassmorphism, chip nổi, mockup laptop vẽ tay, ảnh
 
 ## Layout
 
-- Landing: khung tối đa 1216px, lề trong `clamp(16px, 4vw, 40px)`, khoảng cách giữa các section là `spacing.section`.
-- Hero chia hai cột (chữ : ô viết thử ≈ 1 : 1.2); dưới 900px gom về một cột.
-- Khối "Hai màn hình": ảnh máy tính co giãn, ảnh điện thoại cố định `clamp(200px, 22vw, 290px)`; dưới 720px xếp dọc, điện thoại lên trước.
+- Trang giới thiệu: hero hai cột (chữ bên trái, ảnh app trong khung laptop bên phải), dưới đó là các dải tính năng chữ + ảnh đổi bên; dưới 900px gom về một cột. Trên điện thoại thanh trên chỉ giữ logo, nút đổi giao diện và Đăng nhập trên một dòng.
 - App: thanh bên trái + vùng viết; dưới 640px thanh bên thành ngăn kéo, đường dẫn trang chỉ giữ trang cha gần nhất.
 - Vùng bấm tối thiểu 44px trên màn hình cảm ứng, 24px với chuột (cây trang).
 
@@ -127,12 +122,12 @@ Gần như phẳng. Có đúng một bóng đổ (`0 1px 2px rgb(0 0 0 / 4%), 0 
 
 ## Shapes
 
-Ba mức bo góc: 8px (nút, ô nhập), 12px (thẻ nhỏ, menu), 20px (giấy hero, thẻ đăng nhập, ảnh chụp). Danh sách tính năng và mục "Dùng ở đâu" dùng đường kẻ ngang, không đóng khung thẻ.
+Ba mức bo góc: 8px (nút, ô nhập), 12px (thẻ nhỏ, menu), 20px (giấy hero, thẻ đăng nhập, ảnh chụp). 
 
 ## Components
 
 - **Nút** (`.vn-btn`): cao 48px, chữ là động từ ("Viết thử ngay", "Đăng nhập"). Chính = nền chàm; outline = nền `surface`, viền `border-strong`, hover viền chàm.
-- **Ô viết thử** (`HeroNote`): giấy trắng bo 20px, thanh trạng thái ("Trang thử, chưa lưu"), tiêu đề thẳng lề với thân văn (48px, 16px trên điện thoại), editor BlockNote thật. Chỉ lưu tạm vào tab khi người dùng đã sửa.
+- **Nút đổi giao diện** (`ThemeSwitch`): ba nút tròn liền nhau mặt trời / mặt trăng / màn hình, nhóm radio có nhãn "Giao diện". Trong app dùng `ThemeButton` (thêm màu nhấn).
 - **Thẻ đăng nhập** (`SignIn`): logo 48px, tiêu đề, một dòng phụ thường (không đậm), form một cột.
 - **Đường dẫn trang** (`.vn-crumb`): không gian / trang cha (nút) / trang hiện tại (`aria-current="page"`).
 - **Link bỏ qua** (`SkipLink`): ẩn, hiện khi focus bằng bàn phím, đưa tới vùng nội dung chính.
@@ -140,9 +135,8 @@ Ba mức bo góc: 8px (nút, ô nhập), 12px (thẻ nhỏ, menu), 20px (giấy 
 
 ## Do's and Don'ts
 
-- Nên: đưa sản phẩm thật lên trước (ô viết thử, ảnh chụp app thật).
+- Nên: dùng ảnh chụp app thật, không vẽ giả.
 - Nên: viết như nói với người lớn bình thường: ngắn, cụ thể, không cường điệu.
 - Nên: thử mọi thay đổi ở 1440, 768 và 390px, cả sáng lẫn tối.
 - Không: thêm màu nhấn, gradient, bóng đổ thứ hai.
-- Không: lưới thẻ icon cùng kích thước, chip nổi, hiệu ứng hiện dần khi cuộn.
 - Không: nhắm riêng học sinh hay một nhóm tuổi trong câu chữ.
