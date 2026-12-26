@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DraftBlock, ServerBlock } from "./editor/serialize";
-import { savePage, type IdMap } from "./pageSync";
+import { savePage, SaveQueue, type IdMap } from "./pageSync";
 
 /**
  * Lưu theo danh tính khối (lỗi đã gặp: bản cũ ghép theo vị trí, nên chèn một đoạn lên đầu trang
@@ -155,5 +155,66 @@ describe("Hai người cùng mở một trang", () => {
     vi.mocked(api.updateBlock).mockRejectedValueOnce(Object.assign(new Error("Không tìm thấy"), { status: 404 }));
     await savePage(1, base, [p("Mục tiêu", "1"), p("Ngân sách đã sửa", "2")], new Map());
     expect(contents().map((c) => c.split(":")[1])).toEqual(["Mục tiêu", "Ngân sách đã sửa"]);
+  });
+});
+
+/**
+ * VN_04: chữ và hàng bảng tự nhân đôi. Mạng chậm làm lần lưu sau bắt đầu khi lần trước chưa xong;
+ * cả hai đọc cùng mốc cũ và cùng bảng id chưa biết khối vừa tạo, nên cả hai cùng tạo khối.
+ */
+describe("Hai lần lưu chồng nhau (VN_04)", () => {
+  beforeEach(() => {
+    calls.length = 0;
+    nextId = 10;
+    blocks = [{ id: 1, type: "paragraph", content: "Dòng 1", props: {}, parent_block_id: null, position: 0 }];
+  });
+
+  /** Một trang đang soạn như `PageEditor`: mốc đã lưu, bảng id, và khung soạn thảo. */
+  function page() {
+    const state = { saved: [...blocks], known: new Map() as IdMap, doc: [p("Dòng 1", "1")] };
+    const flush = async () => {
+      state.saved = await savePage(1, state.saved, state.doc, state.known);
+    };
+    return { state, flush };
+  }
+
+  it("luu_chong_nhau_khong_qua_hang_doi_thi_nhan_doi_khoi", async () => {
+    // Chứng minh bài kiểm bắt đúng lỗi: không xếp hàng thì khối mới bị tạo hai lần.
+    const { state, flush } = page();
+    state.doc = [p("Dòng 1", "1"), p("Dòng 2", "moi-2")];
+    const first = flush();
+    state.doc = [p("Dòng 1", "1"), p("Dòng 2", "moi-2"), p("Dòng 3", "moi-3")];
+    const second = flush();
+    await Promise.all([first, second]);
+    expect(contents().filter((c) => c.endsWith("Dòng 2"))).toHaveLength(2);
+  });
+
+  it("qua_hang_doi_thi_moi_khoi_chi_tao_mot_lan", async () => {
+    const { state, flush } = page();
+    const queue = new SaveQueue();
+    state.doc = [p("Dòng 1", "1"), p("Dòng 2", "moi-2")];
+    const first = queue.run(flush);
+    // Người dùng gõ thêm trong lúc lần lưu đầu chưa xong, rồi hẹn giờ lưu lại nổ hai lần.
+    state.doc = [p("Dòng 1", "1"), p("Dòng 2", "moi-2"), p("Dòng 3", "moi-3")];
+    void queue.run(flush);
+    void queue.run(flush);
+    await first;
+    await vi.waitFor(() => expect(queue.busy).toBe(false));
+    expect(contents()).toEqual(["1:Dòng 1", "10:Dòng 2", "11:Dòng 3"]);
+    expect(calls.filter((c) => c.startsWith("tạo"))).toEqual(['tạo 10 "Dòng 2"', 'tạo 11 "Dòng 3"']);
+  });
+
+  it("hang_doi_chay_lai_dung_mot_lan_roi_bao_het_viec", async () => {
+    const order: string[] = [];
+    const queue = new SaveQueue(() => order.push("rảnh"));
+    let release!: () => void;
+    const slow = () => new Promise<void>((resolve) => (release = () => (order.push("lần 1"), resolve())));
+    const first = queue.run(slow);
+    void queue.run(async () => void order.push("lần 2"));
+    void queue.run(async () => void order.push("lần 3"));
+    expect(queue.busy).toBe(true);
+    release();
+    await first;
+    await vi.waitFor(() => expect(order).toEqual(["lần 1", "lần 3", "rảnh"]));
   });
 });

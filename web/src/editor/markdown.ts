@@ -42,44 +42,61 @@ export function looksLikeMarkdown(text: string): boolean {
 const BOLD = /\*\*([^*]+)\*\*/;
 const ITALIC = /(?<!\*)\*([^*]+)\*(?!\*)/;
 const CODE = /`([^`]+)`/;
+const STRIKE = /~~(.+?)~~/;
+const UNDERLINE = /<u>(.+?)<\/u>/;
+const COLOR = /<span((?: data-(?:text|background)-color="[a-z]+")+)>(.+?)<\/span>/;
 
 /** Một đoạn chữ của BlockNote: chữ kèm các kiểu đang bật. */
 export interface StyledText {
   type: "text";
   text: string;
-  styles: Record<string, true>;
+  styles: Record<string, string | true>;
 }
+
+type Styles = StyledText["styles"];
 
 /**
  * Tách một dòng thành các đoạn chữ kèm dấu nhấn mạnh, theo đúng hình dạng nội dung inline của
  * BlockNote. Chữ còn lại giữ nguyên từng ký tự — quan trọng với tiếng Việt có dấu.
  *
- * Giữ được ba loại viết lại được (`**đậm**`, `*nghiêng*`, `` `mã` ``), đúng bằng những gì
- * [`inlineToMarkdown`] ở `serialize.ts` viết ra, nên đi và về không lệch.
+ * Đọc đúng những gì [`inlineToMarkdown`] ở `serialize.ts` viết ra, nên đi và về không lệch:
+ * `**đậm**`, `*nghiêng*`, `` `mã` `` ở trong cùng; `~~gạch ngang~~`, `<u>gạch chân</u>` và thẻ
+ * `span` màu bọc ngoài, nên phần bên trong được đọc tiếp và mang thêm kiểu của lớp ngoài.
  */
-export function parseInlineStyles(text: string): StyledText[] {
+export function parseInlineStyles(text: string, inherited: Styles = {}): StyledText[] {
   if (text === "") return [];
   const patterns: Array<[RegExp, string]> = [
     [CODE, "code"],
+    [COLOR, "color"],
+    [UNDERLINE, "underline"],
+    [STRIKE, "strike"],
     [BOLD, "bold"],
     [ITALIC, "italic"],
   ];
-  let best: { index: number; length: number; inner: string; style: string } | null = null;
+  let best: { index: number; length: number; match: RegExpExecArray; style: string } | null = null;
   for (const [pattern, style] of patterns) {
     const match = pattern.exec(text);
     if (!match || match.index === undefined) continue;
     if (!best || match.index < best.index) {
-      best = { index: match.index, length: match[0].length, inner: match[1], style };
+      best = { index: match.index, length: match[0].length, match, style };
     }
   }
-  if (!best) return [{ type: "text", text, styles: {} }];
+  if (!best) return [{ type: "text", text, styles: { ...inherited } }];
   const before = text.slice(0, best.index);
   const after = text.slice(best.index + best.length);
-  return [
-    ...parseInlineStyles(before),
-    { type: "text", text: best.inner, styles: { [best.style]: true } },
-    ...parseInlineStyles(after),
-  ];
+  let middle: StyledText[];
+  if (best.style === "color") {
+    const styles: Styles = { ...inherited };
+    for (const [, kind, value] of best.match[1].matchAll(/data-(text|background)-color="([a-z]+)"/g)) {
+      styles[kind === "text" ? "textColor" : "backgroundColor"] = value;
+    }
+    middle = parseInlineStyles(best.match[2], styles);
+  } else if (best.style === "underline" || best.style === "strike") {
+    middle = parseInlineStyles(best.match[1], { ...inherited, [best.style]: true });
+  } else {
+    middle = [{ type: "text", text: best.match[1], styles: { ...inherited, [best.style]: true } }];
+  }
+  return [...parseInlineStyles(before, inherited), ...middle, ...parseInlineStyles(after, inherited)];
 }
 
 /**

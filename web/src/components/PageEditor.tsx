@@ -6,7 +6,7 @@ import { editorOptions } from "../editor/createEditor";
 import { blocksToDoc, editorBlockId, docToBlocks, type ServerBlock } from "../editor/serialize";
 import type { VietNotionPartialBlock } from "../editor/schema";
 import { setDiagramPage } from "../editor/diagramRuntime";
-import { sameAsServer, savePage, titleFromFirstLine, UNTITLED, type IdMap } from "../pageSync";
+import { sameAsServer, savePage, SaveQueue, titleFromFirstLine, UNTITLED, type IdMap } from "../pageSync";
 import { isComposing } from "../editor/ime";
 import { TextSelection } from "@tiptap/pm/state";
 import { AssistantPanel } from "./AssistantPanel";
@@ -206,18 +206,23 @@ export function PageEditor({
   const saving = useRef(false);
   const editCount = useRef(0);
   const pullWanted = useRef(false);
+  // Mỗi lúc một lần lưu (xem `SaveQueue`); hết việc mới kéo thay đổi của người khác về.
+  const queue = useRef(new SaveQueue(() => {
+    if (pullWanted.current) pullRef.current();
+  }));
 
   const flush = useCallback(async () => {
     if (!canEditRef.current) return;
-    pendingSave.current = false;
-    saving.current = true;
-    try {
-      await flushNow();
-    } finally {
-      saving.current = false;
-      if (pullWanted.current) pullRef.current();
-    }
-    await nameFromFirstLine();
+    await queue.current.run(async () => {
+      pendingSave.current = false;
+      saving.current = true;
+      try {
+        await flushNow();
+      } finally {
+        saving.current = false;
+      }
+      await nameFromFirstLine();
+    });
   }, [editor, page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const flushNow = async () => {

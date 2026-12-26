@@ -32,8 +32,9 @@ import { parseInlineStyles, type StyledText } from "./markdown";
  * | `divider`          | `divider`       |
  * | `table`            | `table` (mỗi hàng một khối) |
  *
- * Giới hạn đã biết: dấu nhấn mạnh trong dòng chỉ giữ được ba loại Markdown có thể viết lại
- * (`**đậm**`, `*nghiêng*`, `` `mã` ``); gạch ngang và liên kết chưa được giữ.
+ * Dấu nhấn mạnh trong dòng: `**đậm**`, `*nghiêng*`, `` `mã` ``, `~~gạch ngang~~`, `<u>gạch chân</u>`
+ * và `<span data-text-color="red" data-background-color="yellow">màu</span>` (dạng HTML trong
+ * Markdown). Giới hạn đã biết: liên kết chỉ giữ phần chữ; đậm cùng nghiêng một lúc chưa giữ được.
  */
 
 export interface ServerBlock {
@@ -94,6 +95,21 @@ function isTableContent(value: unknown): value is TableContent {
   );
 }
 
+/** Thuộc tính màu chữ/màu nền của một đoạn chữ, `""` nếu để màu mặc định. */
+function colorAttrs(styles: Record<string, unknown>): string {
+  const attrs: string[] = [];
+  for (const [style, attr] of [
+    ["textColor", "data-text-color"],
+    ["backgroundColor", "data-background-color"],
+  ] as const) {
+    const value = styles[style];
+    if (typeof value === "string" && /^[a-z]+$/.test(value) && value !== "default") {
+      attrs.push(`${attr}="${value}"`);
+    }
+  }
+  return attrs.join(" ");
+}
+
 /** Nội dung inline của BlockNote → một dòng Markdown nhẹ. */
 function inlineToMarkdown(content: unknown): string {
   if (typeof content === "string") return content;
@@ -111,10 +127,18 @@ function inlineToMarkdown(content: unknown): string {
       if (item.type === "link") return inlineToMarkdown(item.content);
       const text = item.text ?? "";
       const styles = item.styles ?? {};
-      if (styles.code) return `\`${text}\``;
       let out = text;
-      if (styles.bold) out = `**${out}**`;
-      if (styles.italic) out = `*${out}*`;
+      if (styles.code) {
+        out = `\`${out}\``;
+      } else {
+        if (styles.bold) out = `**${out}**`;
+        if (styles.italic) out = `*${out}*`;
+      }
+      // Ba loại sau bọc ngoài cùng, bằng dấu không trùng với `*` nên đọc lại không nhầm.
+      if (styles.strike) out = `~~${out}~~`;
+      if (styles.underline) out = `<u>${out}</u>`;
+      const color = colorAttrs(styles);
+      if (color) out = `<span ${color}>${out}</span>`;
       return out;
     })
     .join("");
